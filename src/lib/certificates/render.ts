@@ -229,12 +229,12 @@ export async function renderCertificateImage(data: CertificateRenderData): Promi
   }
 
   drawStaticText(ctx, "رمز التحقق", {
-    x: 303, y: 1488, w: 230, h: 50, fontSize: 28, minFontSize: 24,
-    weight: 500, color: "#000000",
+    x: 278, y: 1490, w: 280, h: 60, fontSize: 36, minFontSize: 30,
+    weight: 700, color: "#000000",
   });
   drawStaticText(ctx, "لا تعد هذه الشهادة تزكية ولا شهادة علمية", {
-    x: 1845, y: 1590, w: 500, h: 38, fontSize: 24, minFontSize: 20,
-    weight: 400, color: "#292929",
+    x: 1820, y: 1588, w: 550, h: 46, fontSize: 30, minFontSize: 24,
+    weight: 400, color: "#1f1f1f",
   });
 
   const values = [data.scoreText, data.gradeText, data.dateText, data.durationText];

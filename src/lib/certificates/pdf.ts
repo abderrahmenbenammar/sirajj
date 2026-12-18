@@ -269,13 +269,13 @@ export async function certificateDataToPdf(data: CertificatePdfTextData): Promis
   }
 
   drawText(context, "رمز التحقق", {
-    x: 303,
-    y: 1488,
-    width: 230,
-    height: 50,
-    fontSize: 28,
-    minFontSize: 24,
-    weight: 500,
+    x: 278,
+    y: 1490,
+    width: 280,
+    height: 60,
+    fontSize: 36,
+    minFontSize: 30,
+    weight: 700,
     color: "#000000",
   });
   drawText(context, data.code, {
@@ -291,14 +291,13 @@ export async function certificateDataToPdf(data: CertificatePdfTextData): Promis
   });
 
   drawText(context, "لا تعد هذه الشهادة تزكية ولا شهادة علمية", {
-    x: 1845,
-    y: 1590,
-    width: 500,
-    height: 38,
-    fontSize: 24,
-    minFontSize: 20,
-    color: "#292929",
-  });
+    x: 1820,
+    y: 1588,
+    width: 550,
+    height: 46,
+    fontSize: 30,
+    minFontSize: 24,
+    color: "#1f1f1f", weight: 400, });
 
   if (qrImage) {
     context.direction = "ltr";
