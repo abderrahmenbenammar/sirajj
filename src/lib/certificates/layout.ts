@@ -35,10 +35,10 @@ export const CERT_ZONES: {
   studentName: { x: 482, y: 717, w: 1500, h: 240, fontSize: 122, minFontSize: 34, weight: 700, align: "center" },
   courseName: { x: 82, y: 1015, w: 2300, h: 182, fontSize: 86, minFontSize: 32, weight: 700, align: "center" },
   values: [
-    { x: 965, y: 1313, w: 429, h: 47 },
-    { x: 965, y: 1389, w: 418, h: 47 },
-    { x: 965, y: 1465, w: 321, h: 47 },
-    { x: 965, y: 1542, w: 339, h: 47 },
+    { x: 922, y: 1296, w: 620, h: 60 },
+    { x: 922, y: 1380, w: 620, h: 60 },
+    { x: 922, y: 1464, w: 620, h: 60 },
+    { x: 922, y: 1548, w: 620, h: 60 },
   ],
   valueFont: { fontSize: 42, minFontSize: 20, weight: 400, align: "right" },
   qr: { x: 323, y: 1290, size: 190 },
@@ -48,6 +48,10 @@ export const CERT_ZONES: {
 // Color constants
 // Brand blue #0276cc (rgb 2/255, 118/255, 204/255) for the two main dynamic
 // fields — student name and course title — in every renderer (PDF + image).
+export const CERT_META_CLEAR = { x: 922, y: 1296, w: 620, h: 312 };
+export const CERT_META_BG = "#fdf9f6";
+export const CERT_META_BORDER = "#c4b08f";
+
 export const COLOR_STUDENT_NAME = "#0276cc";
 export const COLOR_COURSE_NAME = "#0276cc";
 export const COLOR_GRADE = "#01AF66";

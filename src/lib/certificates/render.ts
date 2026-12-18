@@ -6,6 +6,9 @@ import {
   CERT_WIDTH,
   CERT_HEIGHT,
   CERT_ZONES,
+  CERT_META_CLEAR,
+  CERT_META_BG,
+  CERT_META_BORDER,
   gradeFor,
   formatScore,
   formatDurationDetailed,
@@ -192,6 +195,25 @@ export async function renderCertificateImage(data: CertificateRenderData): Promi
   const ctx = canvas.getContext("2d");
   ctx.drawImage(template, 0, 0, CERT_WIDTH, CERT_HEIGHT);
 
+  ctx.save();
+  ctx.fillStyle = CERT_META_BG;
+  ctx.fillRect(CERT_META_CLEAR.x, CERT_META_CLEAR.y, CERT_META_CLEAR.w, CERT_META_CLEAR.h);
+  ctx.strokeStyle = CERT_META_BORDER;
+  ctx.lineWidth = 2;
+  for (const zone of CERT_ZONES.values) {
+    const r = zone.h / 2;
+    ctx.beginPath();
+    ctx.moveTo(zone.x + r, zone.y);
+    ctx.lineTo(zone.x + zone.w - r, zone.y);
+    ctx.arc(zone.x + zone.w - r, zone.y + r, r, -Math.PI / 2, Math.PI / 2);
+    ctx.lineTo(zone.x + r, zone.y + zone.h);
+    ctx.arc(zone.x + r, zone.y + r, r, Math.PI / 2, (Math.PI * 3) / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+
   drawStaticText(ctx, "منصة سراج التعليمية", {
     x: 840, y: 303, w: 784, h: 96, fontSize: 70, minFontSize: 60,
     weight: 500, color: "#080808",
@@ -220,12 +242,30 @@ export async function renderCertificateImage(data: CertificateRenderData): Promi
   });
 
   const labels = ["الدرجة:", "التقييم:", "تاريخ الإتمام:", "مدة الدورة:"];
+  const metaValues = [data.scoreText, data.gradeText, data.dateText, data.durationText];
+  const metaColors = [COLOR_GRADE, COLOR_EVALUATION, COLOR_DATE, COLOR_DURATION];
   for (const [index, label] of labels.entries()) {
     const zone = CERT_ZONES.values[index];
+    const innerPad = 30;
+    const valueGap = 20;
+    const labelSize = fitFontSize(ctx, label, { w: 230, h: zone.h - 14, fontSize: 40, minFontSize: 32, weight: 500 });
+    ctx.font = `400 ${labelSize}px "${fontFor(500)}"`;
+    const labelW = Math.ceil(ctx.measureText(label).width || 1);
+    const labelRight = zone.x + zone.w - innerPad;
     drawStaticText(ctx, label, {
-      x: 1280, y: zone.y, w: 212, h: zone.h, fontSize: 42, minFontSize: 36,
+      x: labelRight - labelW, y: zone.y, w: labelW, h: zone.h, fontSize: labelSize, minFontSize: labelSize,
       weight: 500, color: "#080808", align: "right",
     });
+    const valLeft = zone.x + innerPad;
+    const valWidth = Math.max(80, labelRight - labelW - valueGap - valLeft);
+    const valText = toWesternDigits(stripBidiControls(metaValues[index]));
+    const valSize = fitFontSize(ctx, metaValues[index], { w: valWidth, h: zone.h - 16, fontSize: 40, minFontSize: 20, weight: 400 });
+    ctx.font = `400 ${valSize}px "${fontFor(400)}"`;
+    ctx.direction = "rtl";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = metaColors[index];
+    ctx.fillText(valText, valLeft + valWidth, zone.y + zone.h / 2);
   }
 
   drawStaticText(ctx, "رمز التحقق", {
@@ -237,18 +277,9 @@ export async function renderCertificateImage(data: CertificateRenderData): Promi
     weight: 400, color: "#1f1f1f",
   });
 
-  const values = [data.scoreText, data.gradeText, data.dateText, data.durationText];
   const placed: PlacedText[] = [
     { zone: CERT_ZONES.studentName, text: data.studentName, direction: "rtl", color: COLOR_STUDENT_NAME },
     { zone: CERT_ZONES.courseName, text: data.courseTitle, direction: "rtl", color: COLOR_COURSE_NAME },
-    ...values.map(
-      (text, i): PlacedText => ({
-        zone: { ...CERT_ZONES.values[i], ...CERT_ZONES.valueFont },
-        text,
-        direction: "rtl",
-        color: [COLOR_GRADE, COLOR_EVALUATION, COLOR_DATE, COLOR_DURATION][i],
-      })
-    ),
     { zone: CERT_ZONES.certNumber, text: data.code, direction: "ltr", color: COLOR_CERT_NUMBER },
   ];
 

@@ -5,6 +5,9 @@ import {
   CERT_HEIGHT,
   CERT_WIDTH,
   CERT_ZONES,
+  CERT_META_CLEAR,
+  CERT_META_BG,
+  CERT_META_BORDER,
   COLOR_CERT_NUMBER,
   COLOR_COURSE_NAME,
   COLOR_DATE,
@@ -159,6 +162,25 @@ export async function certificateDataToPdf(data: CertificatePdfTextData): Promis
   context.translate(0, offsetY);
   context.drawImage(template, 0, 0, CERT_WIDTH, CERT_HEIGHT);
 
+  context.save();
+  context.fillStyle = CERT_META_BG;
+  context.fillRect(CERT_META_CLEAR.x, CERT_META_CLEAR.y, CERT_META_CLEAR.w, CERT_META_CLEAR.h);
+  context.strokeStyle = CERT_META_BORDER;
+  context.lineWidth = 2;
+  for (const zone of CERT_ZONES.values) {
+    const r = zone.h / 2;
+    context.beginPath();
+    context.moveTo(zone.x + r, zone.y);
+    context.lineTo(zone.x + zone.w - r, zone.y);
+    context.arc(zone.x + zone.w - r, zone.y + r, r, -Math.PI / 2, Math.PI / 2);
+    context.lineTo(zone.x + r, zone.y + zone.h);
+    context.arc(zone.x + r, zone.y + r, r, Math.PI / 2, (Math.PI * 3) / 2);
+    context.closePath();
+    context.fill();
+    context.stroke();
+  }
+  context.restore();
+
   drawText(context, "منصة سراج التعليمية", {
     x: 840,
     y: 303,
@@ -245,25 +267,40 @@ export async function certificateDataToPdf(data: CertificatePdfTextData): Promis
   const valueColors = [COLOR_GRADE, COLOR_EVALUATION, COLOR_DATE, COLOR_DURATION];
   for (let index = 0; index < CERT_ZONES.values.length; index += 1) {
     const zone = CERT_ZONES.values[index];
-    drawText(context, values[index], {
-      x: zone.x,
-      y: zone.y,
-      width: index < 2 ? Math.min(zone.w, 390) : zone.w,
-      height: zone.h,
-      fontSize: 42,
-      minFontSize: 20,
-      color: valueColors[index],
-      align: "right",
+    const innerPad = 30;
+    const valueGap = 20;
+    const labelText = toWesternDigits(clean(labels[index]));
+    const labelSize = fitFontSize(context, labelText, {
+      width: 230,
+      height: zone.h - 14,
+      fontSize: 40,
+      minFontSize: 32,
+      bold: false,
     });
+    context.font = `400 ${labelSize}px "${FONT_REGULAR}"`;
+    const labelW = Math.ceil(context.measureText(labelText).width || 1);
+    const labelRight = zone.x + zone.w - innerPad;
     drawText(context, labels[index], {
-      x: 1280,
+      x: labelRight - labelW,
       y: zone.y,
-      width: 212,
+      width: labelW,
       height: zone.h,
-      fontSize: 42,
-      minFontSize: 36,
+      fontSize: labelSize,
+      minFontSize: labelSize,
       weight: 500,
       color: "#080808",
+      align: "right",
+    });
+    const valLeft = zone.x + innerPad;
+    const valWidth = Math.max(80, labelRight - labelW - valueGap - valLeft);
+    drawText(context, values[index], {
+      x: valLeft,
+      y: zone.y,
+      width: valWidth,
+      height: zone.h,
+      fontSize: 40,
+      minFontSize: 20,
+      color: valueColors[index],
       align: "right",
     });
   }
