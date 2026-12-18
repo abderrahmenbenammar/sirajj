@@ -272,7 +272,7 @@ export async function renderCertificateImage(data: CertificateRenderData): Promi
     x: 278, y: 1490, w: 280, h: 60, fontSize: 36, minFontSize: 30,
     weight: 700, color: "#000000",
   });
-  drawStaticText(ctx, "لا تعد هذه الشهادة تزكية ولا شهادة علمية", {
+  drawStaticText(ctx, "لا تعد هذه الوثيقة تزكية ولا شهادة علمية", {
     x: 1820, y: 1588, w: 550, h: 46, fontSize: 30, minFontSize: 24,
     weight: 400, color: "#1f1f1f",
   });

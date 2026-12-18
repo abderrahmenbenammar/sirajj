@@ -327,7 +327,7 @@ export async function certificateDataToPdf(data: CertificatePdfTextData): Promis
     direction: "ltr",
   });
 
-  drawText(context, "لا تعد هذه الشهادة تزكية ولا شهادة علمية", {
+  drawText(context, "لا تعد هذه الوثيقة تزكية ولا شهادة علمية", {
     x: 1820,
     y: 1588,
     width: 550,
