@@ -31,7 +31,7 @@ export default function AdminExamsPage() {
   const [builderError, setBuilderError] = useState("");
   const [selectedExam, setSelectedExam] = useState<AdminExamDetail | null>(null);
   const [editingQuestionId, setEditingQuestionId] = useState("");
-  const [questionDraft, setQuestionDraft] = useState({ questionTextAr: "", questionTextEn: "", points: "1" });
+  const [questionDraft, setQuestionDraft] = useState({ questionTextAr: "", points: "1" });
   const [editingOptionId, setEditingOptionId] = useState("");
   const [optionDraft, setOptionDraft] = useState("");
   const [detailQuestion, setDetailQuestion] = useState<BuilderQuestion>(() => makeBuilderQuestion());
@@ -108,10 +108,10 @@ export default function AdminExamsPage() {
     if (builderQuestions.length === 0) return setBuilderError(t("أضف سؤالًا واحدًا على الأقل", "Add at least one question"));
     for (const [index, question] of builderQuestions.entries()) {
       const label = `${t("السؤال", "Question")} ${index + 1}`;
-      if (!question.textAr.trim() || !question.textEn.trim()) return setBuilderError(`${label}: ${t("نص السؤال بالعربية والإنجليزية مطلوب", "Arabic and English question text are required")}`);
+      if (!question.textAr.trim()) return setBuilderError(`${label}: ${t("نص السؤال مطلوب", "Question text is required")}`);
       if (!Number.isInteger(Number(question.points)) || Number(question.points) < 1) return setBuilderError(`${label}: ${t("الدرجة يجب أن تكون رقمًا صحيحًا أكبر من صفر", "The mark must be a whole number greater than zero")}`);
       if (question.options.length < 2) return setBuilderError(`${label}: ${t("خياران على الأقل", "At least two options are required")}`);
-      if (question.options.some((option) => !option.textAr.trim() || !option.textEn.trim())) return setBuilderError(`${label}: ${t("نص كل خيار بالعربية والإنجليزية مطلوب", "Each option needs Arabic and English text")}`);
+      if (question.options.some((option) => !option.textAr.trim())) return setBuilderError(`${label}: ${t("نص كل خيار مطلوب", "Each option text is required")}`);
       if (question.options.filter((option) => option.isCorrect).length !== 1) return setBuilderError(`${label}: ${t("حدد إجابة صحيحة واحدة", "Select exactly one correct answer")}`);
     }
     setBuilderError("");
@@ -123,9 +123,8 @@ export default function AdminExamsPage() {
         lessonId: examForm.lessonId || undefined,
         questions: builderQuestions.map((question) => ({
           questionTextAr: question.textAr,
-          questionTextEn: question.textEn,
           points: Number(question.points),
-          options: question.options.map((option) => ({ optionTextAr: option.textAr, optionTextEn: option.textEn, isCorrect: option.isCorrect })),
+          options: question.options.map((option) => ({ optionTextAr: option.textAr, isCorrect: option.isCorrect })),
         })),
       }),
     });
@@ -147,9 +146,8 @@ export default function AdminExamsPage() {
     }
     if (
       !detailQuestion.textAr.trim() ||
-      !detailQuestion.textEn.trim() ||
       detailQuestion.options.length < 2 ||
-      detailQuestion.options.some((option) => !option.textAr.trim() || !option.textEn.trim()) ||
+      detailQuestion.options.some((option) => !option.textAr.trim()) ||
       detailQuestion.options.filter((option) => option.isCorrect).length !== 1 ||
       !Number.isInteger(Number(detailQuestion.points)) ||
       Number(detailQuestion.points) < 1
@@ -163,9 +161,8 @@ export default function AdminExamsPage() {
       body: JSON.stringify({
         examId: selectedExam.id,
         questionAr: detailQuestion.textAr,
-        questionEn: detailQuestion.textEn,
         points: Number(detailQuestion.points),
-        options: detailQuestion.options.map((option) => ({ optionTextAr: option.textAr, optionTextEn: option.textEn, isCorrect: option.isCorrect })),
+        options: detailQuestion.options.map((option) => ({ optionTextAr: option.textAr, isCorrect: option.isCorrect })),
       }),
     });
     const result = await response.json().catch(() => null);
@@ -191,11 +188,10 @@ export default function AdminExamsPage() {
   const saveQuestionEdit = async (questionId: string) => {
     if (
       !questionDraft.questionTextAr.trim() ||
-      !questionDraft.questionTextEn.trim() ||
       !Number.isInteger(Number(questionDraft.points)) ||
       Number(questionDraft.points) < 1
     ) {
-      notify(t("نص السؤال بالعربية والإنجليزية ودرجة صحيحة مطلوبة", "Arabic and English question text and a valid mark are required"), "error");
+      notify(t("نص السؤال ودرجة صحيحة مطلوبة", "Question text and a valid mark are required"), "error");
       return;
     }
     const response = await fetch(`/api/admin/questions/${questionId}`, {
@@ -203,7 +199,6 @@ export default function AdminExamsPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         questionTextAr: questionDraft.questionTextAr,
-        questionTextEn: questionDraft.questionTextEn,
         points: Number(questionDraft.points),
       }),
     });
@@ -269,7 +264,7 @@ export default function AdminExamsPage() {
               </span>
               <div>
                 <h2 className="font-bold text-gray-900 dark:text-white">{t("إضافة اختبار جديد", "Create a new exam")}</h2>
-                <p className="text-sm text-gray-500 dark:text-gray-400">{t("املأ بيانات الاختبار ثم أضف الأسئلة والخيارات وحدد الإجابة الصحيحة لكل سؤال.", "Fill in the exam data, then add questions and options and mark the correct answer for each question.")}</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">{t("املأ بيانات الاختبار وأضف الأسئلة والخيارات — تُترجَم تلقائيًا إلى الإنجليزية عند الحفظ.", "Fill in the exam details and questions — auto-translated to English on save.")}</p>
               </div>
             </div>
 
@@ -411,7 +406,6 @@ export default function AdminExamsPage() {
                       {editingQuestionId === question.id ? (
                         <div className="space-y-2">
                           <input value={questionDraft.questionTextAr} onChange={(e) => setQuestionDraft({ ...questionDraft, questionTextAr: e.target.value })} className="admin-input" />
-                          <input value={questionDraft.questionTextEn} onChange={(e) => setQuestionDraft({ ...questionDraft, questionTextEn: e.target.value })} className="admin-input" />
                           <input type="number" min="1" value={questionDraft.points} onChange={(e) => setQuestionDraft({ ...questionDraft, points: e.target.value })} className="admin-input" />
                           <div className="flex gap-1">
                             <button type="button" onClick={() => void saveQuestionEdit(question.id)} className="text-sm px-2 py-1 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30">
@@ -430,7 +424,7 @@ export default function AdminExamsPage() {
                               type="button"
                               onClick={() => {
                                 setEditingQuestionId(question.id);
-                                setQuestionDraft({ questionTextAr: question.questionTextAr, questionTextEn: question.questionTextEn, points: String(question.points) });
+                                setQuestionDraft({ questionTextAr: question.questionTextAr, points: String(question.points) });
                               }}
                               className="text-sm px-2 py-1 rounded-lg text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700"
                             >

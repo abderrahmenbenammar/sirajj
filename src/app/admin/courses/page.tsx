@@ -62,13 +62,10 @@ export default function AdminCoursesPage() {
       const coverImageUrl = courseImage ? await uploadFileDirect(courseImage, "image") : courseForm.coverImageUrl;
       const payload = {
         titleAr: courseForm.titleAr,
-        titleEn: courseForm.titleEn,
         shortDescriptionAr: courseForm.shortDescriptionAr,
-        shortDescriptionEn: courseForm.shortDescriptionEn,
         coverImageUrl,
         path: courseForm.path,
         instructorNameAr: courseForm.instructorNameAr,
-        instructorNameEn: courseForm.instructorNameEn,
         libraryItemIds: courseForm.libraryItemIds,
         durationSeconds: manualDuration,
       };
@@ -213,15 +210,14 @@ export default function AdminCoursesPage() {
       )}
 
       <div id="add-course" className="mt-6 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 scroll-mt-24">
-        <h2 className="font-bold flex items-center gap-2 text-gray-900 dark:text-white mb-4">
+        <h2 className="font-bold flex items-center gap-2 text-gray-900 dark:text-white mb-1">
           <BookPlus size={18} />
           {t("إضافة دورة", "Add course")}
         </h2>
+        <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{t("تُترجَم بيانات الدورة تلقائيًا إلى الإنجليزية عند الحفظ.", "Course details are auto-translated to English on save.")}</p>
         <form onSubmit={(e) => void submitCourse(e)} className="grid sm:grid-cols-2 gap-3">
-          <input required placeholder={t("العنوان بالعربية", "Arabic title")} value={courseForm.titleAr} onChange={(e) => setCourseForm({ ...courseForm, titleAr: e.target.value })} className="admin-input" />
-          <input placeholder={t("العنوان بالإنجليزية", "English title")} value={courseForm.titleEn} onChange={(e) => setCourseForm({ ...courseForm, titleEn: e.target.value })} className="admin-input" />
-          <textarea placeholder={t("الوصف بالعربية", "Arabic description")} value={courseForm.shortDescriptionAr} onChange={(e) => setCourseForm({ ...courseForm, shortDescriptionAr: e.target.value })} className="admin-input min-h-20" />
-          <textarea placeholder={t("الوصف بالإنجليزية", "English description")} value={courseForm.shortDescriptionEn} onChange={(e) => setCourseForm({ ...courseForm, shortDescriptionEn: e.target.value })} className="admin-input min-h-20" />
+          <input required placeholder={t("عنوان الدورة", "Course title")} value={courseForm.titleAr} onChange={(e) => setCourseForm({ ...courseForm, titleAr: e.target.value })} className="admin-input sm:col-span-2" />
+          <textarea placeholder={t("وصف الدورة", "Course description")} value={courseForm.shortDescriptionAr} onChange={(e) => setCourseForm({ ...courseForm, shortDescriptionAr: e.target.value })} className="admin-input min-h-20 sm:col-span-2" />
           <div>
             <label className="block text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t("المسار", "Path")}</label>
             <select required value={courseForm.path} onChange={(e) => setCourseForm({ ...courseForm, path: e.target.value })} className="admin-input">
@@ -234,10 +230,7 @@ export default function AdminCoursesPage() {
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t("المعلم", "Instructor")}</label>
-            <div className="grid grid-cols-2 gap-2">
-              <input placeholder={t("اسم المعلم بالعربية", "Instructor name (Arabic)")} value={courseForm.instructorNameAr} onChange={(e) => setCourseForm({ ...courseForm, instructorNameAr: e.target.value })} className="admin-input" />
-              <input placeholder={t("اسم المعلم بالإنجليزية", "Instructor name (English)")} value={courseForm.instructorNameEn} onChange={(e) => setCourseForm({ ...courseForm, instructorNameEn: e.target.value })} className="admin-input" />
-            </div>
+            <input placeholder={t("اسم المعلم", "Instructor name")} value={courseForm.instructorNameAr} onChange={(e) => setCourseForm({ ...courseForm, instructorNameAr: e.target.value })} className="admin-input" />
           </div>
           <div className="sm:col-span-2 rounded-xl border border-gray-200 dark:border-gray-800 p-3 space-y-2">
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t("المراجع والمصادر", "References & Sources")}</h3>

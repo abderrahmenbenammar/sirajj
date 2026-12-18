@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/admin-auth";
+import {
+  needsEnglishTranslation,
+  translateBatchStrictArToEn,
+  type TranslationItem,
+} from "@/lib/translate-ar-en";
+
+export const maxDuration = 60;
 
 function asText(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
@@ -17,25 +24,43 @@ export async function POST(request: Request) {
   if (guard.response) return guard.response;
   const body = await request.json();
   const questionAr = asText(body.questionAr) ?? asText(body.question);
-  const questionEn = asText(body.questionEn) ?? questionAr;
   const answerAr = asText(body.answerAr) ?? asText(body.answer);
-  const answerEn = asText(body.answerEn) ?? answerAr;
-  if (!questionAr || !questionEn || !answerAr || !answerEn) {
-    return NextResponse.json({ error: "السؤال والإجابة باللغتين حقول مطلوبة" }, { status: 400 });
+  if (!questionAr || !answerAr) {
+    return NextResponse.json({ error: "السؤال والإجابة بالعربية حقول مطلوبة" }, { status: 400 });
   }
   const orderIndex = asInt(body.orderIndex, 0);
   if (orderIndex === null || orderIndex < 0) {
     return NextResponse.json({ error: "الترتيب غير صالح" }, { status: 400 });
   }
+
+  let questionEn = asText(body.questionEn);
+  let answerEn = asText(body.answerEn);
+  const items: TranslationItem[] = [];
+  if (needsEnglishTranslation(questionAr, questionEn)) {
+    items.push({ key: "questionEn", text: questionAr, context: "faq_question" });
+  }
+  if (needsEnglishTranslation(answerAr, answerEn)) {
+    items.push({ key: "answerEn", text: answerAr, context: "faq_answer" });
+  }
+
+  let fallback = false;
+  if (items.length > 0) {
+    const result = await translateBatchStrictArToEn(items);
+    if ("questionEn" in result.translations) questionEn = result.translations.questionEn;
+    if ("answerEn" in result.translations) answerEn = result.translations.answerEn;
+    fallback = result.failedKeys.length > 0;
+  }
+
   const faq = await prisma.faq.create({
     data: {
       questionAr,
-      questionEn,
+      questionEn: questionEn ?? questionAr,
       answerAr,
-      answerEn,
+      answerEn: answerEn ?? answerAr,
       category: asText(body.category) ?? "general",
       orderIndex,
     },
   });
-  return NextResponse.json(faq, { status: 201 });
+  const headers = fallback ? { "X-Siraj-Translation-Fallback": "true" } : undefined;
+  return NextResponse.json(faq, { status: 201, headers });
 }

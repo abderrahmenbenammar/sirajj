@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/admin-auth";
+import { needsEnglishTranslation, translateBatchStrictArToEn } from "@/lib/translate-ar-en";
+
+export const maxDuration = 60;
 
 type Context = { params: Promise<{ optionId: string }> };
 
@@ -16,17 +19,45 @@ export async function PATCH(request: Request, { params }: Context) {
   const { optionId } = await params;
   if (!UUID_RE.test(optionId)) return NextResponse.json({ error: "الخيار غير موجود" }, { status: 404 });
   const body = await request.json();
-  // Text-only edits: correctness is fixed at creation (single-correct rule).
   const textAr = asText(body.optionTextAr) ?? asText(body.optionText);
-  if (!textAr && !asText(body.optionTextEn)) {
+  const explicitEn = asText(body.optionTextEn);
+  if (!textAr && !explicitEn) {
     return NextResponse.json({ error: "بيانات الخيار غير صحيحة" }, { status: 400 });
   }
+
+  const existing = await prisma.examQuestionOption.findUnique({
+    where: { id: optionId },
+    select: { id: true, optionTextAr: true, optionTextEn: true },
+  });
+  if (!existing) return NextResponse.json({ error: "الخيار غير موجود" }, { status: 404 });
+
+  let enUpdate: string | undefined;
+  let fallback = false;
+  if (textAr) {
+    if (explicitEn && !needsEnglishTranslation(textAr, explicitEn)) {
+      enUpdate = explicitEn;
+    } else if (textAr !== existing.optionTextAr || needsEnglishTranslation(textAr, existing.optionTextEn)) {
+      const translated = await translateBatchStrictArToEn([
+        { key: "optionTextEn", text: textAr, context: "exam_option" },
+      ]);
+      if (translated.translatedKeys.includes("optionTextEn") || translated.skippedKeys.includes("optionTextEn")) {
+        enUpdate = translated.translations.optionTextEn;
+      } else {
+        fallback = true;
+        if (textAr !== existing.optionTextAr) enUpdate = translated.translations.optionTextEn;
+      }
+    }
+  } else if (explicitEn) {
+    enUpdate = explicitEn;
+  }
+
   try {
     const option = await prisma.examQuestionOption.update({
       where: { id: optionId },
-      data: { optionTextAr: textAr ?? undefined, optionTextEn: asText(body.optionTextEn) ?? undefined },
+      data: { optionTextAr: textAr ?? undefined, optionTextEn: enUpdate },
     });
-    return NextResponse.json(option);
+    const headers = fallback ? { "X-Siraj-Translation-Fallback": "true" } : undefined;
+    return NextResponse.json(option, { headers });
   } catch {
     return NextResponse.json({ error: "الخيار غير موجود" }, { status: 404 });
   }
@@ -51,7 +82,6 @@ export async function DELETE(_request: Request, { params }: Context) {
     }
   }
   try {
-    // Referenced answers RESTRICT deletion while they exist.
     await prisma.examQuestionOption.delete({ where: { id: optionId } });
     return NextResponse.json({ success: true });
   } catch {

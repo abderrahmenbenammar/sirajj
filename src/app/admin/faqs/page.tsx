@@ -14,7 +14,8 @@ export default function AdminFaqsPage() {
   const [faqs, setFaqs] = useState<AdminFaq[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const [faqForm, setFaqForm] = useState({ questionAr: "", questionEn: "", answerAr: "", answerEn: "", orderIndex: "0" });
+  const [saving, setSaving] = useState(false);
+  const [faqForm, setFaqForm] = useState({ questionAr: "", answerAr: "", orderIndex: "0" });
   const [editingFaqId, setEditingFaqId] = useState("");
   const [faqDraft, setFaqDraft] = useState({ questionAr: "", answerAr: "", orderIndex: "0" });
 
@@ -39,30 +40,40 @@ export default function AdminFaqsPage() {
 
   const submitFaq = async (event: FormEvent) => {
     event.preventDefault();
-    const response = await fetch("/api/admin/faqs", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...faqForm, orderIndex: Number(faqForm.orderIndex) }),
-    });
-    const result = await response.json().catch(() => null);
-    notify(response.ok ? t("تمت إضافة السؤال", "Question added") : (result?.error ?? t("تعذر تنفيذ العملية", "Operation failed")), response.ok ? "success" : "error");
-    if (response.ok) {
-      setFaqForm({ questionAr: "", questionEn: "", answerAr: "", answerEn: "", orderIndex: "0" });
-      await loadFaqsAdmin();
+    setSaving(true);
+    try {
+      const response = await fetch("/api/admin/faqs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...faqForm, orderIndex: Number(faqForm.orderIndex) }),
+      });
+      const result = await response.json().catch(() => null);
+      notify(response.ok ? t("تمت إضافة السؤال وترجمته تلقائيًا", "Question added and auto-translated") : (result?.error ?? t("تعذر تنفيذ العملية", "Operation failed")), response.ok ? "success" : "error");
+      if (response.ok) {
+        setFaqForm({ questionAr: "", answerAr: "", orderIndex: "0" });
+        await loadFaqsAdmin();
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
   const saveFaqEdit = async (faqId: string) => {
-    const response = await fetch(`/api/admin/faqs/${faqId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...faqDraft, orderIndex: Number(faqDraft.orderIndex) }),
-    });
-    const result = await response.json().catch(() => null);
-    notify(response.ok ? t("تم حفظ السؤال", "Question saved") : (result?.error ?? t("تعذر الحفظ", "Could not save")), response.ok ? "success" : "error");
-    if (response.ok) {
-      setEditingFaqId("");
-      await loadFaqsAdmin();
+    setSaving(true);
+    try {
+      const response = await fetch(`/api/admin/faqs/${faqId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...faqDraft, orderIndex: Number(faqDraft.orderIndex) }),
+      });
+      const result = await response.json().catch(() => null);
+      notify(response.ok ? t("تم حفظ السؤال", "Question saved") : (result?.error ?? t("تعذر الحفظ", "Could not save")), response.ok ? "success" : "error");
+      if (response.ok) {
+        setEditingFaqId("");
+        await loadFaqsAdmin();
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -75,16 +86,16 @@ export default function AdminFaqsPage() {
 
   return (
     <div>
-      <PageHeader title={t("الأسئلة الشائعة", "FAQs")} subtitle={t("إدارة الأسئلة الشائعة", "Manage frequently asked questions")} />
+      <PageHeader title={t("الأسئلة الشائعة", "FAQs")} subtitle={t("إدارة الأسئلة الشائعة — تُترجَم تلقائيًا إلى الإنجليزية عند الحفظ.", "Manage frequently asked questions — auto-translated to English on save.")} />
 
       <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5">
         <form onSubmit={(e) => void submitFaq(e)} className="grid sm:grid-cols-2 gap-2 mb-4">
-          <input required placeholder={t("السؤال بالعربية", "Arabic question")} value={faqForm.questionAr} onChange={(e) => setFaqForm({ ...faqForm, questionAr: e.target.value })} className="admin-input" />
-          <input required placeholder={t("السؤال بالإنجليزية", "English question")} value={faqForm.questionEn} onChange={(e) => setFaqForm({ ...faqForm, questionEn: e.target.value })} className="admin-input" />
-          <textarea required placeholder={t("الإجابة بالعربية", "Arabic answer")} value={faqForm.answerAr} onChange={(e) => setFaqForm({ ...faqForm, answerAr: e.target.value })} className="admin-input" />
-          <textarea required placeholder={t("الإجابة بالإنجليزية", "English answer")} value={faqForm.answerEn} onChange={(e) => setFaqForm({ ...faqForm, answerEn: e.target.value })} className="admin-input" />
-          <input type="number" min="0" placeholder="order" value={faqForm.orderIndex} onChange={(e) => setFaqForm({ ...faqForm, orderIndex: e.target.value })} className="admin-input" />
-          <button className="admin-button">{t("إضافة سؤال", "Add question")}</button>
+          <input required placeholder={t("السؤال", "Question")} value={faqForm.questionAr} onChange={(e) => setFaqForm({ ...faqForm, questionAr: e.target.value })} className="admin-input sm:col-span-2" />
+          <textarea required placeholder={t("الإجابة", "Answer")} value={faqForm.answerAr} onChange={(e) => setFaqForm({ ...faqForm, answerAr: e.target.value })} className="admin-input sm:col-span-2 min-h-24" />
+          <input type="number" min="0" placeholder={t("الترتيب", "Order")} value={faqForm.orderIndex} onChange={(e) => setFaqForm({ ...faqForm, orderIndex: e.target.value })} className="admin-input" />
+          <button disabled={saving} className="admin-button disabled:opacity-60">
+            {saving ? t("جارٍ الحفظ والترجمة...", "Saving & translating...") : t("إضافة سؤال", "Add question")}
+          </button>
         </form>
         {loading ? (
           <ListSkeleton rows={4} />
@@ -105,7 +116,7 @@ export default function AdminFaqsPage() {
                     <textarea value={faqDraft.answerAr} onChange={(e) => setFaqDraft({ ...faqDraft, answerAr: e.target.value })} className="admin-input" />
                     <input type="number" min="0" value={faqDraft.orderIndex} onChange={(e) => setFaqDraft({ ...faqDraft, orderIndex: e.target.value })} className="admin-input" />
                     <div className="flex gap-1">
-                      <button type="button" onClick={() => void saveFaqEdit(faq.id)} className="text-sm px-2 py-1 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30">
+                      <button disabled={saving} type="button" onClick={() => void saveFaqEdit(faq.id)} className="text-sm px-2 py-1 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 disabled:opacity-60">
                         {t("حفظ", "Save")}
                       </button>
                       <button type="button" onClick={() => setEditingFaqId("")} className="text-sm px-2 py-1 text-gray-500">

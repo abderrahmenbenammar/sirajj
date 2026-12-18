@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/admin-auth";
+import {
+  needsEnglishTranslation,
+  translateBatchStrictArToEn,
+  type TranslationItem,
+} from "@/lib/translate-ar-en";
+
+export const maxDuration = 60;
 
 const libraryTypes = ["book", "article", "research", "lecture"] as const;
 
@@ -18,14 +25,11 @@ export async function POST(request: Request) {
   const guard = await requireAdmin();
   if (guard.response) return guard.response;
   const body = await request.json();
-  // v2 stores lowercase types; legacy UPPERCASE values are normalized.
   const type = String(body.type ?? "").toLowerCase();
-  // Legacy `title` accepted as alias for titleAr (falls back to titleEn too).
   const titleAr = asText(body.titleAr) ?? asText(body.title);
   if (!libraryTypes.includes(type as (typeof libraryTypes)[number]) || !titleAr) {
     return NextResponse.json({ error: "بيانات عنصر المكتبة غير صحيحة" }, { status: 400 });
   }
-  // Legacy free-text `category` is resolved to a Category when it matches one.
   let categoryId = asText(body.categoryId);
   const categoryText = asText(body.category);
   if (!categoryId && categoryText) {
@@ -39,24 +43,44 @@ export async function POST(request: Request) {
   }
   const publishedAt = body.publishedAt ? new Date(body.publishedAt) : null;
   const coverImageUrl = asText(body.coverImageUrl);
-  // A cover must be an absolute URL (normally one produced by the secure
-  // /api/admin/upload endpoint); anything else is rejected server-side.
   if (coverImageUrl && !/^https?:\/\//i.test(coverImageUrl)) {
     return NextResponse.json({ error: "رابط صورة الغلاف غير صالح" }, { status: 400 });
   }
+
+  const descriptionAr = asText(body.descriptionAr) ?? asText(body.content);
+  let titleEn = asText(body.titleEn);
+  let descriptionEn = asText(body.descriptionEn) ?? asText(body.description);
+
+  const items: TranslationItem[] = [];
+  if (needsEnglishTranslation(titleAr, titleEn)) {
+    items.push({ key: "titleEn", text: titleAr, context: "library_title" });
+  }
+  if (descriptionAr && needsEnglishTranslation(descriptionAr, descriptionEn)) {
+    items.push({ key: "descriptionEn", text: descriptionAr, context: "library_description" });
+  }
+
+  let fallback = false;
+  if (items.length > 0) {
+    const result = await translateBatchStrictArToEn(items);
+    if ("titleEn" in result.translations) titleEn = result.translations.titleEn;
+    if ("descriptionEn" in result.translations) descriptionEn = result.translations.descriptionEn;
+    fallback = result.failedKeys.length > 0;
+  }
+
   const item = await prisma.libraryItem.create({
     data: {
       type,
       titleAr,
-      titleEn: asText(body.titleEn) ?? titleAr,
+      titleEn: titleEn ?? titleAr,
       authorName: asText(body.authorName) ?? asText(body.author),
-      descriptionAr: asText(body.descriptionAr) ?? asText(body.content),
-      descriptionEn: asText(body.descriptionEn) ?? asText(body.description),
+      descriptionAr,
+      descriptionEn,
       contentUrl: asText(body.contentUrl) ?? asText(body.mediaUrl) ?? "",
       categoryId,
       coverImageUrl,
       publishedAt: publishedAt && !Number.isNaN(publishedAt.getTime()) ? publishedAt : null,
     },
   });
-  return NextResponse.json(item, { status: 201 });
+  const headers = fallback ? { "X-Siraj-Translation-Fallback": "true" } : undefined;
+  return NextResponse.json(item, { status: 201, headers });
 }

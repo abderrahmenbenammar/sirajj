@@ -10,6 +10,7 @@ import StatCard from "@/components/admin/StatCard";
 import PageHeader from "@/components/admin/PageHeader";
 import { CardSkeleton } from "@/components/admin/AdminSkeleton";
 import SirajDialog, { useSirajMessage } from "@/components/ui/SirajDialog";
+import TranslationBackfillCard from "@/components/admin/TranslationBackfillCard";
 
 type DashCourse = { id: string; titleAr: string; createdAt?: string; lessons?: { id: string }[] };
 type DashExam = { id: string; titleAr: string; courseTitleAr: string; createdAt?: string };
@@ -167,6 +168,8 @@ export default function AdminDashboardPage() {
               </Link>
             </div>
           </div>
+
+          <TranslationBackfillCard />
 
           <div className="mt-6 grid lg:grid-cols-2 gap-4">
             <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5">

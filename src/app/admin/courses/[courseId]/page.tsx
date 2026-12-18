@@ -60,7 +60,7 @@ export default function AdminCourseEditorPage() {
   const [durationHours, setDurationHours] = useState("");
   const [durationMinutes, setDurationMinutes] = useState("");
   const [durationTouched, setDurationTouched] = useState(false);
-  const [lessonForm, setLessonForm] = useState({ titleAr: "", titleEn: "", videoUrl: "" });
+  const [lessonForm, setLessonForm] = useState({ titleAr: "", videoUrl: "" });
   const [lessonVideo, setLessonVideo] = useState<File | null>(null);
   const [lessonVideoSeconds, setLessonVideoSeconds] = useState<number | null>(null);
   const [calculatingDuration, setCalculatingDuration] = useState(false);
@@ -151,13 +151,10 @@ export default function AdminCourseEditorPage() {
       const coverImageUrl = editCourseImage ? await uploadFileDirect(editCourseImage, "image") : editForm.coverImageUrl;
       const payload = {
         titleAr: editForm.titleAr,
-        titleEn: editForm.titleEn,
         shortDescriptionAr: editForm.shortDescriptionAr,
-        shortDescriptionEn: editForm.shortDescriptionEn,
         coverImageUrl,
         path: editForm.path,
         instructorNameAr: editForm.instructorNameAr,
-        instructorNameEn: editForm.instructorNameEn,
         libraryItemIds: editForm.libraryItemIds,
         durationSeconds: manualDuration,
       };
@@ -185,12 +182,12 @@ export default function AdminCourseEditorPage() {
       const response = await fetch("/api/admin/lessons", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...lessonForm, courseId: course.id, videoUrl, videoDurationSeconds: lessonVideo ? lessonVideoSeconds : undefined }),
+        body: JSON.stringify({ titleAr: lessonForm.titleAr, courseId: course.id, videoUrl, videoDurationSeconds: lessonVideo ? lessonVideoSeconds : undefined }),
       });
       const result = await response.json().catch(() => null);
       notify(response.ok ? t("تمت إضافة الدرس", "Lesson added") : (result?.error ?? t("تعذر تنفيذ العملية", "Operation failed")), response.ok ? "success" : "error");
       if (response.ok) {
-        setLessonForm({ titleAr: "", titleEn: "", videoUrl: "" });
+        setLessonForm({ titleAr: "", videoUrl: "" });
         setLessonVideo(null);
         setLessonVideoSeconds(null);
         await loadAll();
@@ -323,12 +320,8 @@ export default function AdminCourseEditorPage() {
             }}
             t={t}
           />
-          <div className="grid sm:grid-cols-2 gap-3">
-            <input required placeholder={t("العنوان بالعربية", "Arabic title")} value={editForm.titleAr} onChange={(e) => setEditForm({ ...editForm, titleAr: e.target.value })} className="admin-input" />
-            <input placeholder={t("العنوان بالإنجليزية", "English title")} value={editForm.titleEn} onChange={(e) => setEditForm({ ...editForm, titleEn: e.target.value })} className="admin-input" />
-          </div>
-          <textarea placeholder={t("الوصف بالعربية", "Arabic description")} value={editForm.shortDescriptionAr} onChange={(e) => setEditForm({ ...editForm, shortDescriptionAr: e.target.value })} className="admin-input min-h-20" />
-          <textarea placeholder={t("الوصف بالإنجليزية", "English description")} value={editForm.shortDescriptionEn} onChange={(e) => setEditForm({ ...editForm, shortDescriptionEn: e.target.value })} className="admin-input min-h-20" />
+          <input required placeholder={t("عنوان الدورة", "Course title")} value={editForm.titleAr} onChange={(e) => setEditForm({ ...editForm, titleAr: e.target.value })} className="admin-input" />
+          <textarea placeholder={t("وصف الدورة", "Course description")} value={editForm.shortDescriptionAr} onChange={(e) => setEditForm({ ...editForm, shortDescriptionAr: e.target.value })} className="admin-input min-h-20" />
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t("المسار", "Path")}</label>
@@ -342,10 +335,7 @@ export default function AdminCourseEditorPage() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t("المعلم", "Instructor")}</label>
-              <div className="grid grid-cols-2 gap-2">
-                <input placeholder={t("اسم المعلم بالعربية", "Instructor name (Arabic)")} value={editForm.instructorNameAr} onChange={(e) => setEditForm({ ...editForm, instructorNameAr: e.target.value })} className="admin-input" />
-                <input placeholder={t("اسم المعلم بالإنجليزية", "Instructor name (English)")} value={editForm.instructorNameEn} onChange={(e) => setEditForm({ ...editForm, instructorNameEn: e.target.value })} className="admin-input" />
-              </div>
+              <input placeholder={t("اسم المعلم", "Instructor name")} value={editForm.instructorNameAr} onChange={(e) => setEditForm({ ...editForm, instructorNameAr: e.target.value })} className="admin-input" />
             </div>
           </div>
           <div className="rounded-xl border border-gray-200 dark:border-gray-800 p-3 space-y-2">
@@ -372,10 +362,7 @@ export default function AdminCourseEditorPage() {
               <Film size={18} />
               {t("إضافة درس وفيديو", "Add lesson and video")}
             </h2>
-            <div className="grid sm:grid-cols-2 gap-3">
-              <input required placeholder={t("عنوان الدرس", "Lesson title")} value={lessonForm.titleAr} onChange={(e) => setLessonForm({ ...lessonForm, titleAr: e.target.value })} className="admin-input" />
-              <input placeholder={t("عنوان الدرس بالإنجليزية", "English lesson title")} value={lessonForm.titleEn} onChange={(e) => setLessonForm({ ...lessonForm, titleEn: e.target.value })} className="admin-input" />
-            </div>
+            <input required placeholder={t("عنوان الدرس", "Lesson title")} value={lessonForm.titleAr} onChange={(e) => setLessonForm({ ...lessonForm, titleAr: e.target.value })} className="admin-input" />
             <input placeholder="YouTube أو /videos/file.mp4" value={lessonForm.videoUrl} onChange={(e) => setLessonForm({ ...lessonForm, videoUrl: e.target.value })} className="admin-input" dir="ltr" />
             <SirajTooltip label={t("اختر ملف فيديو الدرس", "Choose the lesson video file")} side="top" className="w-full">
               <input type="file" accept="video/mp4,video/webm,video/quicktime" onChange={(e) => handleLessonVideo(e.target.files?.[0] ?? null)} className="admin-input" />

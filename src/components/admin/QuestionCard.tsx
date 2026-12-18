@@ -59,13 +59,7 @@ export default function QuestionCard({
       <input
         value={question.textAr}
         onChange={(event) => onChange({ textAr: event.target.value })}
-        placeholder={t("نص السؤال بالعربية", "Question text in Arabic")}
-        className="admin-input"
-      />
-      <input
-        value={question.textEn}
-        onChange={(event) => onChange({ textEn: event.target.value })}
-        placeholder={t("نص السؤال بالإنجليزية", "Question text in English")}
+        placeholder={t("نص السؤال", "Question text")}
         className="admin-input"
       />
 
@@ -85,13 +79,7 @@ export default function QuestionCard({
             <input
               value={option.textAr}
               onChange={(event) => setOption(optionIndex, { textAr: event.target.value })}
-              placeholder={t("الخيار بالعربية", "Option in Arabic")}
-              className="admin-input flex-1"
-            />
-            <input
-              value={option.textEn}
-              onChange={(event) => setOption(optionIndex, { textEn: event.target.value })}
-              placeholder={t("الخيار بالإنجليزية", "Option in English")}
+              placeholder={t("نص الخيار", "Option text")}
               className="admin-input flex-1"
             />
             {question.options.length > 2 && (

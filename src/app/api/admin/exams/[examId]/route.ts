@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/admin-auth";
 import { deleteExamWithDependencies } from "@/lib/delete-course";
+import { needsEnglishTranslation, translateBatchStrictArToEn } from "@/lib/translate-ar-en";
+
+export const maxDuration = 60;
 
 type Context = { params: Promise<{ examId: string }> };
 
@@ -42,7 +45,10 @@ export async function PATCH(request: Request, { params }: Context) {
   if (max !== undefined && (!Number.isInteger(max) || max < 1)) {
     return NextResponse.json({ error: "عدد المحاولات يجب أن يكون 1 على الأقل" }, { status: 400 });
   }
-  const existing = await prisma.exam.findUnique({ where: { id: examId }, select: { courseId: true } });
+  const existing = await prisma.exam.findUnique({
+    where: { id: examId },
+    select: { courseId: true, titleAr: true, titleEn: true },
+  });
   if (!existing) return NextResponse.json({ error: "الاختبار غير موجود" }, { status: 404 });
   let lessonId: string | null | undefined = undefined;
   if (body.lessonId !== undefined) {
@@ -54,8 +60,6 @@ export async function PATCH(request: Request, { params }: Context) {
       if (!lesson || lesson.courseId !== existing.courseId) {
         return NextResponse.json({ error: "الفيديو المختار لا يتبع دورة هذا الاختبار" }, { status: 400 });
       }
-      // One exam per lesson: keeping the exam's own lesson is always allowed,
-      // but moving it to a lesson that already has a different exam is not.
       const taken = await prisma.exam.findFirst({
         where: { lessonId: requested, id: { not: examId } },
         select: { id: true },
@@ -66,21 +70,43 @@ export async function PATCH(request: Request, { params }: Context) {
       lessonId = requested;
     }
   }
+
+  const nextTitleAr = asText(body.titleAr);
+  const explicitTitleEn = asText(body.titleEn);
+  let titleEnUpdate: string | undefined;
+  let fallback = false;
+  if (nextTitleAr) {
+    if (explicitTitleEn && !needsEnglishTranslation(nextTitleAr, explicitTitleEn)) {
+      titleEnUpdate = explicitTitleEn;
+    } else if (nextTitleAr !== existing.titleAr || needsEnglishTranslation(nextTitleAr, existing.titleEn)) {
+      const translated = await translateBatchStrictArToEn([
+        { key: "titleEn", text: nextTitleAr, context: "exam_title" },
+      ]);
+      if (translated.translatedKeys.includes("titleEn") || translated.skippedKeys.includes("titleEn")) {
+        titleEnUpdate = translated.translations.titleEn;
+      } else {
+        fallback = true;
+        if (nextTitleAr !== existing.titleAr) titleEnUpdate = translated.translations.titleEn;
+      }
+    }
+  } else if (explicitTitleEn) {
+    titleEnUpdate = explicitTitleEn;
+  }
+
   try {
     const exam = await prisma.exam.update({
       where: { id: examId },
       data: {
-        titleAr: asText(body.titleAr) ?? undefined,
-        titleEn: asText(body.titleEn) ?? undefined,
+        titleAr: nextTitleAr ?? undefined,
+        titleEn: titleEnUpdate,
         passingScorePercentage: passing ?? undefined,
         maxAttempts: max ?? undefined,
         lessonId,
       },
     });
-    return NextResponse.json(exam);
+    const headers = fallback ? { "X-Siraj-Translation-Fallback": "true" } : undefined;
+    return NextResponse.json(exam, { headers });
   } catch (error) {
-    // Race safety: concurrent moves to the same lesson hit the DB unique
-    // constraint; report it as a conflict, not "not found".
     if (typeof error === "object" && error !== null && (error as { code?: string }).code === "P2002") {
       return NextResponse.json({ error: "هذا الدرس لديه اختبار بالفعل." }, { status: 409 });
     }
@@ -100,9 +126,6 @@ export async function DELETE(_request: Request, { params }: Context) {
   });
   if (!exam) return NextResponse.json({ error: "الاختبار غير موجود" }, { status: 404 });
 
-  // Cascades to questions/options. Student attempt answers are removed first,
-  // and attempts explicitly second, because the answer rows carry the only
-  // RESTRICT FKs in the schema (see src/lib/delete-course.ts). Atomic.
   try {
     await prisma.$transaction(async (tx) => {
       await deleteExamWithDependencies(tx, examId);

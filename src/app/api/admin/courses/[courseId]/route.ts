@@ -4,13 +4,19 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { deleteCourseWithDependencies } from "@/lib/delete-course";
 import { isCoursePath } from "@/lib/course-paths";
 import { normalizeLibraryItemIds, libraryItemsExist } from "@/lib/course-references";
+import {
+  needsEnglishTranslation,
+  translateBatchStrictArToEn,
+  type TranslationContext,
+  type TranslationItem,
+} from "@/lib/translate-ar-en";
+
+export const maxDuration = 60;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Context = { params: Promise<{ courseId: string }> };
 
-// For PATCH only: distinguish "absent" (don't touch) from "present but empty"
-// (clear the nullable field). Returns undefined when the key is missing.
 function patchField(body: Record<string, unknown>, key: string): string | null | undefined {
   if (!(key in body)) return undefined;
   const value = body[key];
@@ -24,24 +30,10 @@ export async function PATCH(request: Request, { params }: Context) {
   if (guard.response) return guard.response;
   const { courseId } = await params;
   if (!UUID_RE.test(courseId)) return NextResponse.json({ error: "الدورة غير موجودة" }, { status: 404 });
-  const body = await request.json();
+  const body = (await request.json()) as Record<string, unknown>;
 
-  // Accredited patchable fields — the exact Course columns the admin may edit.
   const updates: Record<string, string | number | null> = {};
 
-  // Titles: an empty value leaves the existing title untouched (matching the
-  // pre-existing partial-update behavior); only non-empty values are written.
-  const titleAr = patchField(body, "titleAr");
-  if (titleAr !== undefined && titleAr) updates.titleAr = titleAr;
-  const titleEn = patchField(body, "titleEn");
-  if (titleEn !== undefined && titleEn) updates.titleEn = titleEn;
-  // Nullable fields: explicitly send an empty string to clear.
-  for (const key of ["shortDescriptionAr", "shortDescriptionEn", "curriculumAr", "curriculumEn", "instructorNameAr", "instructorNameEn"] as const) {
-    const value = patchField(body, key);
-    if (value !== undefined) updates[key] = value;
-  }
-  // The admin form never empties this unless a new file was uploaded; an empty
-  // value here simply preserves the current image instead of clearing it.
   const coverImageUrl = patchField(body, "coverImageUrl");
   if (coverImageUrl) updates.coverImageUrl = coverImageUrl;
   const path = patchField(body, "path");
@@ -58,11 +50,8 @@ export async function PATCH(request: Request, { params }: Context) {
     }
     updates.instructorId = instructorId;
   }
-  // Manual course duration (seconds). Absent = untouched; null/empty = clear
-  // to unspecified; a number must be a non-negative integer (0 normalizes to
-  // NULL). Anything else is rejected so no invalid value is ever stored.
   if ("durationSeconds" in body) {
-    const raw = (body as Record<string, unknown>).durationSeconds;
+    const raw = body.durationSeconds;
     if (raw === null || raw === undefined || raw === "") {
       updates.durationSeconds = null;
     } else if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 0) {
@@ -72,19 +61,37 @@ export async function PATCH(request: Request, { params }: Context) {
     }
   }
 
-  // References: a full-set replacement when provided (absent = untouched).
-  // Client ids are deduped/validated and every one must exist as a LibraryItem;
-  // the swap runs atomically inside the same transaction as any scalar update.
   const libraryItemIds = body.libraryItemIds === undefined ? undefined : normalizeLibraryItemIds(body.libraryItemIds);
   if (libraryItemIds === null) {
     return NextResponse.json({ error: "معرفات المراجع غير صحيحة" }, { status: 400 });
   }
 
-  if (Object.keys(updates).length === 0 && libraryItemIds === undefined) {
+  const textKeys = [
+    "titleAr", "titleEn",
+    "shortDescriptionAr", "shortDescriptionEn",
+    "curriculumAr", "curriculumEn",
+    "instructorNameAr", "instructorNameEn",
+  ] as const;
+  const hasAnyTextKey = textKeys.some((key) => key in body);
+
+  if (!hasAnyTextKey && Object.keys(updates).length === 0 && libraryItemIds === undefined) {
     return NextResponse.json({ error: "لا توجد حقول قابلة للتعديل" }, { status: 400 });
   }
 
-  const existing = await prisma.course.findUnique({ where: { id: courseId }, select: { id: true } });
+  const existing = await prisma.course.findUnique({
+    where: { id: courseId },
+    select: {
+      id: true,
+      titleAr: true,
+      titleEn: true,
+      shortDescriptionAr: true,
+      shortDescriptionEn: true,
+      curriculumAr: true,
+      curriculumEn: true,
+      instructorNameAr: true,
+      instructorNameEn: true,
+    },
+  });
   if (!existing) {
     return NextResponse.json({ error: "الدورة غير موجودة" }, { status: 404 });
   }
@@ -93,10 +100,80 @@ export async function PATCH(request: Request, { params }: Context) {
     return NextResponse.json({ error: "أحد عناصر المكتبة المختارة غير موجود" }, { status: 400 });
   }
 
+  const pending: TranslationItem[] = [];
+  const changedArKeys = new Set<string>();
+
+  const titleAr = patchField(body, "titleAr");
+  const explicitTitleEn = patchField(body, "titleEn");
+  if (titleAr !== undefined && titleAr) {
+    updates.titleAr = titleAr;
+    if (explicitTitleEn && !needsEnglishTranslation(titleAr, explicitTitleEn)) {
+      updates.titleEn = explicitTitleEn;
+    } else if (titleAr !== existing.titleAr || needsEnglishTranslation(titleAr, existing.titleEn)) {
+      pending.push({ key: "titleEn", text: titleAr, context: "course_title" });
+      if (titleAr !== existing.titleAr) changedArKeys.add("titleEn");
+    }
+  } else if (explicitTitleEn) {
+    updates.titleEn = explicitTitleEn;
+  }
+
+  const nullablePairs: {
+    arKey: "shortDescriptionAr" | "curriculumAr" | "instructorNameAr";
+    enKey: "shortDescriptionEn" | "curriculumEn" | "instructorNameEn";
+    context: TranslationContext;
+  }[] = [
+    { arKey: "shortDescriptionAr", enKey: "shortDescriptionEn", context: "course_description" },
+    { arKey: "curriculumAr", enKey: "curriculumEn", context: "course_curriculum" },
+    { arKey: "instructorNameAr", enKey: "instructorNameEn", context: "instructor_name" },
+  ];
+
+  for (const { arKey, enKey, context } of nullablePairs) {
+    const arVal = patchField(body, arKey);
+    const explicitEn = patchField(body, enKey);
+
+    if (arVal === null) {
+      updates[arKey] = null;
+      if (explicitEn) {
+        updates[enKey] = explicitEn;
+      } else {
+        updates[enKey] = null;
+      }
+    } else if (typeof arVal === "string") {
+      updates[arKey] = arVal;
+      if (explicitEn && !needsEnglishTranslation(arVal, explicitEn)) {
+        updates[enKey] = explicitEn;
+      } else if (arVal !== existing[arKey] || needsEnglishTranslation(arVal, existing[enKey])) {
+        pending.push({ key: enKey, text: arVal, context });
+        if (arVal !== existing[arKey]) changedArKeys.add(enKey);
+      }
+    } else if (explicitEn !== undefined) {
+      if (explicitEn !== null || !existing[arKey]) {
+        updates[enKey] = explicitEn;
+      }
+    }
+  }
+
+  let fallback = false;
+  if (pending.length > 0) {
+    const result = await translateBatchStrictArToEn(pending);
+    fallback = result.failedKeys.length > 0;
+    for (const item of pending) {
+      if (result.translatedKeys.includes(item.key) || result.skippedKeys.includes(item.key)) {
+        updates[item.key] = result.translations[item.key];
+      } else if (changedArKeys.has(item.key)) {
+        updates[item.key] = result.translations[item.key];
+      }
+    }
+  }
+
+  if (Object.keys(updates).length === 0 && libraryItemIds === undefined) {
+    return NextResponse.json({ error: "لا توجد حقول قابلة للتعديل" }, { status: 400 });
+  }
+
   const course = await prisma.$transaction(async (tx) => {
     const updated = Object.keys(updates).length > 0
       ? await tx.course.update({ where: { id: courseId }, data: updates })
-      : (await tx.course.findUniqueOrThrow({ where: { id: courseId } }));
+      : await tx.course.findUniqueOrThrow({ where: { id: courseId } });
     if (libraryItemIds !== undefined) {
       await tx.courseLibraryReference.deleteMany({ where: { courseId } });
       if (libraryItemIds.length > 0) {
@@ -107,7 +184,8 @@ export async function PATCH(request: Request, { params }: Context) {
     }
     return updated;
   });
-  return NextResponse.json(course);
+  const headers = fallback ? { "X-Siraj-Translation-Fallback": "true" } : undefined;
+  return NextResponse.json(course, { headers });
 }
 
 export async function DELETE(_request: Request, { params }: Context) {
@@ -122,10 +200,6 @@ export async function DELETE(_request: Request, { params }: Context) {
   });
   if (!course) return NextResponse.json({ error: "الدورة غير موجودة" }, { status: 404 });
 
-  // Cascades to lessons/resources/exams/questions/options/attempts/
-  // completions/progress/certificates. Student attempt answers are removed
-  // explicitly first because their question/option FKs are RESTRICT, even
-  // though the schema cascades them via the attempt FK (see delete-course.ts).
   try {
     await prisma.$transaction(async (tx) => {
       await deleteCourseWithDependencies(tx, courseId);

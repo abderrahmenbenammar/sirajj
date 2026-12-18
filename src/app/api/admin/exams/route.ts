@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/admin-auth";
+import {
+  needsEnglishTranslation,
+  translateBatchStrictArToEn,
+  type TranslationItem,
+} from "@/lib/translate-ar-en";
+
+export const maxDuration = 60;
 
 function asText(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
@@ -10,19 +17,24 @@ function asPositiveInt(value: unknown): number | null {
   return typeof value === "number" && Number.isInteger(value) && value >= 1 ? value : null;
 }
 
+type OptionInput = {
+  optionTextAr?: unknown;
+  optionTextEn?: unknown;
+  isCorrect?: unknown;
+};
+
 type QuestionInput = {
   questionTextAr: unknown;
-  questionTextEn: unknown;
+  questionTextEn?: unknown;
   points: unknown;
   options: unknown;
 };
 
-// Validate the optional full-exam payload. Returns an error string or null.
 function validateQuestions(questions: unknown): string | null {
   if (!Array.isArray(questions)) return "بيانات الأسئلة غير صحيحة";
   for (const raw of questions as QuestionInput[]) {
-    if (!asText(raw.questionTextAr) || !asText(raw.questionTextEn)) {
-      return "نص السؤال بالعربية والإنجليزية مطلوب";
+    if (!asText(raw.questionTextAr)) {
+      return "نص السؤال بالعربية مطلوب";
     }
     if (asPositiveInt(raw.points) === null) {
       return "درجات السؤال يجب أن تكون رقمًا صحيحًا أكبر من صفر";
@@ -31,9 +43,9 @@ function validateQuestions(questions: unknown): string | null {
       return "كل سؤال يجب أن يحتوي على خيارين على الأقل";
     }
     let correct = 0;
-    for (const option of raw.options as { optionTextAr?: unknown; optionTextEn?: unknown; isCorrect?: unknown }[]) {
-      if (!asText(option.optionTextAr) || !asText(option.optionTextEn)) {
-        return "نص الخيار بالعربية والإنجليزية مطلوب";
+    for (const option of raw.options as OptionInput[]) {
+      if (!asText(option.optionTextAr)) {
+        return "نص الخيار بالعربية مطلوب";
       }
       if (option.isCorrect === true) correct += 1;
     }
@@ -53,7 +65,6 @@ export async function GET() {
     },
     orderBy: { createdAt: "desc" },
   });
-  // Validity (no published flag in schema): every question must have a correct option.
   const invalidCounts = await Promise.all(
     exams.map((exam) =>
       prisma.examQuestion.count({ where: { examId: exam.id, options: { none: { isCorrect: true } } } })
@@ -99,18 +110,15 @@ export async function POST(request: Request) {
   if (!course) {
     return NextResponse.json({ error: "الدورة غير موجودة" }, { status: 404 });
   }
-  // The title is required by the schema. It is no longer collected in the UI,
-  // so when it's omitted we derive it from the course title + timestamp
-  // (explicitly provided titles remain honored, keeping old callers working).
   const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
-  const titleAr = asText(body.titleAr) ?? `اختبار ${course.titleAr} — ${stamp}`;
+  const explicitTitleAr = asText(body.titleAr);
+  const titleAr = explicitTitleAr ?? `اختبار ${course.titleAr} — ${stamp}`;
   const lessonId = asText(body.lessonId);
   if (lessonId) {
     const lesson = await prisma.lesson.findUnique({ where: { id: lessonId }, select: { courseId: true } });
     if (!lesson || lesson.courseId !== courseId) {
       return NextResponse.json({ error: "الفيديو المختار لا يتبع هذه الدورة" }, { status: 400 });
     }
-    // One exam per lesson: reject creating a second exam for the same lesson.
     const taken = await prisma.exam.findFirst({ where: { lessonId }, select: { id: true } });
     if (taken) {
       return NextResponse.json({ error: "هذا الدرس لديه اختبار بالفعل." }, { status: 409 });
@@ -124,14 +132,48 @@ export async function POST(request: Request) {
   if (!Number.isInteger(max) || max < 1) {
     return NextResponse.json({ error: "عدد المحاولات يجب أن يكون 1 على الأقل" }, { status: 400 });
   }
-  // The Add Exam builder sends the whole exam (data + questions + options) in
-  // one request. Legacy callers that only create an empty exam stay supported.
   const hasQuestions = body.questions !== undefined && body.questions !== null;
   if (hasQuestions) {
     const questionsError = validateQuestions(body.questions);
     if (questionsError) return NextResponse.json({ error: questionsError }, { status: 400 });
   }
   const questions = (hasQuestions ? body.questions : []) as QuestionInput[];
+
+  // Build one batched translation call for title + all questions + all options.
+  const toTranslate: TranslationItem[] = [];
+  let titleEn = asText(body.titleEn);
+  if (!titleEn && !explicitTitleAr && course.titleEn && !needsEnglishTranslation(course.titleAr, course.titleEn)) {
+    titleEn = `${course.titleEn} Exam — ${stamp}`;
+  } else if (needsEnglishTranslation(titleAr, titleEn)) {
+    toTranslate.push({ key: "exam_title", text: titleAr, context: "exam_title" });
+  }
+
+  for (const [qIndex, raw] of questions.entries()) {
+    const qAr = asText(raw.questionTextAr) as string;
+    const qEn = asText(raw.questionTextEn);
+    if (needsEnglishTranslation(qAr, qEn)) {
+      toTranslate.push({ key: `q_${qIndex}`, text: qAr, context: "exam_question" });
+    }
+    const opts = raw.options as OptionInput[];
+    for (const [oIndex, option] of opts.entries()) {
+      const oAr = asText(option.optionTextAr) as string;
+      const oEn = asText(option.optionTextEn);
+      if (needsEnglishTranslation(oAr, oEn)) {
+        toTranslate.push({ key: `q_${qIndex}_o_${oIndex}`, text: oAr, context: "exam_option" });
+      }
+    }
+  }
+
+  let translatedMap: Record<string, string> = {};
+  let fallback = false;
+  if (toTranslate.length > 0) {
+    const result = await translateBatchStrictArToEn(toTranslate);
+    translatedMap = result.translations;
+    fallback = result.failedKeys.length > 0;
+  }
+
+  const finalTitleEn = translatedMap.exam_title ?? titleEn ?? titleAr;
+
   let exam;
   try {
     exam = await prisma.$transaction(async (tx) => {
@@ -140,39 +182,44 @@ export async function POST(request: Request) {
           courseId,
           lessonId,
           titleAr,
-          titleEn: asText(body.titleEn) ?? titleAr,
+          titleEn: finalTitleEn,
           passingScorePercentage: passing,
           maxAttempts: max,
         },
       });
       for (const [index, raw] of questions.entries()) {
+        const qAr = asText(raw.questionTextAr) as string;
+        const qEn = translatedMap[`q_${index}`] ?? asText(raw.questionTextEn) ?? qAr;
         const question = await tx.examQuestion.create({
           data: {
             examId: created.id,
-            questionTextAr: asText(raw.questionTextAr) as string,
-            questionTextEn: asText(raw.questionTextEn) as string,
+            questionTextAr: qAr,
+            questionTextEn: qEn,
             points: asPositiveInt(raw.points) as number,
             orderIndex: index,
           },
         });
         await tx.examQuestionOption.createMany({
-          data: (raw.options as { optionTextAr?: unknown; optionTextEn?: unknown; isCorrect?: unknown }[]).map((option) => ({
-            questionId: question.id,
-            optionTextAr: asText(option.optionTextAr) as string,
-            optionTextEn: asText(option.optionTextEn) as string,
-            isCorrect: option.isCorrect === true,
-          })),
+          data: (raw.options as OptionInput[]).map((option, oIndex) => {
+            const oAr = asText(option.optionTextAr) as string;
+            const oEn = translatedMap[`q_${index}_o_${oIndex}`] ?? asText(option.optionTextEn) ?? oAr;
+            return {
+              questionId: question.id,
+              optionTextAr: oAr,
+              optionTextEn: oEn,
+              isCorrect: option.isCorrect === true,
+            };
+          }),
         });
       }
       return created;
     });
   } catch (error) {
-    // Race safety: two concurrent creates for the same lesson hit the DB
-    // unique constraint; report it as a conflict, not a server error.
     if (typeof error === "object" && error !== null && (error as { code?: string }).code === "P2002") {
       return NextResponse.json({ error: "هذا الدرس لديه اختبار بالفعل." }, { status: 409 });
     }
     throw error;
   }
-  return NextResponse.json(exam, { status: 201 });
+  const headers = fallback ? { "X-Siraj-Translation-Fallback": "true" } : undefined;
+  return NextResponse.json(exam, { status: 201, headers });
 }

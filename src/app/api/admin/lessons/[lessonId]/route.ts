@@ -4,6 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/admin-auth";
 import { deleteLessonWithDependencies } from "@/lib/delete-course";
 import { asVideoSeconds, resolveLessonVideoDuration } from "@/lib/certificates/videos";
+import { needsEnglishTranslation, translateBatchStrictArToEn } from "@/lib/translate-ar-en";
+
+export const maxDuration = 60;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -20,9 +23,13 @@ export async function PATCH(request: Request, { params }: Context) {
   if (!UUID_RE.test(lessonId)) return NextResponse.json({ error: "الدرس غير موجود" }, { status: 404 });
   const body = await request.json();
   const orderIndex = body.orderIndex ?? body.position;
-  // Duration follows the video: a changed videoUrl re-resolves (YouTube via
-  // API+cache, hosted via the client-measured length, else null); an
-  // explicit videoDurationSeconds always wins when valid.
+
+  const existing = await prisma.lesson.findUnique({
+    where: { id: lessonId },
+    select: { id: true, titleAr: true, titleEn: true },
+  });
+  if (!existing) return NextResponse.json({ error: "الدرس غير موجود" }, { status: 404 });
+
   const nextVideoUrl = asText(body.videoUrl);
   let videoDurationSeconds: number | null | undefined;
   if ("videoDurationSeconds" in body) {
@@ -38,19 +45,44 @@ export async function PATCH(request: Request, { params }: Context) {
     }
     videoDurationSeconds = resolved;
   }
+
+  const nextTitleAr = asText(body.titleAr) ?? asText(body.title);
+  const explicitTitleEn = asText(body.titleEn);
+  let titleEnUpdate: string | undefined;
+  let fallback = false;
+
+  if (nextTitleAr) {
+    if (explicitTitleEn && !needsEnglishTranslation(nextTitleAr, explicitTitleEn)) {
+      titleEnUpdate = explicitTitleEn;
+    } else if (nextTitleAr !== existing.titleAr || needsEnglishTranslation(nextTitleAr, existing.titleEn)) {
+      const translated = await translateBatchStrictArToEn([
+        { key: "titleEn", text: nextTitleAr, context: "lesson_title" },
+      ]);
+      if (translated.translatedKeys.includes("titleEn") || translated.skippedKeys.includes("titleEn")) {
+        titleEnUpdate = translated.translations.titleEn;
+      } else {
+        fallback = true;
+        if (nextTitleAr !== existing.titleAr) titleEnUpdate = translated.translations.titleEn;
+      }
+    }
+  } else if (explicitTitleEn) {
+    titleEnUpdate = explicitTitleEn;
+  }
+
   try {
     const lesson = await prisma.lesson.update({
       where: { id: lessonId },
       data: {
-        titleAr: asText(body.titleAr) ?? asText(body.title) ?? undefined,
-        titleEn: asText(body.titleEn) ?? undefined,
+        titleAr: nextTitleAr ?? undefined,
+        titleEn: titleEnUpdate,
         orderIndex: Number.isInteger(orderIndex) && orderIndex >= 0 ? orderIndex : undefined,
         videoUrl: nextVideoUrl ?? undefined,
         subtitleUrl: asText(body.subtitleUrl) ?? undefined,
         videoDurationSeconds,
       },
     });
-    return NextResponse.json(lesson);
+    const headers = fallback ? { "X-Siraj-Translation-Fallback": "true" } : undefined;
+    return NextResponse.json(lesson, { headers });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return NextResponse.json({ error: "يوجد درس بنفس الترتيب في هذه الدورة" }, { status: 409 });
@@ -67,9 +99,6 @@ export async function DELETE(_request: Request, { params }: Context) {
   const exists = await prisma.lesson.findUnique({ where: { id: lessonId }, select: { id: true } });
   if (!exists) return NextResponse.json({ error: "الدرس غير موجود" }, { status: 404 });
   try {
-    // Exams linked to the lesson are detached (kept as course-level exams, with
-    // their attempts/results) and the lesson's own completions go with it. This
-    // never touches other lessons, exams, attempts or student progress.
     const result = await prisma.$transaction((tx) => deleteLessonWithDependencies(tx, lessonId));
     return NextResponse.json({ success: true, ...result });
   } catch (error) {

@@ -3,6 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/admin-auth";
 import { isCoursePath } from "@/lib/course-paths";
 import { normalizeLibraryItemIds, libraryItemsExist } from "@/lib/course-references";
+import {
+  needsEnglishTranslation,
+  translateBatchStrictArToEn,
+  type TranslationItem,
+} from "@/lib/translate-ar-en";
+
+export const maxDuration = 60;
 
 export async function GET() {
   const guard = await requireAdmin();
@@ -30,9 +37,6 @@ function asText(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-// Manual course duration in seconds. NULL/empty means "unspecified"; 0 is
-// normalized to NULL (a zero-length course is meaningless). Anything else
-// (negative, fractional, wrong type) is INVALID and must be rejected.
 function asDurationSeconds(value: unknown): number | null | "INVALID" {
   if (value === undefined || value === null || value === "") return null;
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0) return "INVALID";
@@ -56,8 +60,6 @@ export async function POST(request: Request) {
   if (instructorId && !(await prisma.instructor.findUnique({ where: { id: instructorId }, select: { id: true } }))) {
     return NextResponse.json({ error: "المدرّس غير موجود" }, { status: 400 });
   }
-  // References link real LibraryItems only: reject malformed/deduped duplicate
-  // ids, and reject any id that does not belong to an existing library item.
   const libraryItemIds = normalizeLibraryItemIds(body.libraryItemIds);
   if (libraryItemIds === null) {
     return NextResponse.json({ error: "معرفات المراجع غير صحيحة" }, { status: 400 });
@@ -69,17 +71,51 @@ export async function POST(request: Request) {
   if (durationSeconds === "INVALID") {
     return NextResponse.json({ error: "مدة الدورة غير صحيحة" }, { status: 400 });
   }
+
+  const shortDescriptionAr = asText(body.shortDescriptionAr) ?? asText(body.description);
+  const curriculumAr = asText(body.curriculumAr);
+  const instructorNameAr = asText(body.instructorNameAr);
+
+  let titleEn = asText(body.titleEn);
+  let shortDescriptionEn = asText(body.shortDescriptionEn);
+  let curriculumEn = asText(body.curriculumEn);
+  let instructorNameEn = asText(body.instructorNameEn);
+
+  const items: TranslationItem[] = [];
+  if (needsEnglishTranslation(titleAr, titleEn)) {
+    items.push({ key: "titleEn", text: titleAr, context: "course_title" });
+  }
+  if (shortDescriptionAr && needsEnglishTranslation(shortDescriptionAr, shortDescriptionEn)) {
+    items.push({ key: "shortDescriptionEn", text: shortDescriptionAr, context: "course_description" });
+  }
+  if (curriculumAr && needsEnglishTranslation(curriculumAr, curriculumEn)) {
+    items.push({ key: "curriculumEn", text: curriculumAr, context: "course_curriculum" });
+  }
+  if (instructorNameAr && needsEnglishTranslation(instructorNameAr, instructorNameEn)) {
+    items.push({ key: "instructorNameEn", text: instructorNameAr, context: "instructor_name" });
+  }
+
+  let fallback = false;
+  if (items.length > 0) {
+    const result = await translateBatchStrictArToEn(items);
+    if ("titleEn" in result.translations) titleEn = result.translations.titleEn;
+    if ("shortDescriptionEn" in result.translations) shortDescriptionEn = result.translations.shortDescriptionEn;
+    if ("curriculumEn" in result.translations) curriculumEn = result.translations.curriculumEn;
+    if ("instructorNameEn" in result.translations) instructorNameEn = result.translations.instructorNameEn;
+    fallback = result.failedKeys.length > 0;
+  }
+
   const course = await prisma.$transaction(async (tx) => {
-    const created = await tx.course.create({
+    return tx.course.create({
       data: {
         titleAr,
-        titleEn: asText(body.titleEn) ?? titleAr,
-        shortDescriptionAr: asText(body.shortDescriptionAr) ?? asText(body.description),
-        shortDescriptionEn: asText(body.shortDescriptionEn),
-        curriculumAr: asText(body.curriculumAr),
-        curriculumEn: asText(body.curriculumEn),
-        instructorNameAr: asText(body.instructorNameAr),
-        instructorNameEn: asText(body.instructorNameEn),
+        titleEn: titleEn ?? titleAr,
+        shortDescriptionAr,
+        shortDescriptionEn,
+        curriculumAr,
+        curriculumEn,
+        instructorNameAr,
+        instructorNameEn,
         path,
         instructorId,
         durationSeconds,
@@ -93,7 +129,7 @@ export async function POST(request: Request) {
           : {}),
       },
     });
-    return created;
   });
-  return NextResponse.json(course, { status: 201 });
+  const headers = fallback ? { "X-Siraj-Translation-Fallback": "true" } : undefined;
+  return NextResponse.json(course, { status: 201, headers });
 }
