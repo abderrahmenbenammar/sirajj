@@ -221,9 +221,11 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                       {item.locked && (
                         <Lock size={14} className="shrink-0 text-gray-400" />
                       )}
-                      <span className="inline-flex items-center justify-center w-fit shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-[13px] md:text-[14px] leading-tight text-gray-400">
-                        {item.duration}
-                      </span>
+                      {item.duration && !/^(?:\u0641\u064a\u062f\u064a\u0648|video)$/i.test(String(item.duration).trim()) && (
+                        <span className="inline-flex items-center justify-center w-fit shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-[13px] md:text-[14px] leading-tight text-gray-400">
+                          {item.duration}
+                        </span>
+                      )}
                       {doneSet.has(item.id) && (
                         <span className="inline-flex items-center justify-center w-fit shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[13px] md:text-[14px] leading-tight bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400">
                           {t("مكتمل", "Done")}
