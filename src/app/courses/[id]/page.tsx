@@ -199,29 +199,37 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                   <Link
                     key={item.id}
                     href={`/courses/${course.id}/lessons/${item.id}`}
-                    className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between md:gap-4 w-full overflow-hidden"
+                    className="group flex flex-col items-start gap-2.5 px-3.5 py-3.5 w-full rounded-xl text-start hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors md:flex-row md:items-center md:justify-between md:gap-4"
                   >
-                    <span className="shrink-0 min-w-7 text-center text-base font-medium text-gray-400">{i + 1}</span>
-                    {getTypeIcon(item.type)}
-                    <div className="flex items-start gap-3 w-full md:flex-1 min-w-0">
-                      <div>
-                        <span className="flex-1 min-w-0 text-right font-medium text-gray-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors leading-relaxed break-words">
-                          {t(item.title, item.titleEn)}
-                        </span>
-                      </div>
+                    <div className="flex flex-row items-start gap-2.5 w-full min-w-0 md:flex-1 md:items-center">
+                      <span className="shrink-0 min-w-[1.5rem] text-center text-base font-medium leading-6 text-gray-400">
+                        {i + 1}
+                      </span>
+                      <span className="shrink-0 flex items-center justify-center mt-1 md:mt-0">
+                        {getTypeIcon(item.type)}
+                      </span>
+                      <span className="flex-1 min-w-0 text-start font-medium text-gray-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors leading-relaxed break-words">
+                        {t(item.title, item.titleEn)}
+                      </span>
                     </div>
+                    <div className="flex flex-row flex-wrap items-center justify-start gap-2 w-auto max-w-full md:shrink-0 md:flex-nowrap md:justify-end">
                       {item.hasExam && (
-                        <span className="text-[13px] md:text-[14px] px-2.5 py-1 whitespace-nowrap rounded-full bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400">
+                        <span className="inline-flex items-center justify-center w-fit shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[13px] md:text-[14px] leading-tight bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400">
                           {t("اختبار مطلوب", "Exam required")}
                         </span>
                       )}
-                      {item.locked && <Lock size={14} className="text-gray-400" />}
-                      <span className="text-base text-gray-400">{item.duration}</span>
+                      {item.locked && (
+                        <Lock size={14} className="shrink-0 text-gray-400" />
+                      )}
+                      <span className="inline-flex items-center justify-center w-fit shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-[13px] md:text-[14px] leading-tight text-gray-400">
+                        {item.duration}
+                      </span>
                       {doneSet.has(item.id) && (
-                        <span className="text-[13px] md:text-[14px] px-2.5 py-1 whitespace-nowrap rounded-full bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400">
+                        <span className="inline-flex items-center justify-center w-fit shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[13px] md:text-[14px] leading-tight bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400">
                           {t("مكتمل", "Done")}
                         </span>
                       )}
+                    </div>
                   </Link>
                 ))}
               </div>
