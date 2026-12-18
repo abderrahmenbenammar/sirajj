@@ -31,7 +31,7 @@ export async function GET() {
     // source of course length; never computed from lesson videos here.
     durationSeconds: course.durationSeconds,
     lessons: course.lessons.length,
-    curriculum: course.lessons.map((lesson) => ({ id: lesson.id, title: lesson.titleAr, titleEn: lesson.titleEn, duration: "فيديو", type: "video", videoUrl: lesson.videoUrl })),
+    curriculum: course.lessons.map((lesson) => ({ id: lesson.id, title: lesson.titleAr, titleEn: lesson.titleEn, duration: "", type: "video", videoUrl: lesson.videoUrl })),
     references: course.libraryReferences.map((ref) => ({
       id: ref.libraryItem.id,
       type: ref.libraryItem.type,

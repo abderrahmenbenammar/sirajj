@@ -71,7 +71,7 @@ export async function GET(_request: Request, { params }: Context) {
         id: lesson.id,
         title: lesson.titleAr,
         titleEn: lesson.titleEn,
-        duration: "فيديو",
+        duration: "",
         type: "video",
         videoUrl: locked ? "" : lesson.videoUrl,
         locked,
