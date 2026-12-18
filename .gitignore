@@ -47,3 +47,5 @@ public/uploads/
 prisma/dev.db
 *.backup
 *.dump
+
+diagnostic-report.md

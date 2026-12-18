@@ -199,24 +199,26 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                   <Link
                     key={item.id}
                     href={`/courses/${course.id}/lessons/${item.id}`}
-                    className="flex items-center gap-4 p-4 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors group"
+                    className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between md:gap-4 w-full overflow-hidden"
                   >
-                    <span className="text-base font-medium text-gray-400 w-6 text-center">{i + 1}</span>
+                    <span className="shrink-0 min-w-7 text-center text-base font-medium text-gray-400">{i + 1}</span>
                     {getTypeIcon(item.type)}
-                    <div className="flex-1">
-                      <span className="text-base font-medium text-gray-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">
-                        {t(item.title, item.titleEn)}
-                      </span>
+                    <div className="flex items-start gap-3 w-full md:flex-1 min-w-0">
+                      <div>
+                        <span className="flex-1 min-w-0 text-right font-medium text-gray-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors leading-relaxed break-words">
+                          {t(item.title, item.titleEn)}
+                        </span>
+                      </div>
                     </div>
                       {item.hasExam && (
-                        <span className="text-base px-2 py-0.5 bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400 rounded-lg shrink-0">
+                        <span className="text-[13px] md:text-[14px] px-2.5 py-1 whitespace-nowrap rounded-full bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400">
                           {t("اختبار مطلوب", "Exam required")}
                         </span>
                       )}
-                      {item.locked && <Lock size={14} className="text-gray-400 shrink-0" />}
+                      {item.locked && <Lock size={14} className="text-gray-400" />}
                       <span className="text-base text-gray-400">{item.duration}</span>
                       {doneSet.has(item.id) && (
-                        <span className="text-base px-2 py-0.5 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 rounded-lg shrink-0">
+                        <span className="text-[13px] md:text-[14px] px-2.5 py-1 whitespace-nowrap rounded-full bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400">
                           {t("مكتمل", "Done")}
                         </span>
                       )}
