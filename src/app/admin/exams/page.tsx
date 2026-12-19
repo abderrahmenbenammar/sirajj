@@ -9,6 +9,7 @@ import QuestionCard from "@/components/admin/QuestionCard";
 import { ListSkeleton } from "@/components/admin/AdminSkeleton";
 import SirajDialog, { useSirajMessage } from "@/components/ui/SirajDialog";
 import SirajTooltip from "@/components/ui/SirajTooltip";
+import AiLessonExamGenerator from "@/components/admin/AiLessonExamGenerator";
 import {
   makeBuilderQuestion,
   type AdminExam,
@@ -245,6 +246,19 @@ export default function AdminExamsPage() {
   return (
     <div>
       <PageHeader title={t("الاختبارات", "Exams")} subtitle={t("إدارة اختبارات منصة سراج", "Manage Siraj platform exams")} />
+      <div className="mb-6">
+        <AiLessonExamGenerator
+          courses={courses}
+          exams={exams}
+          onSaved={async (examId) => {
+            await loadExams();
+            if (examId && selectedExam?.id === examId) {
+              await loadExamDetail(examId);
+            }
+          }}
+          notify={notify}
+        />
+      </div>
 
       {loading ? (
         <ListSkeleton rows={6} />

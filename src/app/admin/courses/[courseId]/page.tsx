@@ -18,6 +18,7 @@ import SirajDialog, { useSirajMessage } from "@/components/ui/SirajDialog";
 import SirajTooltip from "@/components/ui/SirajTooltip";
 import CourseLessonsManager from "@/components/admin/CourseLessonsManager";
 import YoutubePlaylistImporter from "@/components/admin/YoutubePlaylistImporter";
+import AiLessonExamGenerator from "@/components/admin/AiLessonExamGenerator";
 import CourseReferencesPicker from "@/components/admin/CourseReferencesPicker";
 import type { AdminCertificate, AdminExam, Course } from "@/components/admin/types";
 
@@ -379,6 +380,12 @@ export default function AdminCourseEditorPage() {
             mode="course-editor"
             courseId={course.id}
             onImported={loadAll}
+            notify={notify}
+          />
+          <AiLessonExamGenerator
+            lockedCourse={{ id: course.id, titleAr: course.titleAr, lessons: course.lessons }}
+            exams={exams.filter((exam) => exam.courseId === course.id).map((exam) => ({ id: exam.id, courseId: exam.courseId, lessonId: exam.lessonId, titleAr: exam.titleAr }))}
+            onSaved={async () => { await loadAll(); }}
             notify={notify}
           />
           <CourseLessonsManager
