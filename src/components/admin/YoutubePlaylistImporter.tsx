@@ -361,9 +361,9 @@ export default function YoutubePlaylistImporter({
 
       {open && (
         <div className="px-4 pb-4 pt-2 border-t border-emerald-200/60 dark:border-emerald-900/40 space-y-3 bg-white dark:bg-gray-900">
-          <div className="flex flex-col sm:flex-row gap-2">
-            <div className="relative flex-1">
-              <Link2 size={15} className="absolute top-1/2 -translate-y-1/2 start-3 text-gray-400 pointer-events-none" />
+          <div className="flex flex-col sm:flex-row sm:items-stretch gap-2">
+            <div className="relative flex-1 min-w-0" dir="ltr">
+              <Link2 size={15} className="absolute top-1/2 -translate-y-1/2 left-3 text-gray-400 pointer-events-none" />
               <input
                 type="text"
                 value={url}
@@ -375,7 +375,8 @@ export default function YoutubePlaylistImporter({
                   }
                 }}
                 placeholder="https://www.youtube.com/playlist?list=PL..."
-                className="admin-input ps-9"
+                className="admin-input w-full"
+                style={{ paddingLeft: "2.25rem", paddingRight: "0.875rem" }}
                 dir="ltr"
                 disabled={loading || importing}
               />
@@ -384,7 +385,7 @@ export default function YoutubePlaylistImporter({
               type="button"
               onClick={() => void handleFetch()}
               disabled={loading || importing || !url.trim()}
-              className="admin-button sm:w-auto px-5 disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-2 shrink-0 w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold whitespace-nowrap transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {loading ? <Loader2 size={15} className="animate-spin" /> : <ListVideo size={15} />}
               {loading ? t("جارٍ الجلب...", "Fetching...") : t("جلب القائمة", "Fetch playlist")}
@@ -573,7 +574,7 @@ export default function YoutubePlaylistImporter({
                     type="button"
                     disabled={importing || selectedIds.length === 0}
                     onClick={() => void handleImportNow()}
-                    className="admin-button sm:w-auto px-6 disabled:opacity-60"
+                    className="inline-flex items-center justify-center gap-2 shrink-0 w-full sm:w-auto px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold whitespace-nowrap transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     {importing ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />}
                     {t(
