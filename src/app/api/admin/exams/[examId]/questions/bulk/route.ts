@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/admin-auth";
+import { saveExamSourceBundleSchema } from "@/lib/exam-sources";
+import { ExamSourceError, saveExamSourceBundleTx } from "@/lib/exam-sources-server";
 import {
   needsEnglishTranslation,
   translateBatchStrictArToEn,
@@ -58,7 +60,18 @@ export async function POST(request: Request, context: Context) {
     return NextResponse.json({ error: "الاختبار غير موجود." }, { status: 404 });
   }
 
-  const body = (await request.json().catch(() => ({}))) as { questions?: unknown };
+  const body = (await request.json().catch(() => ({}))) as { questions?: unknown; aiSource?: unknown };
+  let parsedAiSource: ReturnType<typeof saveExamSourceBundleSchema.parse> | null = null;
+  if (body.aiSource !== undefined && body.aiSource !== null) {
+    const check = saveExamSourceBundleSchema.safeParse(body.aiSource);
+    if (!check.success) {
+      return NextResponse.json(
+        { error: check.error.issues[0]?.message ?? "بيانات النص المفرغ أو الملفات غير صالحة." },
+        { status: 400 }
+      );
+    }
+    parsedAiSource = check.data;
+  }
   if (!Array.isArray(body.questions) || body.questions.length === 0) {
     return NextResponse.json({ error: "لم تُرسَل أي أسئلة لإضافتها." }, { status: 400 });
   }
@@ -166,6 +179,9 @@ export async function POST(request: Request, context: Context) {
             });
           }
 
+          if (parsedAiSource) {
+            await saveExamSourceBundleTx(tx, examId, parsedAiSource);
+          }
           return tx.examQuestion.count({ where: { examId } });
         },
         { maxWait: 15000, timeout: 25000 }
@@ -173,6 +189,9 @@ export async function POST(request: Request, context: Context) {
       inserted = true;
       break;
     } catch (error) {
+      if (error instanceof ExamSourceError) {
+        return NextResponse.json({ error: error.message }, { status: error.status });
+      }
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         continue;
       }

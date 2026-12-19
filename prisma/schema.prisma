@@ -217,8 +217,10 @@ model Exam {
   createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  questions ExamQuestion[]
-  attempts  ExamAttempt[]
+  questions   ExamQuestion[]
+  attempts    ExamAttempt[]
+  aiSource    ExamSource?
+  sourceFiles ExamSourceFile[]
 
   @@index([courseId], map: "idx_exams_course_id")
   @@index([lessonId], map: "idx_exams_lesson_id")
@@ -227,6 +229,35 @@ model Exam {
   // unique index), so course-level exams without a lesson still work.
   @@unique([lessonId], map: "exams_lesson_id_key")
   @@map("exams")
+}
+
+model ExamSource {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  examId            String   @unique(map: "exam_sources_exam_id_key") @map("exam_id") @db.Uuid
+  exam              Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  sourceMode        String   @default("text") @map("source_mode") @db.VarChar(20)
+  transcriptText    String?  @map("transcript_text")
+  focusInstructions String?  @map("focus_instructions")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("exam_sources")
+}
+
+model ExamSourceFile {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  examId        String   @map("exam_id") @db.Uuid
+  exam          Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  fileName      String   @map("file_name") @db.VarChar(255)
+  fileUrl       String   @map("file_url")
+  storagePath   String   @map("storage_path")
+  mimeType      String   @default("application/octet-stream") @map("mime_type") @db.VarChar(120)
+  sizeBytes     Int      @default(0) @map("size_bytes")
+  extractedText String?  @map("extracted_text")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([examId], map: "idx_exam_source_files_exam_id")
+  @@map("exam_source_files")
 }
 
 model ExamQuestion {

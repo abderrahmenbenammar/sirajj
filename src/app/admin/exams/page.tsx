@@ -2,14 +2,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { GraduationCap, ListPlus, Plus, Trash2, X } from "lucide-react";
+import { GraduationCap, ListPlus, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { useLang } from "@/lib/lang-context";
 import PageHeader from "@/components/admin/PageHeader";
 import QuestionCard from "@/components/admin/QuestionCard";
 import { ListSkeleton } from "@/components/admin/AdminSkeleton";
 import SirajDialog, { useSirajMessage } from "@/components/ui/SirajDialog";
 import SirajTooltip from "@/components/ui/SirajTooltip";
-import AiLessonExamGenerator from "@/components/admin/AiLessonExamGenerator";
+import AiLessonExamGenerator, { type AiGeneratorPresetTarget } from "@/components/admin/AiLessonExamGenerator";
+import ExamSourcesManager from "@/components/admin/ExamSourcesManager";
 import {
   makeBuilderQuestion,
   type AdminExam,
@@ -36,6 +37,16 @@ export default function AdminExamsPage() {
   const [editingOptionId, setEditingOptionId] = useState("");
   const [optionDraft, setOptionDraft] = useState("");
   const [detailQuestion, setDetailQuestion] = useState<BuilderQuestion>(() => makeBuilderQuestion());
+  const [generatorPreset, setGeneratorPreset] = useState<AiGeneratorPresetTarget | null>(null);
+
+  const openGeneratorForExam = (target: { id: string; courseId: string; lessonId: string | null }) => {
+    setGeneratorPreset({
+      courseId: target.courseId,
+      lessonId: target.lessonId,
+      examId: target.id,
+      nonce: Date.now(),
+    });
+  };
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -250,6 +261,7 @@ export default function AdminExamsPage() {
         <AiLessonExamGenerator
           courses={courses}
           exams={exams}
+          presetTarget={generatorPreset}
           onSaved={async (examId) => {
             await loadExams();
             if (examId && selectedExam?.id === examId) {
@@ -376,8 +388,19 @@ export default function AdminExamsPage() {
                         {exam.courseTitleAr}
                         {exam.lesson ? ` · ${exam.lesson.titleAr}` : ""} · {exam.questionCount} {t("أسئلة", "questions")} · {t("العلامة الكاملة", "Total mark")}: {exam.totalPoints} ·{" "}
                         {exam.available ? t("متاح", "Available") : t("غير مكتمل", "Incomplete")} · {exam.attemptCount} {t("محاولات", "attempts")}
+                        {exam.hasSavedSource ? ` · ${exam.sourceFilesCount ? t(`${exam.sourceFilesCount} ملف مصدر`, `${exam.sourceFilesCount} file(s)`) : t("نص مفرغ محفوظ", "Saved transcript")}` : ""}
                       </span>
                     </button>
+                    <SirajTooltip label={t("إعادة الصياغة أو التوليد من المصدر المحفوظ", "Regenerate or rephrase from saved source")} side="top">
+                      <button
+                        type="button"
+                        onClick={() => openGeneratorForExam({ id: exam.id, courseId: exam.courseId, lessonId: exam.lessonId })}
+                        className="shrink-0 p-2 rounded-lg text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+                        aria-label={`${t("إعادة التوليد", "Regenerate")} ${exam.titleAr}`}
+                      >
+                        <Sparkles size={16} />
+                      </button>
+                    </SirajTooltip>
                     <SirajTooltip label={t("حذف الاختبار وجميع نتائجه", "Delete the exam and all its results")} side="top">
                       <button type="button" onClick={() => void deleteExam(exam)} className="shrink-0 p-2 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30" aria-label={`${t("حذف", "Delete")} ${exam.titleAr}`}>
                         <Trash2 size={16} />
@@ -404,6 +427,24 @@ export default function AdminExamsPage() {
                     <X size={18} />
                   </button>
                 </div>
+
+                <ExamSourcesManager
+                  examId={selectedExam.id}
+                  initialSource={selectedExam.aiSource}
+                  initialFiles={selectedExam.sourceFiles}
+                  onUpdated={async () => {
+                    await loadExamDetail(selectedExam.id);
+                    await loadExams();
+                  }}
+                  onRegenerate={() =>
+                    openGeneratorForExam({
+                      id: selectedExam.id,
+                      courseId: selectedExam.course.id,
+                      lessonId: selectedExam.lesson?.id ?? null,
+                    })
+                  }
+                  notify={notify}
+                />
 
                 <form onSubmit={(e) => void submitQuestion(e)} className="space-y-3 mb-6">
                   <h4 className="font-semibold text-sm text-gray-900 dark:text-white">{t("إضافة سؤال", "Add question")}</h4>

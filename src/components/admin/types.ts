@@ -115,6 +115,10 @@ export type AdminExam = {
   attemptCount: number;
   invalidQuestions: number;
   available: boolean;
+  sourceFilesCount?: number;
+  hasSavedTranscript?: boolean;
+  hasSavedSource?: boolean;
+  savedSourceUpdatedAt?: string | null;
 };
 
 export type AdminExamDetail = {
@@ -132,6 +136,22 @@ export type AdminExamDetail = {
     points: number;
     orderIndex: number;
     options: { id: string; optionTextAr: string; optionTextEn: string; isCorrect: boolean }[];
+  }[];
+  aiSource?: {
+    sourceMode: string;
+    transcriptText: string | null;
+    focusInstructions: string | null;
+    updatedAt: string;
+  } | null;
+  sourceFiles?: {
+    id: string;
+    fileName: string;
+    fileUrl: string;
+    storagePath: string;
+    mimeType: string;
+    sizeBytes: number;
+    extractedText: string | null;
+    createdAt: string;
   }[];
 };
 

@@ -1,17 +1,19 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  ExternalLink,
   Eye,
   EyeOff,
   FileText,
   GraduationCap,
   Loader2,
+  Paperclip,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -38,6 +40,19 @@ import {
   type ExamStyle,
   type GenerateExamResponse,
 } from "@/lib/ai-exam-generator";
+import {
+  MAX_SOURCE_FILES_PER_EXAM,
+  MAX_SOURCE_FILE_BYTES,
+  MAX_TRANSCRIPT_SAVE_CHARS,
+  SOURCE_FILE_ACCEPT,
+  detectSourceUploadMime,
+  formatFileSize,
+  isTextSourceFile,
+  type IncomingSourceFileMeta,
+  type SavedExamSourceFile,
+  type SavedExamSourcePayload,
+} from "@/lib/exam-sources";
+import { uploadExamSourceFile } from "@/lib/exam-sources-client";
 
 export type AiLessonOption = {
   id: string;
@@ -58,6 +73,13 @@ export type AiExamOption = {
   courseId: string;
   lessonId: string | null;
   titleAr: string;
+};
+
+export type AiGeneratorPresetTarget = {
+  courseId: string;
+  lessonId: string | null;
+  examId: string;
+  nonce: number;
 };
 
 type Notify = (message: string, type?: SirajDialogType, title?: string) => void;
@@ -96,6 +118,7 @@ export default function AiLessonExamGenerator({
   exams,
   lockedCourse,
   defaultOpen = false,
+  presetTarget = null,
   onSaved,
   notify,
 }: {
@@ -103,11 +126,14 @@ export default function AiLessonExamGenerator({
   exams: AiExamOption[];
   lockedCourse?: AiCourseOption;
   defaultOpen?: boolean;
+  presetTarget?: AiGeneratorPresetTarget | null;
   onSaved: (examId?: string) => Promise<void>;
   notify: Notify;
 }) {
   const { t } = useLang();
+  const rootRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const loadedExamRef = useRef<string>("");
 
   const courseList = useMemo(
     () => (lockedCourse ? [lockedCourse] : (courses ?? [])),
@@ -123,8 +149,17 @@ export default function AiLessonExamGenerator({
   // Source settings
   const [sourceMode, setSourceMode] = useState<ExamSourceMode>("topic");
   const [sourceText, setSourceText] = useState("");
-  const [uploadedFileName, setUploadedFileName] = useState("");
   const [focusInstructions, setFocusInstructions] = useState("");
+  const [saveSourcesWithExam, setSaveSourcesWithExam] = useState(true);
+
+  // Pending & persisted files
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [savedFiles, setSavedFiles] = useState<SavedExamSourceFile[]>([]);
+  const [loadingSavedSource, setLoadingSavedSource] = useState(false);
+  const [savingSourceOnly, setSavingSourceOnly] = useState(false);
+  const [loadedSourceNotice, setLoadedSourceNotice] = useState("");
+  const [deletingSavedFileId, setDeletingSavedFileId] = useState("");
+  const [loadingSavedFileId, setLoadingSavedFileId] = useState("");
 
   // Generation settings
   const [questionCount, setQuestionCount] = useState(5);
@@ -206,11 +241,80 @@ export default function AiLessonExamGenerator({
     return counts;
   }, [selectedQuestions]);
 
+  // Apply external jump preset (from exams list / exam detail panel)
+  useEffect(() => {
+    if (!presetTarget) return;
+    loadedExamRef.current = "";
+    setOpen(true);
+    if (!lockedCourse) setSelectedCourseId(presetTarget.courseId);
+    setSelectedLessonId(presetTarget.lessonId ?? "");
+    setSaveMode("append");
+    setTargetExamId(presetTarget.examId);
+    setError("");
+    window.setTimeout(() => {
+      rootRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
+  }, [presetTarget, lockedCourse]);
+
+  // Auto-load saved transcript & files whenever an existing exam is targeted
+  useEffect(() => {
+    if (!open || effectiveSaveMode !== "append" || !effectiveTargetExamId) {
+      if (effectiveSaveMode !== "append") {
+        loadedExamRef.current = "";
+        setSavedFiles([]);
+        setLoadedSourceNotice("");
+      }
+      return;
+    }
+
+    if (loadedExamRef.current === effectiveTargetExamId) return;
+    loadedExamRef.current = effectiveTargetExamId;
+    let cancelled = false;
+
+    void (async () => {
+      setLoadingSavedSource(true);
+      setLoadedSourceNotice("");
+      try {
+        const res = await fetch(`/api/admin/exams/${effectiveTargetExamId}/sources`);
+        if (!res.ok) return;
+        const data = (await res.json()) as SavedExamSourcePayload;
+        if (cancelled) return;
+        setSavedFiles(data.files ?? []);
+        if (data.transcriptText && data.transcriptText.trim().length > 0) {
+          setSourceText(data.transcriptText);
+          setSourceMode("text");
+        }
+        if (data.focusInstructions) {
+          setFocusInstructions(data.focusInstructions);
+        }
+        if ((data.transcriptText && data.transcriptText.trim()) || (data.files && data.files.length > 0)) {
+          setLoadedSourceNotice(
+            t(
+              "تم تحميل النص المفرغ والملفات المحفوظة لهذا الاختبار تلقائيًا.",
+              "Loaded this exam's saved transcript and files automatically."
+            )
+          );
+        }
+      } catch {
+        // non-blocking
+      } finally {
+        if (!cancelled) setLoadingSavedSource(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, effectiveSaveMode, effectiveTargetExamId, t]);
+
   const handleCourseChange = (nextCourseId: string) => {
     setSelectedCourseId(nextCourseId);
     setSelectedLessonId("");
     setTargetExamId("");
     setSaveMode("new");
+    setSavedFiles([]);
+    setLoadedSourceNotice("");
+    loadedExamRef.current = "";
     setError("");
   };
 
@@ -241,32 +345,181 @@ export default function AiLessonExamGenerator({
   };
 
   const handleFileUpload = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+    const picked = Array.from(event.target.files ?? []);
     event.target.value = "";
-    if (!file) return;
-    try {
-      const raw = await file.text();
-      const cleaned = stripSubtitleFormatting(raw);
-      if (cleaned.length < 30) {
-        setError(t("الملف قصير جدًا أو لا يحتوي على نص قابل للاستخدام.", "File is too short or has no usable text."));
+    if (picked.length === 0) return;
+
+    const totalFiles = savedFiles.length + pendingFiles.length + picked.length;
+    if (totalFiles > MAX_SOURCE_FILES_PER_EXAM) {
+      setError(
+        t(
+          `الحد الأقصى هو ${MAX_SOURCE_FILES_PER_EXAM} ملفًا لكل اختبار.`,
+          `Maximum ${MAX_SOURCE_FILES_PER_EXAM} files per exam.`
+        )
+      );
+      return;
+    }
+
+    const accepted: File[] = [];
+    for (const file of picked) {
+      if (!detectSourceUploadMime(file.name)) {
+        setError(
+          t(
+            `صيغة الملف «${file.name}» غير مدعومة. الصيغ المدعومة: .txt, .srt, .vtt, .md, .pdf`,
+            `Unsupported file type: ${file.name}.`
+          )
+        );
         return;
       }
-      const truncated = cleaned.length > MAX_EXAM_SOURCE_CHARS;
-      setSourceText(cleaned.slice(0, MAX_EXAM_SOURCE_CHARS));
-      setUploadedFileName(file.name);
+      if (file.size <= 0 || file.size > MAX_SOURCE_FILE_BYTES) {
+        setError(
+          t(
+            `حجم الملف «${file.name}» غير صالح (الحد الأقصى 25 MB).`,
+            `Invalid file size for ${file.name} (max 25 MB).`
+          )
+        );
+        return;
+      }
+      accepted.push(file);
+    }
+
+    setPendingFiles((prev) => [...prev, ...accepted]);
+    setError("");
+
+    // Auto-populate the transcript textarea if currently empty and a text/SRT/VTT/MD file was uploaded
+    if (!sourceText.trim()) {
+      const firstTextFile = accepted.find((f) => isTextSourceFile(f.name, f.type));
+      if (firstTextFile) {
+        try {
+          const raw = await firstTextFile.text();
+          const cleaned = stripSubtitleFormatting(raw).slice(0, MAX_TRANSCRIPT_SAVE_CHARS);
+          if (cleaned.length >= 10) {
+            setSourceText(cleaned);
+            setSourceMode("text");
+          }
+        } catch {
+          // ignore local text read error; file is still queued for upload
+        }
+      }
+    }
+  };
+
+  const loadPendingFileIntoText = async (file: File) => {
+    try {
+      const raw = await file.text();
+      const cleaned = stripSubtitleFormatting(raw).slice(0, MAX_TRANSCRIPT_SAVE_CHARS);
+      if (cleaned.length < 10) {
+        setError(t("الملف قصير جدًا أو لا يحتوي على نص قابل للاستخدام.", "File has no usable text."));
+        return;
+      }
+      setSourceText(cleaned);
       setSourceMode("text");
       setError("");
-      if (truncated) {
-        notify(
-          t(
-            `تم اقتطاع النص عند أول ${MAX_EXAM_SOURCE_CHARS.toLocaleString("en-US")} حرف.`,
-            `Text was truncated to the first ${MAX_EXAM_SOURCE_CHARS.toLocaleString("en-US")} characters.`
-          ),
-          "warning"
-        );
-      }
     } catch {
-      setError(t("تعذر قراءة الملف المختار.", "Could not read the selected file."));
+      setError(t("تعذر قراءة الملف المختار.", "Could not read selected file."));
+    }
+  };
+
+  const loadSavedFileIntoText = async (file: SavedExamSourceFile) => {
+    setLoadingSavedFileId(file.id);
+    try {
+      let raw = file.extractedText ?? "";
+      if (!raw) {
+        const res = await fetch(file.fileUrl);
+        if (!res.ok) throw new Error(t("تعذر قراءة الملف من التخزين.", "Could not fetch saved file."));
+        raw = await res.text();
+      }
+      const cleaned = stripSubtitleFormatting(raw).slice(0, MAX_TRANSCRIPT_SAVE_CHARS);
+      if (!cleaned) {
+        notify(t("الملف فارغ.", "File is empty."), "warning");
+        return;
+      }
+      setSourceText(cleaned);
+      setSourceMode("text");
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("تعذر تحميل نص الملف.", "Could not load file text."));
+    } finally {
+      setLoadingSavedFileId("");
+    }
+  };
+
+  const removeSavedFile = async (file: SavedExamSourceFile) => {
+    if (!effectiveTargetExamId) return;
+    if (!window.confirm(`${t("حذف الملف المحفوظ", "Delete saved file")} "${file.fileName}"؟`)) return;
+    setDeletingSavedFileId(file.id);
+    try {
+      const res = await fetch(
+        `/api/admin/exams/${effectiveTargetExamId}/sources/files/${file.id}`,
+        { method: "DELETE" }
+      );
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(data?.error ?? t("تعذر حذف الملف.", "Could not delete file."));
+      }
+      setSavedFiles((prev) => prev.filter((item) => item.id !== file.id));
+      notify(t("تم حذف الملف المرفق.", "Saved file deleted."), "success");
+      await onSaved(effectiveTargetExamId);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : t("تعذر حذف الملف.", "Could not delete file."), "error");
+    } finally {
+      setDeletingSavedFileId("");
+    }
+  };
+
+  const uploadPendingFilesList = async (): Promise<IncomingSourceFileMeta[]> => {
+    const uploaded: IncomingSourceFileMeta[] = [];
+    for (const file of pendingFiles) {
+      uploaded.push(await uploadExamSourceFile(file));
+    }
+    return uploaded;
+  };
+
+  const saveSourceOnlyToExistingExam = async () => {
+    if (effectiveSaveMode !== "append" || !effectiveTargetExamId) return;
+    setSavingSourceOnly(true);
+    setError("");
+    try {
+      const uploadedFiles = pendingFiles.length > 0 ? await uploadPendingFilesList() : [];
+
+      const metaRes = await fetch(`/api/admin/exams/${effectiveTargetExamId}/sources`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sourceMode,
+          transcriptText: sourceText,
+          focusInstructions,
+        }),
+      });
+      const metaData = (await metaRes.json().catch(() => null)) as (SavedExamSourcePayload & { error?: string }) | null;
+      if (!metaRes.ok || !metaData) {
+        throw new Error(metaData?.error ?? t("تعذر حفظ النص المفرغ.", "Could not save transcript."));
+      }
+
+      let latestFiles = metaData.files ?? [];
+      if (uploadedFiles.length > 0) {
+        const fileRes = await fetch(`/api/admin/exams/${effectiveTargetExamId}/sources/files`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ files: uploadedFiles }),
+        });
+        const fileData = (await fileRes.json().catch(() => null)) as (SavedExamSourcePayload & { error?: string }) | null;
+        if (!fileRes.ok || !fileData) {
+          throw new Error(fileData?.error ?? t("تعذر تسجيل الملفات المرفوعة.", "Could not register uploaded files."));
+        }
+        latestFiles = fileData.files ?? latestFiles;
+      }
+
+      setSavedFiles(latestFiles);
+      setPendingFiles([]);
+      notify(t("تم حفظ النص المفرغ والملفات في هذا الاختبار.", "Transcript and files saved to this exam."), "success");
+      await onSaved(effectiveTargetExamId);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : t("تعذر حفظ المصدر.", "Could not save source.");
+      setError(msg);
+      notify(msg, "error");
+    } finally {
+      setSavingSourceOnly(false);
     }
   };
 
@@ -516,6 +769,29 @@ export default function AiLessonExamGenerator({
     }));
 
     try {
+      let aiSourcePayload:
+        | {
+            sourceMode?: ExamSourceMode;
+            transcriptText?: string;
+            focusInstructions?: string;
+            files?: IncomingSourceFileMeta[];
+          }
+        | undefined;
+
+      if (saveSourcesWithExam) {
+        const uploadedFiles = pendingFiles.length > 0 ? await uploadPendingFilesList() : [];
+        const hasText = sourceText.trim().length > 0;
+        const hasFocus = focusInstructions.trim().length > 0;
+        if (hasText || hasFocus || uploadedFiles.length > 0) {
+          aiSourcePayload = {
+            sourceMode,
+            transcriptText: hasText ? sourceText : undefined,
+            focusInstructions: hasFocus ? focusInstructions : undefined,
+            files: uploadedFiles.length > 0 ? uploadedFiles : undefined,
+          };
+        }
+      }
+
       let savedExamId: string | undefined;
       let trFallback = false;
 
@@ -523,7 +799,10 @@ export default function AiLessonExamGenerator({
         const response = await fetch(`/api/admin/exams/${effectiveTargetExamId}/questions/bulk`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ questions: payloadQuestions }),
+          body: JSON.stringify({
+            questions: payloadQuestions,
+            aiSource: aiSourcePayload,
+          }),
         });
         const data = (await response.json().catch(() => null)) as
           | { createdCount?: number; examId?: string; translationFallbackCount?: number; error?: string }
@@ -533,10 +812,14 @@ export default function AiLessonExamGenerator({
         }
         savedExamId = data?.examId ?? effectiveTargetExamId;
         trFallback = (data?.translationFallbackCount ?? 0) > 0;
+        setPendingFiles([]);
+        if (aiSourcePayload?.files && aiSourcePayload.files.length > 0) {
+          loadedExamRef.current = "";
+        }
         notify(
           t(
-            `تمت إضافة ${data?.createdCount ?? payloadQuestions.length} سؤالًا إلى الاختبار${trFallback ? " (تُؤجّلت ترجمة بعض النصوص — أكملها من لوحة التحكم)." : "."}`,
-            `Added ${data?.createdCount ?? payloadQuestions.length} question(s) to the exam${trFallback ? " (some translations fell back)." : "."}`
+            `تمت إضافة ${data?.createdCount ?? payloadQuestions.length} سؤالًا${aiSourcePayload ? " وحُفظ المصدر" : ""}${trFallback ? " (تُؤجّلت ترجمة بعض النصوص)." : "."}`,
+            `Added ${data?.createdCount ?? payloadQuestions.length} question(s)${aiSourcePayload ? " and saved source" : ""}${trFallback ? " (some translations fell back)." : "."}`
           ),
           trFallback ? "warning" : "success"
         );
@@ -552,6 +835,7 @@ export default function AiLessonExamGenerator({
             passingScorePercentage: passingScore,
             maxAttempts,
             questions: payloadQuestions,
+            aiSource: aiSourcePayload,
           }),
         });
         const data = (await response.json().catch(() => null)) as { id?: string; error?: string } | null;
@@ -560,10 +844,15 @@ export default function AiLessonExamGenerator({
         }
         savedExamId = data?.id;
         trFallback = response.headers.get("X-Siraj-Translation-Fallback") === "true";
+        setPendingFiles([]);
+        setSourceText("");
+        setFocusInstructions("");
+        setTitleAr("");
+        setTitleEn("");
         notify(
           t(
-            `تم إنشاء الاختبار وحفظ ${payloadQuestions.length} سؤالًا${trFallback ? " (بعض الترجمات تحتاج إكمالًا من لوحة التحكم)." : "."}`,
-            `Exam created with ${payloadQuestions.length} question(s)${trFallback ? " (some translations need backfill)." : "."}`
+            `تم إنشاء الاختبار وحفظ ${payloadQuestions.length} سؤالًا${aiSourcePayload ? " مع النص المفرغ/الملفات" : ""}${trFallback ? " (بعض الترجمات تحتاج إكمالًا)." : "."}`,
+            `Exam created with ${payloadQuestions.length} question(s)${aiSourcePayload ? " and saved source" : ""}${trFallback ? " (some translations need backfill)." : "."}`
           ),
           trFallback ? "warning" : "success"
         );
@@ -571,8 +860,6 @@ export default function AiLessonExamGenerator({
 
       setQuestions([]);
       setSelectedIds([]);
-      setTitleAr("");
-      setTitleEn("");
       setLastMeta(null);
       await onSaved(savedExamId);
     } catch (err) {
@@ -584,8 +871,13 @@ export default function AiLessonExamGenerator({
     }
   };
 
+  const busy = generating || saving || savingSourceOnly;
+
   return (
-    <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/15 overflow-hidden">
+    <div
+      ref={rootRef}
+      className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/15 overflow-hidden scroll-mt-24"
+    >
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
@@ -606,8 +898,8 @@ export default function AiLessonExamGenerator({
             </p>
             <p className="text-xs text-gray-600 dark:text-gray-400 truncate">
               {t(
-                "توليد أسئلة اختيار من متعدد وصواب/خطأ من تفريغ الدرس أو ملف الترجمة أو العنوان مع كامل الإعدادات.",
-                "Generate MCQ and true/false questions from transcript, subtitles, or title with full controls."
+                "توليد أسئلة اختيار من متعدد وصواب/خطأ مع حفظ النص المفرغ والملفات المرفوعة لإعادة الاستخدام.",
+                "Generate MCQ and true/false questions while saving transcripts and uploaded files for reuse."
               )}
             </p>
           </div>
@@ -628,7 +920,7 @@ export default function AiLessonExamGenerator({
                   value={selectedCourseId}
                   onChange={(e) => handleCourseChange(e.target.value)}
                   className="admin-input"
-                  disabled={generating || saving}
+                  disabled={busy}
                 >
                   <option value="">{t("اختر الدورة...", "Select course...")}</option>
                   {courseList.map((course) => (
@@ -648,7 +940,7 @@ export default function AiLessonExamGenerator({
                 value={selectedLessonId}
                 onChange={(e) => handleLessonChange(e.target.value)}
                 className="admin-input"
-                disabled={!effectiveCourseId || generating || saving}
+                disabled={!effectiveCourseId || busy}
               >
                 <option value="">{t("اختبار شامل للدورة (بدون درس محدد)", "Course-level exam (no specific lesson)")}</option>
                 {(currentCourse?.lessons ?? []).map((lesson, idx) => {
@@ -669,8 +961,8 @@ export default function AiLessonExamGenerator({
               {linkedExam ? (
                 <div className="rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
                   {t(
-                    `الدرس لديه اختبار «${linkedExam.titleAr}» — ستُضاف الأسئلة الجديدة إليه تلقائيًا.`,
-                    `Lesson already has "${linkedExam.titleAr}" — new questions will be appended.`
+                    `الدرس لديه اختبار «${linkedExam.titleAr}» — سيُستخدم هذا الاختبار تلقائيًا.`,
+                    `Lesson already has "${linkedExam.titleAr}" — linked automatically.`
                   )}
                 </div>
               ) : (
@@ -684,7 +976,7 @@ export default function AiLessonExamGenerator({
                     }
                   }}
                   className="admin-input"
-                  disabled={!effectiveCourseId || generating || saving}
+                  disabled={!effectiveCourseId || busy}
                 >
                   <option value="new">{t("إنشاء اختبار جديد", "Create new exam")}</option>
                   {courseExams.length > 0 && (
@@ -698,13 +990,13 @@ export default function AiLessonExamGenerator({
           {!linkedExam && effectiveSaveMode === "append" && courseExams.length > 0 && (
             <div>
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                {t("اختر الاختبار المراد إضافة الأسئلة إليه", "Select existing exam")}
+                {t("اختر الاختبار المراد إضافة الأسئلة إليه أو إعادة استخدام مصدره", "Select existing exam")}
               </label>
               <select
                 value={targetExamId}
                 onChange={(e) => setTargetExamId(e.target.value)}
                 className="admin-input"
-                disabled={generating || saving}
+                disabled={busy}
               >
                 {courseExams.map((exam) => (
                   <option key={exam.id} value={exam.id}>
@@ -715,12 +1007,25 @@ export default function AiLessonExamGenerator({
             </div>
           )}
 
-          {/* 2. Source mode */}
+          {loadingSavedSource && (
+            <div className="flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-400">
+              <Loader2 size={14} className="animate-spin" />
+              {t("جارٍ تحميل النص المفرغ والملفات المحفوظة...", "Loading saved transcript and files...")}
+            </div>
+          )}
+
+          {loadedSourceNotice && !loadingSavedSource && (
+            <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-200">
+              {loadedSourceNotice}
+            </div>
+          )}
+
+          {/* 2. Source mode + Persistent files & transcript */}
           <div className="rounded-xl border border-gray-200 dark:border-gray-800 p-3.5 space-y-3 bg-gray-50/60 dark:bg-gray-800/30">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold text-gray-800 dark:text-gray-200 inline-flex items-center gap-1.5">
                 <FileText size={14} className="text-emerald-600 dark:text-emerald-400" />
-                {t("مصدر الأسئلة", "Question source")}
+                {t("مصدر الأسئلة (النص المفرغ والملفات)", "Question source (transcript & files)")}
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {(
@@ -737,7 +1042,7 @@ export default function AiLessonExamGenerator({
                       setSourceMode(mode.id);
                       setError("");
                     }}
-                    disabled={generating || saving || (mode.id === "subtitle" && !selectedLessonId)}
+                    disabled={busy || (mode.id === "subtitle" && !selectedLessonId)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 ${
                       sourceMode === mode.id
                         ? "bg-emerald-700 text-white"
@@ -753,41 +1058,26 @@ export default function AiLessonExamGenerator({
             {sourceMode === "text" && (
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".txt,.srt,.vtt,.md,text/plain"
-                      className="hidden"
-                      onChange={(e) => void handleFileUpload(e)}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={generating || saving}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"
-                    >
-                      <Upload size={13} />
-                      {t("رفع ملف (.txt / .srt / .vtt)", "Upload (.txt / .srt / .vtt)")}
-                    </button>
-                    {uploadedFileName && (
-                      <span className="text-xs text-emerald-700 dark:text-emerald-400 truncate max-w-[200px]">
-                        {uploadedFileName}
-                      </span>
-                    )}
-                  </div>
+                  <span className="text-xs text-gray-600 dark:text-gray-400">
+                    {sourceText.length > MAX_EXAM_SOURCE_CHARS
+                      ? t(
+                          `سيُحفظ النص كاملًا، وتُرسل أول ${MAX_EXAM_SOURCE_CHARS.toLocaleString("en-US")} حرف للتوليد في كل مرة.`,
+                          `Full text is saved; first ${MAX_EXAM_SOURCE_CHARS.toLocaleString("en-US")} chars are sent per generation.`
+                        )
+                      : t("تُنظّف التوقيتات تلقائيًا عند التوليد.", "Timestamps are stripped automatically on generation.")}
+                  </span>
                   <span className="text-xs text-gray-500 dark:text-gray-400" dir="ltr">
-                    {sourceText.length.toLocaleString("en-US")} / {MAX_EXAM_SOURCE_CHARS.toLocaleString("en-US")}
+                    {sourceText.length.toLocaleString("en-US")} / {MAX_TRANSCRIPT_SAVE_CHARS.toLocaleString("en-US")}
                   </span>
                 </div>
                 <textarea
                   value={sourceText}
                   onChange={(e) => setSourceText(e.target.value)}
                   rows={5}
-                  disabled={generating || saving}
+                  disabled={busy}
                   placeholder={t(
-                    "الصق تفريغ الدرس، أو ملخصه، أو محتوى ملف SRT/VTT (تُنظَّف التوقيتات تلقائيًا).",
-                    "Paste lesson transcript, summary, or SRT/VTT content (timestamps are stripped automatically)."
+                    "الصق تفريغ الدرس، أو ملخصه، أو محتوى ملف SRT/VTT.",
+                    "Paste lesson transcript, summary, or SRT/VTT content."
                   )}
                   className="admin-input resize-y"
                 />
@@ -811,11 +1101,128 @@ export default function AiLessonExamGenerator({
             {sourceMode === "topic" && (
               <p className="text-xs text-gray-600 dark:text-gray-300">
                 {t(
-                  "سيُنشئ الذكاء الاصطناعي الأسئلة استنادًا إلى عنوان الدورة وعنوان الدرس والمحاور الإضافية أدناه (مناسب للشروح والدروس المعروفة بدون تفريغ نصي).",
+                  "سيُنشئ الذكاء الاصطناعي الأسئلة استنادًا إلى عنوان الدورة وعنوان الدرس والمحاور الإضافية أدناه.",
                   "AI generates questions from the course title, lesson title, and focus notes below."
                 )}
               </p>
             )}
+
+            {/* File uploader & attached/pending files list */}
+            <div className="pt-2 border-t border-gray-200/70 dark:border-gray-700/60 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    accept={SOURCE_FILE_ACCEPT}
+                    className="hidden"
+                    onChange={(e) => void handleFileUpload(e)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={busy || savedFiles.length + pendingFiles.length >= MAX_SOURCE_FILES_PER_EXAM}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
+                  >
+                    <Upload size={13} />
+                    {t("إرفاق ملفات (.txt / .srt / .vtt / .md / .pdf)", "Attach files (.txt / .srt / .vtt / .md / .pdf)")}
+                  </button>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">
+                    {t("تُحفظ الملفات النصية وPDF مع الاختبار (PDF كمرجع مرفق دون استخراج نص تلقائي).", "Saved with the exam (PDF stored as reference).")}
+                  </span>
+                </div>
+              </div>
+
+              {pendingFiles.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                    {t(`ملفات جاهزة للرفع والحفظ (${pendingFiles.length}):`, `Queued to upload & save (${pendingFiles.length}):`)}
+                  </p>
+                  {pendingFiles.map((file, idx) => (
+                    <div
+                      key={`${file.name}_${file.size}_${idx}`}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-900/50 px-3 py-1.5 text-xs"
+                    >
+                      <span className="inline-flex items-center gap-1.5 min-w-0">
+                        <Paperclip size={13} className="text-amber-600 dark:text-amber-400 shrink-0" />
+                        <span className="truncate max-w-[220px] font-medium text-gray-900 dark:text-white">{file.name}</span>
+                        <span className="text-gray-500 shrink-0" dir="ltr">{formatFileSize(file.size)}</span>
+                      </span>
+                      <span className="flex items-center gap-1.5 shrink-0">
+                        {isTextSourceFile(file.name, file.type) && (
+                          <button
+                            type="button"
+                            onClick={() => void loadPendingFileIntoText(file)}
+                            className="px-2 py-0.5 rounded bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/25"
+                          >
+                            {t("تحميل النص", "Load text")}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setPendingFiles((prev) => prev.filter((_, i) => i !== idx))}
+                          className="p-1 rounded text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                          aria-label={t("إزالة", "Remove")}
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {savedFiles.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    {t(`الملفات المحفوظة لهذا الاختبار (${savedFiles.length}):`, `Saved files for this exam (${savedFiles.length}):`)}
+                  </p>
+                  {savedFiles.map((file) => (
+                    <div
+                      key={file.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 px-3 py-1.5 text-xs"
+                    >
+                      <span className="inline-flex items-center gap-1.5 min-w-0">
+                        <FileText size={13} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span className="truncate max-w-[220px] font-medium text-gray-900 dark:text-white">{file.fileName}</span>
+                        <span className="text-gray-500 shrink-0" dir="ltr">{formatFileSize(file.sizeBytes)}</span>
+                      </span>
+                      <span className="flex items-center gap-1.5 shrink-0">
+                        {isTextSourceFile(file.fileName, file.mimeType) && (
+                          <button
+                            type="button"
+                            onClick={() => void loadSavedFileIntoText(file)}
+                            disabled={loadingSavedFileId === file.id}
+                            className="px-2 py-0.5 rounded bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/25 disabled:opacity-50"
+                          >
+                            {loadingSavedFileId === file.id ? t("جارٍ التحميل...", "Loading...") : t("تحميل النص", "Load text")}
+                          </button>
+                        )}
+                        <a
+                          href={file.fileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"
+                        >
+                          <ExternalLink size={11} />
+                          {t("فتح", "Open")}
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => void removeSavedFile(file)}
+                          disabled={deletingSavedFileId === file.id}
+                          className="p-1 rounded text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-50"
+                          aria-label={t("حذف الملف", "Delete file")}
+                        >
+                          {deletingSavedFileId === file.id ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
+                        </button>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
 
             <div>
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
@@ -825,13 +1232,43 @@ export default function AiLessonExamGenerator({
                 type="text"
                 value={focusInstructions}
                 onChange={(e) => setFocusInstructions(e.target.value)}
-                disabled={generating || saving}
+                disabled={busy}
                 placeholder={t(
                   "مثال: ركّز على شروط العبادة والفروق بين الركن والشرط وتجنب الأسئلة التاريخية",
                   "e.g. Focus on key definitions and distinctions; avoid historical dates"
                 )}
                 className="admin-input"
               />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <label className="inline-flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={saveSourcesWithExam}
+                  onChange={(e) => setSaveSourcesWithExam(e.target.checked)}
+                  disabled={busy}
+                  className="w-4 h-4 accent-emerald-600"
+                />
+                {t(
+                  "حفظ النص المفرغ والملفات المرفوعة مع الاختبار لإعادة الاستخدام لاحقًا",
+                  "Save transcript & uploaded files with this exam for reuse"
+                )}
+              </label>
+
+              {effectiveSaveMode === "append" && effectiveTargetExamId && (
+                <button
+                  type="button"
+                  onClick={() => void saveSourceOnlyToExistingExam()}
+                  disabled={busy}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-xs font-semibold disabled:opacity-50"
+                >
+                  {savingSourceOnly ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
+                  {savingSourceOnly
+                    ? t("جارٍ حفظ المصدر...", "Saving source...")
+                    : t("حفظ النص والملفات فقط", "Save source & files only")}
+                </button>
+              )}
             </div>
           </div>
 
@@ -855,7 +1292,7 @@ export default function AiLessonExamGenerator({
                     value={questionCount}
                     onChange={(e) => setQuestionCount(Number(e.target.value))}
                     className="flex-1 accent-emerald-600"
-                    disabled={generating || saving}
+                    disabled={busy}
                   />
                   <input
                     type="number"
@@ -865,7 +1302,7 @@ export default function AiLessonExamGenerator({
                     onChange={(e) => setQuestionCount(Math.max(1, Math.min(25, Number(e.target.value) || 1)))}
                     className="admin-input !w-16 text-center !px-1"
                     dir="ltr"
-                    disabled={generating || saving}
+                    disabled={busy}
                   />
                 </div>
                 <div className="flex gap-1 mt-1.5">
@@ -874,7 +1311,7 @@ export default function AiLessonExamGenerator({
                       key={preset}
                       type="button"
                       onClick={() => setQuestionCount(preset)}
-                      disabled={generating || saving}
+                      disabled={busy}
                       className={`px-2 py-0.5 rounded text-xs font-semibold border ${
                         questionCount === preset
                           ? "bg-emerald-600 text-white border-emerald-600"
@@ -895,7 +1332,7 @@ export default function AiLessonExamGenerator({
                   value={questionFormat}
                   onChange={(e) => setQuestionFormat(e.target.value as ExamFormat)}
                   className="admin-input"
-                  disabled={generating || saving}
+                  disabled={busy}
                 >
                   <option value="mcq">{t("اختيار من متعدد فقط", "MCQ only")}</option>
                   <option value="true_false">{t("صح أو خطأ فقط", "True / False only")}</option>
@@ -911,7 +1348,7 @@ export default function AiLessonExamGenerator({
                   value={optionsCount}
                   onChange={(e) => setOptionsCount(Number(e.target.value))}
                   className="admin-input"
-                  disabled={generating || saving || questionFormat === "true_false"}
+                  disabled={busy || questionFormat === "true_false"}
                 >
                   <option value={2}>2</option>
                   <option value={3}>3</option>
@@ -928,7 +1365,7 @@ export default function AiLessonExamGenerator({
                   value={difficulty}
                   onChange={(e) => setDifficulty(e.target.value as ExamDifficulty)}
                   className="admin-input"
-                  disabled={generating || saving}
+                  disabled={busy}
                 >
                   <option value="easy">{t("سهل", "Easy")}</option>
                   <option value="medium">{t("متوسط", "Medium")}</option>
@@ -945,7 +1382,7 @@ export default function AiLessonExamGenerator({
                   value={pointsMode}
                   onChange={(e) => setPointsMode(e.target.value as ExamPointsMode)}
                   className="admin-input"
-                  disabled={generating || saving}
+                  disabled={busy}
                 >
                   <option value="uniform">{t("درجة موحّدة لكل سؤال", "Uniform points")}</option>
                   <option value="by_difficulty">{t("حسب الصعوبة (×1 / ×2 / ×3)", "By difficulty (1× / 2× / 3×)")}</option>
@@ -964,7 +1401,7 @@ export default function AiLessonExamGenerator({
                   onChange={(e) => setDefaultPoints(Math.max(1, Math.min(20, Number(e.target.value) || 1)))}
                   className="admin-input"
                   dir="ltr"
-                  disabled={generating || saving}
+                  disabled={busy}
                 />
               </div>
 
@@ -976,7 +1413,7 @@ export default function AiLessonExamGenerator({
                   value={diacriticsMode}
                   onChange={(e) => setDiacriticsMode(e.target.value as ExamDiacritics)}
                   className="admin-input"
-                  disabled={generating || saving}
+                  disabled={busy}
                 >
                   <option value="light">{t("ضبط خفيف عند اللبس", "Light (when ambiguous)")}</option>
                   <option value="none">{t("بدون تشكيل", "None")}</option>
@@ -998,7 +1435,7 @@ export default function AiLessonExamGenerator({
                       key={style.value}
                       type="button"
                       onClick={() => toggleStyle(style.value)}
-                      disabled={generating || saving}
+                      disabled={busy}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
                         active
                           ? "bg-emerald-600/15 border-emerald-500 text-emerald-800 dark:text-emerald-300"
@@ -1019,7 +1456,7 @@ export default function AiLessonExamGenerator({
                   type="checkbox"
                   checked={strictSourceOnly}
                   onChange={(e) => setStrictSourceOnly(e.target.checked)}
-                  disabled={generating || saving || sourceMode === "topic"}
+                  disabled={busy || sourceMode === "topic"}
                   className="w-4 h-4 accent-emerald-600"
                 />
                 {t("الالتزام الصارم بالمصدر فقط", "Strictly follow source text")}
@@ -1030,7 +1467,7 @@ export default function AiLessonExamGenerator({
                   type="checkbox"
                   checked={qualityReview}
                   onChange={(e) => setQualityReview(e.target.checked)}
-                  disabled={generating || saving}
+                  disabled={busy}
                   className="w-4 h-4 accent-emerald-600"
                 />
                 {t("مراجعة لمنع تسريب الإجابة", "Auto-review answer leakage")}
@@ -1041,7 +1478,7 @@ export default function AiLessonExamGenerator({
                   type="checkbox"
                   checked={shuffleOptions}
                   onChange={(e) => setShuffleOptions(e.target.checked)}
-                  disabled={generating || saving}
+                  disabled={busy}
                   className="w-4 h-4 accent-emerald-600"
                 />
                 {t("خلط ترتيب الخيارات تلقائيًا", "Shuffle option order")}
@@ -1052,7 +1489,7 @@ export default function AiLessonExamGenerator({
                   type="checkbox"
                   checked={avoidExisting}
                   onChange={(e) => setAvoidExisting(e.target.checked)}
-                  disabled={generating || saving}
+                  disabled={busy}
                   className="w-4 h-4 accent-emerald-600"
                 />
                 {t("تجنّب تكرار أسئلة الاختبار الحالي", "Avoid existing exam questions")}
@@ -1063,7 +1500,7 @@ export default function AiLessonExamGenerator({
                   type="checkbox"
                   checked={includeExplanation}
                   onChange={(e) => setIncludeExplanation(e.target.checked)}
-                  disabled={generating || saving}
+                  disabled={busy}
                   className="w-4 h-4 accent-emerald-600"
                 />
                 {t("إظهار تعليل الإجابة للمراجعة الإدارية", "Include admin explanation")}
@@ -1074,7 +1511,7 @@ export default function AiLessonExamGenerator({
                   type="checkbox"
                   checked={generateEnglish}
                   onChange={(e) => setGenerateEnglish(e.target.checked)}
-                  disabled={generating || saving}
+                  disabled={busy}
                   className="w-4 h-4 accent-emerald-600"
                 />
                 {t("توليد الترجمة الإنجليزية مباشرة", "Generate English directly")}
@@ -1085,7 +1522,7 @@ export default function AiLessonExamGenerator({
                   type="checkbox"
                   checked={suggestTitle}
                   onChange={(e) => setSuggestTitle(e.target.checked)}
-                  disabled={generating || saving || effectiveSaveMode === "append"}
+                  disabled={busy || effectiveSaveMode === "append"}
                   className="w-4 h-4 accent-emerald-600"
                 />
                 {t("اقتراح عنوان الاختبار تلقائيًا", "Suggest exam title automatically")}
@@ -1094,7 +1531,7 @@ export default function AiLessonExamGenerator({
           </div>
 
           {error && (
-            <div className="flex items-start gap-2 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 px-3 py-2 text-xs text-red-700 dark:text-red-300">
+            <div className="flex items-start gap-2 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 px-3 py-2 text-xs text-red-700 dark:text-red-300 whitespace-pre-wrap">
               <AlertTriangle size={15} className="shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
@@ -1105,7 +1542,7 @@ export default function AiLessonExamGenerator({
             <button
               type="button"
               onClick={() => void runGenerate(false)}
-              disabled={generating || saving || !effectiveCourseId || (sourceMode === "subtitle" && subtitleKnownMissing)}
+              disabled={busy || !effectiveCourseId || (sourceMode === "subtitle" && subtitleKnownMissing)}
               className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {generating ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
@@ -1120,7 +1557,7 @@ export default function AiLessonExamGenerator({
               <button
                 type="button"
                 onClick={() => void runGenerate(true)}
-                disabled={generating || saving}
+                disabled={busy}
                 className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-sm font-semibold transition-colors disabled:opacity-60"
               >
                 <RefreshCw size={15} />
@@ -1432,12 +1869,12 @@ export default function AiLessonExamGenerator({
                   <button
                     type="button"
                     onClick={() => void handleSave()}
-                    disabled={saving || generating || selectedQuestions.length === 0}
+                    disabled={busy || selectedQuestions.length === 0}
                     className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
                     {saving
-                      ? t("جارٍ الحفظ والترجمة...", "Saving...")
+                      ? t("جارٍ رفع الملفات وحفظ الاختبار...", "Uploading & saving...")
                       : effectiveSaveMode === "append"
                         ? t(`إضافة الأسئلة إلى الاختبار (${selectedQuestions.length})`, `Append questions (${selectedQuestions.length})`)
                         : t(`حفظ الاختبار (${selectedQuestions.length})`, `Save exam (${selectedQuestions.length})`)}

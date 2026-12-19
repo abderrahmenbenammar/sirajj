@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/admin-auth";
 import { deleteExamWithDependencies } from "@/lib/delete-course";
+import { removeExamSourceStorageFiles } from "@/lib/exam-sources-server";
 import { needsEnglishTranslation, translateBatchStrictArToEn } from "@/lib/translate-ar-en";
 
 export const maxDuration = 60;
@@ -25,6 +26,8 @@ export async function GET(_request: Request, { params }: Context) {
       course: { select: { id: true, titleAr: true } },
       lesson: { select: { id: true, titleAr: true, titleEn: true } },
       questions: { include: { options: { orderBy: { createdAt: "asc" } } }, orderBy: { orderIndex: "asc" } },
+      aiSource: { select: { sourceMode: true, transcriptText: true, focusInstructions: true, updatedAt: true } },
+      sourceFiles: { orderBy: { createdAt: "desc" } },
     },
   });
   if (!exam) return NextResponse.json({ error: "الاختبار غير موجود" }, { status: 404 });
@@ -127,9 +130,16 @@ export async function DELETE(_request: Request, { params }: Context) {
   if (!exam) return NextResponse.json({ error: "الاختبار غير موجود" }, { status: 404 });
 
   try {
+    const attachedFiles = await prisma.examSourceFile.findMany({
+      where: { examId },
+      select: { storagePath: true },
+    });
     await prisma.$transaction(async (tx) => {
       await deleteExamWithDependencies(tx, examId);
     });
+    if (attachedFiles.length > 0) {
+      await removeExamSourceStorageFiles(attachedFiles.map((f) => f.storagePath));
+    }
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[admin/exams/delete] failed", examId, error);

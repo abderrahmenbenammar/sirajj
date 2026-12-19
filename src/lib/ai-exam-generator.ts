@@ -24,7 +24,7 @@ export const generateExamInputSchema = z
     lessonId: z.string().trim().regex(UUID_RE, "معرّف الدرس غير صالح").nullable().optional(),
     avoidExamId: z.string().trim().regex(UUID_RE, "معرّف الاختبار غير صالح").nullable().optional(),
     sourceMode: z.enum(EXAM_SOURCE_MODE_VALUES).default("text"),
-    sourceText: z.string().max(MAX_EXAM_SOURCE_CHARS + 2_000, "النص طويل جدًا").optional().default(""),
+    sourceText: z.string().max(250_000, "النص طويل جدًا").optional().default(""),
     questionCount: z.number().int().min(1, "سؤال واحد على الأقل").max(25, "الحد الأقصى 25 سؤالًا").default(5),
     optionsCount: z.number().int().min(2).max(5).default(4),
     difficulty: z.enum(EXAM_DIFFICULTY_VALUES).default("medium"),

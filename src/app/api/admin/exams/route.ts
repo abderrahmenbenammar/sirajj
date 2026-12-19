@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/admin-auth";
+import { saveExamSourceBundleSchema } from "@/lib/exam-sources";
+import { ExamSourceError, saveExamSourceBundleTx } from "@/lib/exam-sources-server";
 import {
   needsEnglishTranslation,
   translateBatchStrictArToEn,
@@ -61,7 +63,8 @@ export async function GET() {
     include: {
       course: { select: { id: true, titleAr: true } },
       lesson: { select: { id: true, titleAr: true, titleEn: true } },
-      _count: { select: { questions: true, attempts: true } },
+      aiSource: { select: { updatedAt: true } },
+      _count: { select: { questions: true, attempts: true, sourceFiles: true } },
     },
     orderBy: { createdAt: "desc" },
   });
@@ -76,6 +79,14 @@ export async function GET() {
     _sum: { points: true },
   });
   const pointsByExam = new Map(pointsSums.map((row) => [row.examId, row._sum.points ?? 0]));
+  const transcriptRows =
+    exams.length > 0
+      ? await prisma.$queryRaw<Array<{ exam_id: string }>>`
+          SELECT "exam_id" FROM "exam_sources"
+          WHERE "transcript_text" IS NOT NULL AND btrim("transcript_text") <> ''
+        `
+      : [];
+  const transcriptExamIds = new Set(transcriptRows.map((row) => row.exam_id));
   return NextResponse.json(
     exams.map((exam, index) => ({
       id: exam.id,
@@ -94,6 +105,10 @@ export async function GET() {
       attemptCount: exam._count.attempts,
       invalidQuestions: invalidCounts[index],
       available: exam._count.questions > 0 && invalidCounts[index] === 0,
+      sourceFilesCount: exam._count.sourceFiles,
+      hasSavedTranscript: transcriptExamIds.has(exam.id),
+      hasSavedSource: transcriptExamIds.has(exam.id) || exam._count.sourceFiles > 0,
+      savedSourceUpdatedAt: exam.aiSource?.updatedAt ?? null,
     }))
   );
 }
@@ -138,6 +153,17 @@ export async function POST(request: Request) {
     if (questionsError) return NextResponse.json({ error: questionsError }, { status: 400 });
   }
   const questions = (hasQuestions ? body.questions : []) as QuestionInput[];
+  let parsedAiSource: ReturnType<typeof saveExamSourceBundleSchema.parse> | null = null;
+  if (body.aiSource !== undefined && body.aiSource !== null) {
+    const check = saveExamSourceBundleSchema.safeParse(body.aiSource);
+    if (!check.success) {
+      return NextResponse.json(
+        { error: check.error.issues[0]?.message ?? "بيانات النص المفرغ أو الملفات غير صالحة." },
+        { status: 400 }
+      );
+    }
+    parsedAiSource = check.data;
+  }
 
   // Build one batched translation call for title + all questions + all options.
   const toTranslate: TranslationItem[] = [];
@@ -212,9 +238,15 @@ export async function POST(request: Request) {
           }),
         });
       }
+      if (parsedAiSource) {
+        await saveExamSourceBundleTx(tx, created.id, parsedAiSource);
+      }
       return created;
     });
   } catch (error) {
+    if (error instanceof ExamSourceError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     if (typeof error === "object" && error !== null && (error as { code?: string }).code === "P2002") {
       return NextResponse.json({ error: "هذا الدرس لديه اختبار بالفعل." }, { status: 409 });
     }
