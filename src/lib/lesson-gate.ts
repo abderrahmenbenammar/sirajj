@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { examValidity, passedExamIdsForStudent } from "@/lib/exams-server";
+import { passedExamIdsForStudent } from "@/lib/exams-server";
 
 // Server-side lesson gating. A lesson's exam lives on the lesson itself
 // (Exam.lessonId); the student must pass it before any *later* lesson in
@@ -38,8 +38,8 @@ export interface CourseGate {
   lockedLessonIds: Set<string>;
 }
 
-// Loads one course and resolves the access state for a viewer in a single pass.
-// `studentId` is null for anonymous visitors, who can never satisfy a gate.
+// Loads one course and resolves the access state for a viewer in 2 batched DB
+// round-trips (constant query count regardless of how many exams exist).
 export async function loadCourseGate(studentId: string | null, courseId: string): Promise<CourseGate> {
   const [lessons, exams] = await Promise.all([
     prisma.lesson.findMany({
@@ -61,14 +61,43 @@ export async function loadCourseGate(studentId: string | null, courseId: string)
     }),
   ]);
 
-  const validity = await Promise.all(exams.map((exam) => examValidity(exam.id)));
-
   const examsByLesson = new Map<string, GateExamRef[]>();
   const gatedLessonIds = new Set<string>();
-  const gatingExamIds: string[] = [];
 
-  exams.forEach((exam, index) => {
-    if (!exam.lessonId) return;
+  if (exams.length === 0) {
+    return {
+      lessons,
+      examsByLesson,
+      gatedLessonIds,
+      clearedLessonIds: new Set(lessons.map((lesson) => lesson.id)),
+      lockedLessonIds: new Set<string>(),
+    };
+  }
+
+  const examIds = exams.map((exam) => exam.id);
+  const [questionCounts, invalidRows, passedExamIds] = await Promise.all([
+    prisma.examQuestion.groupBy({
+      by: ["examId"],
+      where: { examId: { in: examIds } },
+      _count: { _all: true },
+    }),
+    prisma.examQuestion.findMany({
+      where: { examId: { in: examIds }, options: { none: { isCorrect: true } } },
+      select: { examId: true },
+      distinct: ["examId"],
+    }),
+    studentId ? passedExamIdsForStudent(studentId, examIds) : Promise.resolve(new Set<string>()),
+  ]);
+
+  const countByExam = new Map<string, number>(
+    questionCounts.map((row) => [row.examId, row._count._all])
+  );
+  const invalidExamIds = new Set(invalidRows.map((row) => row.examId));
+
+  for (const exam of exams) {
+    if (!exam.lessonId) continue;
+    const questionCount = countByExam.get(exam.id) ?? 0;
+    const available = questionCount > 0 && !invalidExamIds.has(exam.id);
     const ref: GateExamRef = {
       id: exam.id,
       lessonId: exam.lessonId,
@@ -76,19 +105,16 @@ export async function loadCourseGate(studentId: string | null, courseId: string)
       titleEn: exam.titleEn,
       passingScorePercentage: exam.passingScorePercentage,
       maxAttempts: exam.maxAttempts,
-      questionCount: validity[index].questionCount,
-      available: validity[index].available,
+      questionCount,
+      available,
     };
     const list = examsByLesson.get(exam.lessonId) ?? [];
     list.push(ref);
     examsByLesson.set(exam.lessonId, list);
     if (ref.available) {
       gatedLessonIds.add(exam.lessonId);
-      gatingExamIds.push(ref.id);
     }
-  });
-
-  const passedExamIds = studentId ? await passedExamIdsForStudent(studentId, gatingExamIds) : new Set<string>();
+  }
 
   // A gated lesson is cleared once the viewer passed at least one of its
   // answerable exams; un-gated lessons are always cleared.
@@ -105,10 +131,7 @@ export async function loadCourseGate(studentId: string | null, courseId: string)
   }
 
   // Locks are cumulative: once any earlier lesson has an unmet required exam,
-  // every following lesson stays locked until that exam is passed. A gated
-  // lesson itself is never locked by its own exam (only the lessons after it),
-  // so the student can always open it and take the exam. This is what makes the
-  // sequence Lesson1(Exam) -> Lesson2 -> Lesson3(Exam) -> ... hold for any count.
+  // every following lesson stays locked until that exam is passed.
   const lockedLessonIds = new Set<string>();
   let hasEarlierUnmetGate = false;
   for (const lesson of lessons) {
