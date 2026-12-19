@@ -15,6 +15,7 @@ import { ListSkeleton } from "@/components/admin/AdminSkeleton";
 import SirajDialog, { useSirajMessage } from "@/components/ui/SirajDialog";
 import SirajTooltip from "@/components/ui/SirajTooltip";
 import CourseReferencesPicker from "@/components/admin/CourseReferencesPicker";
+import YoutubePlaylistImporter, { importPlaylistItemsInChunks, type PlaylistDraftSelection } from "@/components/admin/YoutubePlaylistImporter";
 import { EMPTY_COURSE_FORM, type Course } from "@/components/admin/types";
 
 export default function AdminCoursesPage() {
@@ -29,6 +30,10 @@ export default function AdminCoursesPage() {
   const [courseImage, setCourseImage] = useState<File | null>(null);
   const [durationHours, setDurationHours] = useState("");
   const [durationMinutes, setDurationMinutes] = useState("");
+  const [playlistDraft, setPlaylistDraft] = useState<PlaylistDraftSelection | null>(null);
+  const [playlistImporterKey, setPlaylistImporterKey] = useState(0);
+  const [creatingWithPlaylist, setCreatingWithPlaylist] = useState(false);
+  const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null);
 
   const loadCourses = useCallback(async () => {
     setLoading(true);
@@ -75,14 +80,59 @@ export default function AdminCoursesPage() {
         body: JSON.stringify(payload),
       });
       const result = await response.json().catch(() => null);
-      notify(response.ok ? t("تمت إضافة الدورة", "Course added") : (result?.error ?? t("تعذر تنفيذ العملية", "Operation failed")), response.ok ? "success" : "error");
-      if (response.ok) {
-        setCourseImage(null);
-        setCourseForm({ ...EMPTY_COURSE_FORM, libraryItemIds: [] as string[] });
-        setDurationHours("");
-        setDurationMinutes("");
-        await loadCourses();
+      if (!response.ok) {
+        notify(result?.error ?? t("تعذر تنفيذ العملية", "Operation failed"), "error");
+        return;
       }
+
+      const createdCourseId: string | undefined = result?.id ?? result?.course?.id;
+      if (createdCourseId && playlistDraft && playlistDraft.selectedItems.length > 0) {
+        setCreatingWithPlaylist(true);
+        setImportProgress({ done: 0, total: playlistDraft.selectedItems.length });
+        try {
+          const summary = await importPlaylistItemsInChunks({
+            courseId: createdCourseId,
+            items: playlistDraft.selectedItems,
+            autoTranslate: playlistDraft.autoTranslate,
+            recalculateDuration: manualDuration === null,
+            onProgress: (done, total) => setImportProgress({ done, total }),
+          });
+          const trNote =
+            summary.translationFallbackCount > 0
+              ? t(
+                  ` — تعذرت ترجمة ${summary.translationFallbackCount} عنوانًا، أكملها من لوحة التحكم.`,
+                  ` — ${summary.translationFallbackCount} title(s) need backfill from the dashboard.`
+                )
+              : "";
+          notify(
+            t(
+              `تمت إضافة الدورة واستيراد ${summary.createdCount} درسًا من قائمة التشغيل${trNote}`,
+              `Course created and imported ${summary.createdCount} lesson(s) from playlist${trNote}`
+            ),
+            summary.translationFallbackCount > 0 ? "warning" : "success"
+          );
+        } catch (importError) {
+          notify(
+            importError instanceof Error
+              ? t(`تم إنشاء الدورة، لكن تعذر استيراد بعض الدروس: ${importError.message}`, `Course created, but playlist import failed: ${importError.message}`)
+              : t("تم إنشاء الدورة، لكن تعذر استيراد الدروس. يمكنك استيرادها من صفحة تعديل الدورة.", "Course created, but playlist import failed. You can import from the course edit page."),
+            "warning"
+          );
+        } finally {
+          setCreatingWithPlaylist(false);
+          setImportProgress(null);
+        }
+      } else {
+        notify(t("تمت إضافة الدورة", "Course added"), "success");
+      }
+
+      setCourseImage(null);
+      setCourseForm({ ...EMPTY_COURSE_FORM, libraryItemIds: [] as string[] });
+      setDurationHours("");
+      setDurationMinutes("");
+      setPlaylistDraft(null);
+      setPlaylistImporterKey((k) => k + 1);
+      await loadCourses();
     } catch (error) {
       notify(error instanceof Error ? error.message : t("تعذر رفع الصورة", "Could not upload image"), "error");
     }
@@ -215,6 +265,21 @@ export default function AdminCoursesPage() {
           {t("إضافة دورة", "Add course")}
         </h2>
         <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{t("تُترجَم بيانات الدورة تلقائيًا إلى الإنجليزية عند الحفظ.", "Course details are auto-translated to English on save.")}</p>
+        <div className="mb-4">
+          <YoutubePlaylistImporter
+            key={playlistImporterKey}
+            mode="new-course"
+            onDraftChange={setPlaylistDraft}
+            onFillMetadata={({ title, channelTitle }) => {
+              setCourseForm((prev) => ({
+                ...prev,
+                titleAr: prev.titleAr.trim() ? prev.titleAr : title,
+                instructorNameAr: prev.instructorNameAr.trim() ? prev.instructorNameAr : channelTitle,
+              }));
+            }}
+            notify={notify}
+          />
+        </div>
         <form onSubmit={(e) => void submitCourse(e)} className="grid sm:grid-cols-2 gap-3">
           <input required placeholder={t("عنوان الدورة", "Course title")} value={courseForm.titleAr} onChange={(e) => setCourseForm({ ...courseForm, titleAr: e.target.value })} className="admin-input sm:col-span-2" />
           <textarea placeholder={t("وصف الدورة", "Course description")} value={courseForm.shortDescriptionAr} onChange={(e) => setCourseForm({ ...courseForm, shortDescriptionAr: e.target.value })} className="admin-input min-h-20 sm:col-span-2" />
@@ -251,10 +316,28 @@ export default function AdminCoursesPage() {
           <SirajTooltip label={t("اختر صورة الغلاف للدورة", "Choose the course cover image")} side="top" className="w-full">
             <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setCourseImage(e.target.files?.[0] ?? null)} className="admin-input" />
           </SirajTooltip>
+          {importProgress && (
+            <div className="sm:col-span-2 space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-gray-600 dark:text-gray-300">
+                <span>{t("جارٍ استيراد دروس قائمة التشغيل...", "Importing playlist lessons...")}</span>
+                <span dir="ltr">{importProgress.done} / {importProgress.total}</span>
+              </div>
+              <div className="h-2 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
+                <div
+                  className="h-full bg-emerald-500 transition-all duration-300"
+                  style={{ width: `${Math.min(100, Math.round((importProgress.done / Math.max(1, importProgress.total)) * 100))}%` }}
+                />
+              </div>
+            </div>
+          )}
           <div className="sm:col-span-2">
-            <button className="admin-button sm:w-auto sm:px-8">
+            <button disabled={creatingWithPlaylist} className="admin-button sm:w-auto sm:px-8 disabled:opacity-60">
               <ImagePlus size={16} />
-              {t("حفظ الدورة", "Save course")}
+              {creatingWithPlaylist
+                ? t("جارٍ الحفظ واستيراد الدروس...", "Saving and importing...")
+                : playlistDraft && playlistDraft.selectedItems.length > 0
+                  ? t(`حفظ الدورة واستيراد ${playlistDraft.selectedItems.length} درسًا`, `Save course & import ${playlistDraft.selectedItems.length} lessons`)
+                  : t("حفظ الدورة", "Save course")}
             </button>
           </div>
         </form>

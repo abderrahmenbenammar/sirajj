@@ -17,6 +17,7 @@ import { CardSkeleton, ListSkeleton } from "@/components/admin/AdminSkeleton";
 import SirajDialog, { useSirajMessage } from "@/components/ui/SirajDialog";
 import SirajTooltip from "@/components/ui/SirajTooltip";
 import CourseLessonsManager from "@/components/admin/CourseLessonsManager";
+import YoutubePlaylistImporter from "@/components/admin/YoutubePlaylistImporter";
 import CourseReferencesPicker from "@/components/admin/CourseReferencesPicker";
 import type { AdminCertificate, AdminExam, Course } from "@/components/admin/types";
 
@@ -374,6 +375,12 @@ export default function AdminCourseEditorPage() {
               </button>
             </div>
           </form>
+          <YoutubePlaylistImporter
+            mode="course-editor"
+            courseId={course.id}
+            onImported={loadAll}
+            notify={notify}
+          />
           <CourseLessonsManager
             key={course.id}
             courseId={course.id}
