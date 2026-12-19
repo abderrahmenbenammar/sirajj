@@ -4,11 +4,36 @@ import { COURSE_PATH_LABELS } from "@/lib/course-paths";
 
 export async function GET() {
   const courses = await prisma.course.findMany({
-    include: {
+    select: {
+      id: true,
+      titleAr: true,
+      titleEn: true,
+      instructorNameAr: true,
+      instructorNameEn: true,
+      shortDescriptionAr: true,
+      shortDescriptionEn: true,
+      coverImageUrl: true,
+      path: true,
+      durationSeconds: true,
       instructor: { select: { nameAr: true, nameEn: true } },
-      lessons: { orderBy: { orderIndex: "asc" } },
+      lessons: {
+        select: { id: true, titleAr: true, titleEn: true, videoUrl: true },
+        orderBy: { orderIndex: "asc" },
+      },
       libraryReferences: {
-        include: { libraryItem: { include: { category: { select: { id: true, nameAr: true, nameEn: true } } } } },
+        select: {
+          libraryItem: {
+            select: {
+              id: true,
+              type: true,
+              titleAr: true,
+              titleEn: true,
+              authorName: true,
+              contentUrl: true,
+              category: { select: { nameAr: true, nameEn: true } },
+            },
+          },
+        },
         orderBy: { orderIndex: "asc" },
       },
     },
@@ -42,5 +67,5 @@ export async function GET() {
       categoryAr: ref.libraryItem.category?.nameAr ?? null,
       categoryEn: ref.libraryItem.category?.nameEn ?? null,
     })),
-  })));
+  })), { headers: { "Cache-Control": "public, max-age=15, s-maxage=60, stale-while-revalidate=180" } });
 }

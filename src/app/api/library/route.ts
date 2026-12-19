@@ -52,7 +52,21 @@ export async function GET(request: Request) {
     prisma.libraryItem.count({ where }),
     prisma.libraryItem.findMany({
       where,
-      include: { category: { select: { id: true, nameAr: true, nameEn: true } } },
+      select: {
+        id: true,
+        type: true,
+        titleAr: true,
+        titleEn: true,
+        authorName: true,
+        descriptionAr: true,
+        descriptionEn: true,
+        contentUrl: true,
+        categoryId: true,
+        coverImageUrl: true,
+        publishedAt: true,
+        createdAt: true,
+        category: { select: { nameAr: true, nameEn: true } },
+      },
       orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
       take,
       skip,
@@ -77,5 +91,5 @@ export async function GET(request: Request) {
       publishedAt: item.publishedAt,
       createdAt: item.createdAt,
     })),
-  });
+  }, { headers: { "Cache-Control": "public, max-age=15, s-maxage=60, stale-while-revalidate=180" } });
 }

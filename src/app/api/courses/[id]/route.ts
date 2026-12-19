@@ -13,41 +13,54 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export async function GET(_request: Request, { params }: Context) {
   const { id } = await params;
   if (!UUID_RE.test(id)) return NextResponse.json({ error: "الدورة غير موجودة" }, { status: 404 });
-  const course = await prisma.course.findUnique({
-    where: { id },
-    include: {
-      instructor: { select: { nameAr: true, nameEn: true } },
-      lessons: { orderBy: { orderIndex: "asc" } },
-      libraryReferences: {
-        include: { libraryItem: { include: { category: { select: { id: true, nameAr: true, nameEn: true } } } } },
-        orderBy: { orderIndex: "asc" },
+  const [course, session] = await Promise.all([
+    prisma.course.findUnique({
+      where: { id },
+      include: {
+        instructor: { select: { nameAr: true, nameEn: true } },
+        lessons: {
+          select: { id: true, titleAr: true, titleEn: true, videoUrl: true },
+          orderBy: { orderIndex: "asc" },
+        },
+        libraryReferences: {
+          select: {
+            libraryItem: {
+              select: {
+                id: true,
+                type: true,
+                titleAr: true,
+                titleEn: true,
+                authorName: true,
+                contentUrl: true,
+                category: { select: { nameAr: true, nameEn: true } },
+              },
+            },
+          },
+          orderBy: { orderIndex: "asc" },
+        },
       },
-    },
-  });
+    }),
+    auth(),
+  ]);
   if (!course) return NextResponse.json({ error: "الدورة غير موجودة" }, { status: 404 });
-  // Viewer progress (0 when logged out or not started) — read-only enrichment.
-  let progress = 0;
-  const session = await auth();
-  const studentId = session?.user?.id;
-  if (studentId) {
-    const entry = await prisma.studentCourseProgress.findUnique({
-      where: { studentId_courseId: { studentId, courseId: course.id } },
-      select: { completionPercentage: true },
-    });
-    if (entry) progress = Number(entry.completionPercentage);
-  }
-  // Per-lesson completion flags for the viewer (empty when logged out).
-  let completedLessonIds: string[] = [];
-  if (studentId) {
-    const rows = await prisma.lessonCompletion.findMany({
-      where: { studentId, lesson: { courseId: course.id } },
-      select: { lessonId: true },
-    });
-    completedLessonIds = rows.map((row) => row.lessonId);
-  }
-  // Server-resolved exam gate: locked lessons are flagged and their video URL
-  // is withheld here (the gated lesson endpoint is the only content source).
-  const gate = await loadCourseGate(studentId ?? null, course.id);
+  const studentId = session?.user?.id ?? null;
+  const [entry, completionRows, gate] = await Promise.all([
+    studentId
+      ? prisma.studentCourseProgress.findUnique({
+          where: { studentId_courseId: { studentId, courseId: course.id } },
+          select: { completionPercentage: true },
+        })
+      : Promise.resolve(null),
+    studentId
+      ? prisma.lessonCompletion.findMany({
+          where: { studentId, lesson: { courseId: course.id } },
+          select: { lessonId: true },
+        })
+      : Promise.resolve([]),
+    loadCourseGate(studentId, course.id),
+  ]);
+  const progress = entry ? Number(entry.completionPercentage) : 0;
+  const completedLessonIds = completionRows.map((row) => row.lessonId);
   return NextResponse.json({
     id: course.id,
     title: course.titleAr,

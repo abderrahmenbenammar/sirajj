@@ -3,15 +3,13 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 
 const MAX_NOTIFICATIONS = 30;
+const NO_STORE = { headers: { "Cache-Control": "private, no-store" } };
 
-// Latest notifications for the signed-in user. A failed read (e.g. the
-// notifications table not migrated yet) must never break the navbar: log
-// and return an empty list instead.
 export async function GET() {
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) {
-    return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
+    return NextResponse.json({ error: "غير مصرح" }, { status: 401, ...NO_STORE });
   }
 
   try {
@@ -19,20 +17,31 @@ export async function GET() {
       where: { userId },
       orderBy: { createdAt: "desc" },
       take: MAX_NOTIFICATIONS,
+      select: {
+        id: true,
+        title: true,
+        message: true,
+        link: true,
+        read: true,
+        createdAt: true,
+      },
     });
 
-    return NextResponse.json({
-      notifications: notifications.map((notification) => ({
-        id: notification.id,
-        title: notification.title,
-        message: notification.message,
-        link: notification.link,
-        read: notification.read,
-        createdAt: notification.createdAt.toISOString(),
-      })),
-    });
+    return NextResponse.json(
+      {
+        notifications: notifications.map((notification) => ({
+          id: notification.id,
+          title: notification.title,
+          message: notification.message,
+          link: notification.link,
+          read: notification.read,
+          createdAt: notification.createdAt.toISOString(),
+        })),
+      },
+      NO_STORE
+    );
   } catch (error) {
     console.error("[notifications] failed to load notifications", userId, error);
-    return NextResponse.json({ notifications: [] });
+    return NextResponse.json({ notifications: [] }, NO_STORE);
   }
 }

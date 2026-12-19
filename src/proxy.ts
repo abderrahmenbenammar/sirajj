@@ -10,6 +10,9 @@ export async function proxy(request: NextRequest) {
   const isCourseContent = /^\/courses\/[^/]+(?:\/lessons\/[^/]+)?$/.test(pathname);
   const isMutoonDashboard = pathname === "/dashboard/mutoon" || pathname.startsWith("/dashboard/mutoon/");
   const isAdmin = pathname.startsWith("/admin");
+  if (!isCourseContent && !isMutoonDashboard && !isAdmin) {
+    return NextResponse.next();
+  }
   const session = await auth();
   const isAuthenticated = Boolean(session?.user);
   const isAdminUser = session?.user?.role === "ADMIN";

@@ -58,12 +58,28 @@ export default function NotificationBell() {
       }
     };
 
-    fetchRef.current = () => fetchNotifications(false);
-    void fetchNotifications(false);
-    const interval = setInterval(() => void fetchNotifications(true), 60000);
+    let lastFetchAt = Date.now();
+    const runFetch = (playSoundOnNew: boolean) => {
+      lastFetchAt = Date.now();
+      return fetchNotifications(playSoundOnNew);
+    };
+    fetchRef.current = () => runFetch(false);
+    void runFetch(false);
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void runFetch(true);
+      }
+    }, 60000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible" && Date.now() - lastFetchAt >= 30000) {
+        void runFetch(true);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       active = false;
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, []);
 
