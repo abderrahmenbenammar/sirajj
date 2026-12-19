@@ -26,10 +26,74 @@ import {
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const DEADLINE_BUDGET_MS = 27_000;
-const GEN_ATTEMPT_TIMEOUT_MS = 18_000;
-const FALLBACK_ATTEMPT_TIMEOUT_MS = 9_000;
-const REVIEW_TIMEOUT_MS = 6_000;
+const DEADLINE_BUDGET_MS = 50_000;
+const GEN_ATTEMPT_TIMEOUT_MS = 30_000;
+const FALLBACK_ATTEMPT_TIMEOUT_MS = 15_000;
+const REVIEW_TIMEOUT_MS = 8_000;
+
+const geminiRawQuestionSchema = z.object({
+  questionTextAr: z.string(),
+  questionTextEn: z.string().optional(),
+  kind: z.enum(["mcq", "true_false"]).optional(),
+  difficulty: z.enum(["easy", "medium", "hard"]).optional(),
+  options: z.array(z.string()),
+  optionsEn: z.array(z.string()).optional(),
+  correctIndex: z.number(),
+  explanation: z.string().optional(),
+});
+
+const geminiGenerationSchema = z.object({
+  suggestedTitleAr: z.string().optional(),
+  suggestedTitleEn: z.string().optional(),
+  questions: z.array(geminiRawQuestionSchema),
+});
+
+function coerceRawGeneration(input: unknown): z.infer<typeof aiGenerationOutputSchema> | null {
+  if (!input || typeof input !== "object") return null;
+  const obj = input as { suggestedTitleAr?: unknown; suggestedTitleEn?: unknown; questions?: unknown };
+  if (!Array.isArray(obj.questions)) return null;
+  const questions: z.infer<typeof aiRawQuestionSchema>[] = [];
+  for (const raw of obj.questions) {
+    if (!raw || typeof raw !== "object") continue;
+    const r = raw as Record<string, unknown>;
+    const questionTextAr = typeof r.questionTextAr === "string" ? r.questionTextAr.trim().slice(0, 800) : "";
+    if (questionTextAr.length < 3 || !Array.isArray(r.options)) continue;
+    const rawOpts = r.options.map((item) => (typeof item === "string" ? item.trim().slice(0, 600) : ""));
+    const rawIdx = typeof r.correctIndex === "number" && Number.isFinite(r.correctIndex) ? Math.round(r.correctIndex) : -1;
+    if (rawIdx < 0 || rawIdx >= rawOpts.length || !rawOpts[rawIdx]) continue;
+    const rawOptsEn = Array.isArray(r.optionsEn) ? r.optionsEn : null;
+    const options: string[] = [];
+    const optionsEn: string[] = [];
+    let mappedIdx = -1;
+    for (let i = 0; i < rawOpts.length; i += 1) {
+      if (!rawOpts[i]) continue;
+      if (i === rawIdx) mappedIdx = options.length;
+      options.push(rawOpts[i]);
+      if (rawOptsEn && rawOptsEn.length === rawOpts.length) {
+        optionsEn.push(typeof rawOptsEn[i] === "string" ? rawOptsEn[i].trim().slice(0, 600) : "");
+      }
+      if (options.length >= 6) break;
+    }
+    if (options.length < 2 || mappedIdx === -1) continue;
+    questions.push({
+      questionTextAr,
+      questionTextEn: typeof r.questionTextEn === "string" ? r.questionTextEn.trim().slice(0, 800) : undefined,
+      kind: r.kind === "mcq" || r.kind === "true_false" ? r.kind : undefined,
+      difficulty: r.difficulty === "easy" || r.difficulty === "medium" || r.difficulty === "hard" ? r.difficulty : undefined,
+      options,
+      optionsEn: rawOptsEn && optionsEn.length === options.length ? optionsEn : undefined,
+      correctIndex: mappedIdx,
+      explanation: typeof r.explanation === "string" ? r.explanation.trim().slice(0, 600) : undefined,
+    });
+    if (questions.length >= 30) break;
+  }
+  if (questions.length === 0) return null;
+  return {
+    suggestedTitleAr: typeof obj.suggestedTitleAr === "string" ? obj.suggestedTitleAr.trim().slice(0, 200) : undefined,
+    suggestedTitleEn: typeof obj.suggestedTitleEn === "string" ? obj.suggestedTitleEn.trim().slice(0, 200) : undefined,
+    questions,
+  };
+}
 const SUBTITLE_FETCH_TIMEOUT_MS = 7_000;
 const MAX_SUBTITLE_BYTES = 512 * 1024;
 
@@ -108,7 +172,8 @@ function salvageGenerationOutput(error: unknown): z.infer<typeof aiGenerationOut
   try {
     const parsed: unknown = JSON.parse(raw);
     const validated = aiGenerationOutputSchema.safeParse(parsed);
-    return validated.success ? validated.data : null;
+    if (validated.success) return validated.data;
+    return coerceRawGeneration(parsed);
   } catch {
     return null;
   }
@@ -410,7 +475,7 @@ export async function POST(request: Request) {
 
     const googleProvider = createGoogle({ apiKey });
     const DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
-    const override = (process.env.GENERATE_LESSON_EXAM_MODEL_CHAIN ?? "")
+    const override = (process.env.GENERATE_LESSON_EXAM_MODEL_CHAIN || process.env.GENERATE_MATN_QUIZZES_MODEL_CHAIN || "")
       .split(",")
       .map((name) => name.trim())
       .filter(Boolean);
@@ -470,13 +535,15 @@ export async function POST(request: Request) {
       try {
         const result = await generateObject({
           model: googleProvider(modelName),
-          schema: zodSchema(aiGenerationOutputSchema),
+          schema: zodSchema(geminiGenerationSchema),
           system: systemPrompt,
           prompt: userPrompt,
           maxRetries: 0,
           abortSignal: AbortSignal.timeout(attemptCap),
         });
-        generated = result.object;
+        const coerced = coerceRawGeneration(result.object);
+        if (!coerced) throw new Error("Empty or invalid questions payload");
+        generated = coerced;
         modelUsed = modelName;
         break;
       } catch (error) {
@@ -495,7 +562,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error: "تعذر الاتصال بخدمة التوليد الذكي، حاول مجددًا.",
-          details: getErrorMessage(lastError),
+          details: getErrorMessage(lastError).slice(0, 350),
         },
         { status: 502 }
       );

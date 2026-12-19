@@ -321,9 +321,10 @@ export default function AiLessonExamGenerator({
         }),
       });
 
-      const data = (await response.json().catch(() => null)) as (GenerateExamResponse & { error?: string }) | null;
+      const data = (await response.json().catch(() => null)) as (GenerateExamResponse & { error?: string; details?: string }) | null;
       if (!response.ok || !data || !Array.isArray(data.questions)) {
-        throw new Error(data?.error ?? t("تعذر توليد الأسئلة.", "Could not generate questions."));
+        const details = data?.details ? `\n${data.details}` : "";
+        throw new Error(`${data?.error ?? t("تعذر توليد الأسئلة.", "Could not generate questions.")}${details}`);
       }
 
       if (appendToPreview) {
