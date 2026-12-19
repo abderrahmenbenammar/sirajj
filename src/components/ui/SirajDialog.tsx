@@ -1,8 +1,8 @@
 "use client";
 
-import { GlowWindow, WindowEdgeGlow } from "./glow-window";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CircleCheck, CircleAlert, TriangleAlert, Info, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { CircleCheck, CircleAlert, TriangleAlert, Info } from "lucide-react";
 import { useLang } from "@/lib/lang-context";
 
 export type SirajDialogType = "success" | "error" | "warning" | "info";
@@ -65,74 +65,71 @@ export default function SirajDialog({
   const meta = TYPE_META[type];
   const Icon = meta.icon;
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     confirmRef.current?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onCloseRef.current();
+    };
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
       document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
     };
   }, [open]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
-    <GlowWindow>
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && !(event.target instanceof HTMLButtonElement)) {
+          event.preventDefault();
+          (onConfirm ?? onClose)();
+        }
+      }}
+    >
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-hidden="true"
+        onClick={onClose}
+        className="fixed inset-0 cursor-default bg-gray-900/50 backdrop-blur-[2px] dark:bg-black/70"
+      />
       <div
-        className="
-          relative
-          w-full max-w-sm
-          rounded-2xl
-          border-2
-          border-emerald-500/10
-          bg-white
-          p-6
-          shadow-lg
-          dark:border-gray-700
-          dark:bg-gray-900
-        "
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="siraj-dialog-title"
+        aria-describedby="siraj-dialog-message"
+        className="relative z-10 w-full max-w-[420px] rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
       >
-        <WindowEdgeGlow />
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-hidden="true"
-          onClick={onClose}
-          className="absolute inset-0 cursor-default bg-gray-900/40 dark:bg-black/60"
-        />
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="siraj-dialog-title"
-          aria-describedby="siraj-dialog-message"
-          onKeyDown={(event) => {
-            if (event.key === "Escape") onClose();
-            if (event.key === "Enter") {
-              event.preventDefault();
-              (onConfirm ?? onClose)();
-            }
-          }}
-          className="flex flex-col items-center gap-3 text-center"
-        >
-          <span className={`flex h-14 w-14 items-center justify-center rounded-full ${meta.iconClass}`}>
+        <div className="flex flex-col items-center gap-3 text-center">
+          <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full ${meta.iconClass}`}>
             <Icon size={28} />
           </span>
-          <div>
+          <div className="w-full">
             <h3 id="siraj-dialog-title" className="text-lg font-bold text-gray-900 dark:text-white">
               {title ?? t(meta.titleAr, meta.titleEn)}
             </h3>
-            <p id="siraj-dialog-message" className="mt-1 text-sm leading-relaxed text-gray-500 dark:text-gray-400">
+            <p id="siraj-dialog-message" className="mt-1 break-words text-sm leading-relaxed text-gray-500 dark:text-gray-400">
               {message}
             </p>
           </div>
-          <div className="mt-1 flex w-full gap-2">
+          <div className="mt-2 flex w-full gap-2">
             {onConfirm && (
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                className="flex-1 inline-flex items-center justify-center rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-600 outline-none transition-colors hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-gray-400 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
               >
                 {cancelLabel ?? t("إلغاء", "Cancel")}
               </button>
@@ -143,8 +140,8 @@ export default function SirajDialog({
               onClick={onConfirm ?? onClose}
               className={
                 onConfirm && confirmVariant === "danger"
-                  ? "flex-1 inline-flex items-center justify-center rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-700"
-                  : "admin-button flex-1"
+                  ? "flex-1 inline-flex items-center justify-center rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white outline-none transition-colors hover:bg-red-700 focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900"
+                  : "flex-1 inline-flex items-center justify-center rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white outline-none transition-colors hover:bg-emerald-800 focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900"
               }
             >
               {confirmLabel ?? t("حسنًا", "OK")}
@@ -152,7 +149,8 @@ export default function SirajDialog({
           </div>
         </div>
       </div>
-    </GlowWindow>
+    </div>,
+    document.body
   );
 }
 
