@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { GraduationCap, ListPlus, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { GraduationCap, Link2, ListPlus, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { useLang } from "@/lib/lang-context";
 import PageHeader from "@/components/admin/PageHeader";
 import QuestionCard from "@/components/admin/QuestionCard";
@@ -10,6 +10,7 @@ import { ListSkeleton } from "@/components/admin/AdminSkeleton";
 import SirajDialog, { useSirajMessage } from "@/components/ui/SirajDialog";
 import SirajTooltip from "@/components/ui/SirajTooltip";
 import AiLessonExamGenerator, { type AiGeneratorPresetTarget } from "@/components/admin/AiLessonExamGenerator";
+import GeminiExamImportModal from "@/components/admin/GeminiExamImportModal";
 import ExamSourcesManager from "@/components/admin/ExamSourcesManager";
 import {
   makeBuilderQuestion,
@@ -38,6 +39,26 @@ export default function AdminExamsPage() {
   const [optionDraft, setOptionDraft] = useState("");
   const [detailQuestion, setDetailQuestion] = useState<BuilderQuestion>(() => makeBuilderQuestion());
   const [generatorPreset, setGeneratorPreset] = useState<AiGeneratorPresetTarget | null>(null);
+  const [geminiImportOpen, setGeminiImportOpen] = useState(false);
+
+  const handleGeminiImport = (imported: BuilderQuestion[], mode: "replace" | "append") => {
+    setBuilderError("");
+    setBuilderQuestions((prev) => {
+      if (mode === "replace") return imported;
+      const isOnlyEmptyStarter =
+        prev.length === 1 &&
+        !prev[0].textAr.trim() &&
+        prev[0].options.every((opt) => !opt.textAr.trim());
+      return isOnlyEmptyStarter ? imported : [...prev, ...imported];
+    });
+    notify(
+      t(
+        `تم استيراد ${imported.length} سؤال إلى النموذج. راجعها ثم اضغط حفظ الاختبار.`,
+        `Imported ${imported.length} questions into the form. Review and save.`
+      ),
+      "success"
+    );
+  };
 
   const openGeneratorForExam = (target: { id: string; courseId: string; lessonId: string | null }) => {
     setGeneratorPreset({
@@ -320,10 +341,20 @@ export default function AdminExamsPage() {
             </div>
 
             <div className="space-y-3">
-              <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
-                <span className="flex items-center justify-center w-5 h-5 rounded-full bg-emerald-600 text-white text-sm">2</span>
-                {t("الأسئلة والخيارات", "Questions and options")}
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
+                  <span className="flex items-center justify-center w-5 h-5 rounded-full bg-emerald-600 text-white text-sm">2</span>
+                  {t("الأسئلة والخيارات", "Questions and options")}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setGeminiImportOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-950/60 border border-indigo-200/70 dark:border-indigo-800/60 transition"
+                >
+                  <Link2 size={15} />
+                  {t("استيراد من رابط Gemini", "Import from Gemini link")}
+                </button>
+              </div>
               <div className="space-y-3">
                 {builderQuestions.map((question, index) => (
                   <QuestionCard
@@ -535,6 +566,14 @@ export default function AdminExamsPage() {
           </div>
         </>
       )}
+      <GeminiExamImportModal
+        open={geminiImportOpen}
+        onClose={() => setGeminiImportOpen(false)}
+        onImport={handleGeminiImport}
+        hasExistingQuestions={builderQuestions.some((q) => q.textAr.trim().length > 0)}
+        t={t}
+        notify={notify}
+      />
       <SirajDialog {...dialog} />
     </div>
   );
