@@ -12,6 +12,7 @@ import {
   EyeOff,
   FileText,
   GraduationCap,
+  Link2,
   Loader2,
   Paperclip,
   Plus,
@@ -29,6 +30,7 @@ import type { SirajDialogType } from "@/components/ui/SirajDialog";
 import {
   MAX_EXAM_SOURCE_CHARS,
   isTrueFalsePair,
+  pointsForDifficulty,
   shuffleQuestionOptions,
   stripSubtitleFormatting,
   type DraftAiQuestion,
@@ -134,6 +136,7 @@ export default function AiLessonExamGenerator({
   const rootRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const loadedExamRef = useRef<string>("");
+  const previewRef = useRef<HTMLDivElement>(null);
 
   const courseList = useMemo(
     () => (lockedCourse ? [lockedCourse] : (courses ?? [])),
@@ -151,6 +154,18 @@ export default function AiLessonExamGenerator({
   const [sourceText, setSourceText] = useState("");
   const [focusInstructions, setFocusInstructions] = useState("");
   const [saveSourcesWithExam, setSaveSourcesWithExam] = useState(true);
+
+  // Inline Gemini share / paste import state
+  const [geminiOpen, setGeminiOpen] = useState(false);
+  const [geminiTab, setGeminiTab] = useState<"link" | "paste">("link");
+  const [geminiUrl, setGeminiUrl] = useState("");
+  const [geminiRawText, setGeminiRawText] = useState("");
+  const [geminiApplySettings, setGeminiApplySettings] = useState(true);
+  const [geminiInsertMode, setGeminiInsertMode] = useState<"replace" | "append">("replace");
+  const [geminiLoading, setGeminiLoading] = useState(false);
+  const [geminiLoadingTranscript, setGeminiLoadingTranscript] = useState(false);
+  const [geminiError, setGeminiError] = useState("");
+  const [geminiWarnings, setGeminiWarnings] = useState<string[]>([]);
 
   // Pending & persisted files
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
@@ -240,6 +255,11 @@ export default function AiLessonExamGenerator({
     for (const q of selectedQuestions) counts[q.difficulty] += 1;
     return counts;
   }, [selectedQuestions]);
+
+  const missingAnswerCount = useMemo(
+    () => selectedQuestions.filter((q) => q.options.filter((o) => o.isCorrect).length !== 1).length,
+    [selectedQuestions]
+  );
 
   // Apply external jump preset (from exams list / exam detail panel)
   useEffect(() => {
@@ -616,6 +636,193 @@ export default function AiLessonExamGenerator({
     }
   };
 
+  const runFetchGeminiTranscript = async () => {
+    setGeminiError("");
+    setError("");
+    if (!geminiUrl.trim()) {
+      setGeminiError(t("ألصق رابط مشاركة Gemini أولًا.", "Paste a Gemini share link first."));
+      return;
+    }
+    setGeminiLoadingTranscript(true);
+    try {
+      const response = await fetch("/api/admin/exams/import-gemini", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: geminiUrl.trim(), action: "transcript" }),
+      });
+      const data = (await response.json().catch(() => null)) as {
+        transcriptText?: string;
+        error?: string;
+        code?: string;
+      } | null;
+      if (!response.ok || !data?.transcriptText) {
+        const msg = data?.error ?? t("تعذر جلب نص الرابط.", "Could not fetch link transcript.");
+        setGeminiError(msg);
+        if (data?.code === "FETCH_FAILED" || data?.code === "EMPTY_CONTENT") {
+          setGeminiTab("paste");
+        }
+        return;
+      }
+      setSourceText(data.transcriptText.slice(0, MAX_TRANSCRIPT_SAVE_CHARS));
+      setSourceMode("text");
+      setGeminiOpen(false);
+      notify(
+        t(
+          "تم تحميل نص رابط Gemini في حقل التفريغ. عدّل الإعدادات كما تريد ثم اضغط توليد الأسئلة.",
+          "Loaded the Gemini transcript. Adjust any settings and generate questions."
+        ),
+        "success"
+      );
+    } catch {
+      setGeminiError(t("حدث خطأ في الاتصال بالخادم.", "Network error while contacting the server."));
+    } finally {
+      setGeminiLoadingTranscript(false);
+    }
+  };
+
+  const runGeminiImport = async () => {
+    setGeminiError("");
+    setError("");
+    if (geminiTab === "link" && !geminiUrl.trim()) {
+      setGeminiError(t("ألصق رابط مشاركة Gemini أولًا.", "Paste a Gemini share link first."));
+      return;
+    }
+    if (geminiTab === "paste" && !geminiRawText.trim()) {
+      setGeminiError(t("ألصق نص الاختبار أو JSON أولًا.", "Paste the quiz text or JSON first."));
+      return;
+    }
+    setGeminiLoading(true);
+    try {
+      const response = await fetch("/api/admin/exams/import-gemini", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...(geminiTab === "link" ? { url: geminiUrl.trim() } : { rawText: geminiRawText.trim() }),
+          action: "parse",
+          applyPointsSettings: geminiApplySettings,
+          pointsMode,
+          defaultPoints,
+          includeExplanation,
+          generateEnglish,
+          suggestTitle,
+        }),
+      });
+      const data = (await response.json().catch(() => null)) as {
+        error?: string;
+        code?: string;
+        parser?: string;
+        suggestedTitleAr?: string | null;
+        suggestedTitleEn?: string | null;
+        transcriptText?: string;
+        warnings?: string[];
+        questions?: Array<{
+          id?: string;
+          questionTextAr: string;
+          questionTextEn?: string;
+          kind?: "mcq" | "true_false";
+          difficulty?: "easy" | "medium" | "hard";
+          points: number;
+          explanation?: string;
+          qualityWarning?: boolean;
+          options: Array<{ id?: string; optionTextAr: string; optionTextEn?: string; isCorrect: boolean }>;
+        }>;
+      } | null;
+      if (!response.ok || !Array.isArray(data?.questions) || data.questions.length === 0) {
+        const msg = data?.error ?? t("تعذر استخراج الأسئلة من Gemini.", "Could not import questions from Gemini.");
+        setGeminiError(msg);
+        if (geminiTab === "link" && (data?.code === "FETCH_FAILED" || data?.code === "EMPTY_CONTENT")) {
+          setGeminiTab("paste");
+        }
+        return;
+      }
+
+      const importedDrafts: DraftAiQuestion[] = data.questions.map((q) => {
+        const opts = q.options.map((o) => ({
+          id: localId("go"),
+          optionTextAr: o.optionTextAr,
+          optionTextEn: o.optionTextEn ?? "",
+          isCorrect: Boolean(o.isCorrect),
+        }));
+        const finalOpts = geminiApplySettings && shuffleOptions ? shuffleQuestionOptions(opts, true) : opts;
+        const diff = q.difficulty === "easy" || q.difficulty === "hard" ? q.difficulty : "medium";
+        const kind: "mcq" | "true_false" = q.kind === "true_false" || isTrueFalsePair(finalOpts) ? "true_false" : "mcq";
+        return {
+          id: localId("gq"),
+          questionTextAr: q.questionTextAr,
+          questionTextEn: q.questionTextEn ?? "",
+          kind,
+          difficulty: diff,
+          points: Math.max(1, Math.min(100, Math.round(q.points || defaultPoints))),
+          explanation: q.explanation ?? "",
+          qualityWarning: Boolean(q.qualityWarning),
+          options: finalOpts,
+        };
+      });
+
+      const shouldAppend = questions.length > 0 && geminiInsertMode === "append";
+      if (shouldAppend) {
+        setQuestions((prev) => [...prev, ...importedDrafts]);
+        setSelectedIds((prev) => [...prev, ...importedDrafts.map((q) => q.id)]);
+      } else {
+        setQuestions(importedDrafts);
+        setSelectedIds(importedDrafts.map((q) => q.id));
+        if (suggestTitle && data.suggestedTitleAr && (!titleAr.trim() || titleAr.startsWith("اختبار "))) {
+          setTitleAr(data.suggestedTitleAr);
+        }
+        if (suggestTitle && data.suggestedTitleEn) {
+          setTitleEn(data.suggestedTitleEn);
+        }
+      }
+
+      if (data.transcriptText && data.transcriptText.trim().length > 0 && !sourceText.trim()) {
+        setSourceText(data.transcriptText.slice(0, MAX_TRANSCRIPT_SAVE_CHARS));
+        setSourceMode("text");
+      }
+
+      setGeminiWarnings(Array.isArray(data.warnings) ? data.warnings : []);
+      setLastMeta({
+        model: data.parser === "json" ? "gemini-json" : `import · ${data.parser ?? "ai"}`,
+        reviewed: 0,
+        chars: (data.transcriptText ?? "").length,
+      });
+
+      const missing = importedDrafts.filter((q) => q.options.filter((o) => o.isCorrect).length !== 1).length;
+      notify(
+        missing > 0
+          ? t(
+              `تم استيراد ${importedDrafts.length} سؤالًا (${missing} يحتاج تحديد الإجابة الصحيحة يدويًا).`,
+              `Imported ${importedDrafts.length} questions (${missing} missing an answer).`
+            )
+          : t(
+              `تم استيراد ${importedDrafts.length} سؤالًا إلى المعاينة — عدّل الإعدادات ثم احفظ الاختبار.`,
+              `Imported ${importedDrafts.length} questions into preview — adjust settings and save.`
+            ),
+        missing > 0 ? "warning" : "success"
+      );
+
+      window.setTimeout(() => {
+        previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 80);
+    } catch {
+      setGeminiError(t("حدث خطأ في الاتصال بالخادم.", "Network error while contacting the server."));
+    } finally {
+      setGeminiLoading(false);
+    }
+  };
+
+  const applyScoringToCurrentQuestions = () => {
+    setQuestions((prev) =>
+      prev.map((q) => ({
+        ...q,
+        points: pointsForDifficulty(q.difficulty, pointsMode, defaultPoints),
+      }))
+    );
+    notify(
+      t("تم تطبيق إعدادات توزيع الدرجات على جميع الأسئلة الحالية.", "Applied current scoring settings to all questions."),
+      "success"
+    );
+  };
+
   const toggleSelectQuestion = (id: string) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
   };
@@ -849,6 +1056,9 @@ export default function AiLessonExamGenerator({
         setFocusInstructions("");
         setTitleAr("");
         setTitleEn("");
+        setGeminiUrl("");
+        setGeminiRawText("");
+        setGeminiError("");
         notify(
           t(
             `تم إنشاء الاختبار وحفظ ${payloadQuestions.length} سؤالًا${aiSourcePayload ? " مع النص المفرغ/الملفات" : ""}${trFallback ? " (بعض الترجمات تحتاج إكمالًا)." : "."}`,
@@ -861,6 +1071,7 @@ export default function AiLessonExamGenerator({
       setQuestions([]);
       setSelectedIds([]);
       setLastMeta(null);
+      setGeminiWarnings([]);
       await onSaved(savedExamId);
     } catch (err) {
       const message = err instanceof Error ? err.message : t("تعذر حفظ الاختبار.", "Could not save exam.");
@@ -871,7 +1082,7 @@ export default function AiLessonExamGenerator({
     }
   };
 
-  const busy = generating || saving || savingSourceOnly;
+  const busy = generating || saving || savingSourceOnly || geminiLoading || geminiLoadingTranscript;
 
   return (
     <div
@@ -1039,12 +1250,14 @@ export default function AiLessonExamGenerator({
                     key={mode.id}
                     type="button"
                     onClick={() => {
+                      setGeminiOpen(false);
+                      setGeminiError("");
                       setSourceMode(mode.id);
                       setError("");
                     }}
                     disabled={busy || (mode.id === "subtitle" && !selectedLessonId)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 ${
-                      sourceMode === mode.id
+                      !geminiOpen && sourceMode === mode.id
                         ? "bg-emerald-700 text-white"
                         : "bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
                     }`}
@@ -1052,10 +1265,27 @@ export default function AiLessonExamGenerator({
                     {t(mode.ar, mode.en)}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGeminiOpen(true);
+                    setGeminiError("");
+                    setError("");
+                  }}
+                  disabled={busy}
+                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 ${
+                    geminiOpen
+                      ? "bg-indigo-600 text-white"
+                      : "bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-950/60"
+                  }`}
+                >
+                  <Link2 size={13} />
+                  {t("من رابط Gemini / لصق", "Gemini link / paste")}
+                </button>
               </div>
             </div>
 
-            {sourceMode === "text" && (
+            {!geminiOpen && sourceMode === "text" && (
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs text-gray-600 dark:text-gray-400">
@@ -1084,7 +1314,7 @@ export default function AiLessonExamGenerator({
               </div>
             )}
 
-            {sourceMode === "subtitle" && (
+            {!geminiOpen && sourceMode === "subtitle" && (
               <p className="text-xs text-gray-600 dark:text-gray-300">
                 {subtitleKnownMissing
                   ? t(
@@ -1098,13 +1328,162 @@ export default function AiLessonExamGenerator({
               </p>
             )}
 
-            {sourceMode === "topic" && (
+            {!geminiOpen && sourceMode === "topic" && (
               <p className="text-xs text-gray-600 dark:text-gray-300">
                 {t(
                   "سيُنشئ الذكاء الاصطناعي الأسئلة استنادًا إلى عنوان الدورة وعنوان الدرس والمحاور الإضافية أدناه.",
                   "AI generates questions from the course title, lesson title, and focus notes below."
                 )}
               </p>
+            )}
+
+            {geminiOpen && (
+              <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20 p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex gap-1 p-0.5 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
+                    <button
+                      type="button"
+                      onClick={() => { setGeminiTab("link"); setGeminiError(""); }}
+                      disabled={busy}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition ${
+                        geminiTab === "link"
+                          ? "bg-indigo-600 text-white"
+                          : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                      }`}
+                    >
+                      <Link2 size={12} />
+                      {t("رابط مشاركة Gemini", "Gemini share link")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setGeminiTab("paste"); setGeminiError(""); }}
+                      disabled={busy}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition ${
+                        geminiTab === "paste"
+                          ? "bg-indigo-600 text-white"
+                          : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                      }`}
+                    >
+                      <FileText size={12} />
+                      {t("لصق نص / JSON", "Paste text / JSON")}
+                    </button>
+                  </div>
+                  <p className="text-xs text-gray-600 dark:text-gray-400">
+                    {t(
+                      "استخرج الأسئلة للمعاينة مع كامل إعدادات اللوحة، أو اجلب النص للتوليد من جديد.",
+                      "Import questions into preview with full settings, or load transcript to regenerate."
+                    )}
+                  </p>
+                </div>
+
+                {geminiTab === "link" ? (
+                  <div className="space-y-1.5">
+                    <input
+                      type="url"
+                      dir="ltr"
+                      value={geminiUrl}
+                      onChange={(e) => setGeminiUrl(e.target.value)}
+                      disabled={busy}
+                      placeholder="https://share.gemini.google/..."
+                      className="admin-input font-mono text-xs sm:text-sm"
+                    />
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      {t(
+                        "يجب أن يكون الرابط عامًا. إن تعذّر جلبه من الخادم يمكنك اللصق مباشرة في تبويب «لصق نص / JSON».",
+                        "The link must be public. If fetching fails, switch to the paste tab."
+                      )}
+                    </p>
+                  </div>
+                ) : (
+                  <textarea
+                    rows={6}
+                    value={geminiRawText}
+                    onChange={(e) => setGeminiRawText(e.target.value)}
+                    disabled={busy}
+                    placeholder={t(
+                      "ألصق الأسئلة والخيارات مع الإجابات الصحيحة، أو كود JSON جاهز...",
+                      "Paste quiz questions, options, and answers, or clean JSON..."
+                    )}
+                    className="admin-input text-xs sm:text-sm resize-y leading-relaxed"
+                  />
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-gray-700 dark:text-gray-300">
+                  <label className="inline-flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={geminiApplySettings}
+                      onChange={(e) => setGeminiApplySettings(e.target.checked)}
+                      disabled={busy}
+                      className="w-4 h-4 accent-indigo-600"
+                    />
+                    {t(
+                      "تطبيق إعدادات الدرجات والخلط من اللوحة عند الاستخراج",
+                      "Apply panel scoring & shuffle settings on import"
+                    )}
+                  </label>
+
+                  {questions.length > 0 && (
+                    <div className="flex items-center gap-3">
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="ai-gemini-insert-mode"
+                          checked={geminiInsertMode === "replace"}
+                          onChange={() => setGeminiInsertMode("replace")}
+                          className="accent-indigo-600"
+                        />
+                        {t("استبدال المعاينة", "Replace preview")}
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="ai-gemini-insert-mode"
+                          checked={geminiInsertMode === "append"}
+                          onChange={() => setGeminiInsertMode("append")}
+                          className="accent-indigo-600"
+                        />
+                        {t("إضافة للأسئلة الحالية", "Append to preview")}
+                      </label>
+                    </div>
+                  )}
+                </div>
+
+                {geminiError && (
+                  <div className="flex items-start gap-2 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 px-3 py-2 text-xs text-red-700 dark:text-red-300">
+                    <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+                    <span>{geminiError}</span>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void runGeminiImport()}
+                    disabled={busy}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold transition-colors disabled:opacity-60"
+                  >
+                    {geminiLoading ? <Loader2 size={14} className="animate-spin" /> : <Link2 size={14} />}
+                    {geminiLoading
+                      ? t("جارٍ الاستخراج...", "Importing...")
+                      : t("استخراج الأسئلة للمعاينة", "Import questions to preview")}
+                  </button>
+
+                  {geminiTab === "link" && (
+                    <button
+                      type="button"
+                      onClick={() => void runFetchGeminiTranscript()}
+                      disabled={busy}
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-gray-900 border border-indigo-300 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-xs sm:text-sm font-semibold transition-colors disabled:opacity-60"
+                    >
+                      {geminiLoadingTranscript ? <Loader2 size={14} className="animate-spin" /> : <FileText size={14} />}
+                      {geminiLoadingTranscript
+                        ? t("جارٍ جلب النص...", "Fetching text...")
+                        : t("جلب النص للتوليد بالإعدادات", "Load text to generate with settings")}
+                    </button>
+                  )}
+                </div>
+              </div>
             )}
 
             {/* File uploader & attached/pending files list */}
@@ -1568,7 +1947,7 @@ export default function AiLessonExamGenerator({
 
           {/* 4. Preview & inline editor */}
           {questions.length > 0 && (
-            <div className="space-y-4 pt-2 border-t border-gray-200 dark:border-gray-800">
+            <div ref={previewRef} className="space-y-4 pt-2 border-t border-gray-200 dark:border-gray-800 scroll-mt-24">
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-gray-50 dark:bg-gray-800/70 px-3.5 py-2.5">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-700 dark:text-gray-200">
                   <span className="font-bold inline-flex items-center gap-1.5">
@@ -1585,6 +1964,12 @@ export default function AiLessonExamGenerator({
                       `Easy: ${difficultyBreakdown.easy} · Med: ${difficultyBreakdown.medium} · Hard: ${difficultyBreakdown.hard}`
                     )}
                   </span>
+                  {missingAnswerCount > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 font-semibold">
+                      <AlertTriangle size={11} />
+                      {t(`${missingAnswerCount} بدون إجابة محددة`, `${missingAnswerCount} missing answer`)}
+                    </span>
+                  )}
                   {lastMeta && (
                     <span className="text-gray-500 dark:text-gray-400" dir="ltr">
                       {lastMeta.model}
@@ -1607,6 +1992,15 @@ export default function AiLessonExamGenerator({
                     className="px-2.5 py-1 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"
                   >
                     {t("إلغاء التحديد", "Clear")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={applyScoringToCurrentQuestions}
+                    title={t("تطبيق وضع الدرجات والدرجة الأساسية على جميع الأسئلة", "Apply scoring settings to all questions")}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"
+                  >
+                    <SlidersHorizontal size={12} />
+                    {t("تطبيق الدرجات", "Apply marks")}
                   </button>
                   <button
                     type="button"
@@ -1638,6 +2032,7 @@ export default function AiLessonExamGenerator({
                       setQuestions([]);
                       setSelectedIds([]);
                       setLastMeta(null);
+                      setGeminiWarnings([]);
                     }}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
                   >
@@ -1647,17 +2042,31 @@ export default function AiLessonExamGenerator({
                 </div>
               </div>
 
+              {geminiWarnings.length > 0 && (
+                <div className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 p-3 space-y-1 text-xs text-amber-800 dark:text-amber-200">
+                  {geminiWarnings.map((w, idx) => (
+                    <div key={idx} className="flex items-start gap-1.5">
+                      <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+                      <span>{w}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className="space-y-3 max-h-[650px] overflow-y-auto pe-1">
                 {questions.map((q, qIndex) => {
                   const isChecked = selectedIds.includes(q.id);
                   const diff = DIFF_META[q.difficulty];
+                  const hasSingleCorrect = q.options.filter((o) => o.isCorrect).length === 1;
                   return (
                     <div
                       key={q.id}
                       className={`rounded-xl border p-3.5 space-y-2.5 transition-colors ${
-                        isChecked
-                          ? "border-emerald-300 dark:border-emerald-800 bg-white dark:bg-gray-900"
-                          : "border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900/50 opacity-70"
+                        !hasSingleCorrect && isChecked
+                          ? "border-amber-400 dark:border-amber-600 bg-amber-50/40 dark:bg-amber-950/20"
+                          : isChecked
+                            ? "border-emerald-300 dark:border-emerald-800 bg-white dark:bg-gray-900"
+                            : "border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900/50 opacity-70"
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1671,12 +2080,33 @@ export default function AiLessonExamGenerator({
                           <span className="text-xs font-bold text-gray-900 dark:text-white">
                             {t(`سؤال ${qIndex + 1}`, `Q${qIndex + 1}`)}
                           </span>
-                          <span className={`text-xs px-2 py-0.5 rounded-full border font-semibold ${diff.cls}`}>
-                            {t(diff.ar, diff.en)}
-                          </span>
+                          <select
+                            value={q.difficulty}
+                            onChange={(e) => {
+                              const nextDiff = e.target.value as "easy" | "medium" | "hard";
+                              updateQuestion(
+                                q.id,
+                                pointsMode === "by_difficulty"
+                                  ? { difficulty: nextDiff, points: pointsForDifficulty(nextDiff, pointsMode, defaultPoints) }
+                                  : { difficulty: nextDiff }
+                              );
+                            }}
+                            aria-label={t("مستوى الصعوبة", "Difficulty")}
+                            className={`text-xs px-2 py-0.5 rounded-full border font-semibold cursor-pointer focus:outline-none ${diff.cls}`}
+                          >
+                            <option value="easy">{t("سهل", "Easy")}</option>
+                            <option value="medium">{t("متوسط", "Medium")}</option>
+                            <option value="hard">{t("صعب", "Hard")}</option>
+                          </select>
                           <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
                             {q.kind === "true_false" ? t("صح/خطأ", "T/F") : t("متعدد", "MCQ")}
                           </span>
+                          {!hasSingleCorrect && (
+                            <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 font-semibold">
+                              <AlertTriangle size={11} />
+                              {t("حدّد الإجابة الصحيحة", "Pick correct answer")}
+                            </span>
+                          )}
                           {q.qualityWarning && (
                             <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200">
                               <AlertTriangle size={11} />
@@ -1691,10 +2121,10 @@ export default function AiLessonExamGenerator({
                             <input
                               type="number"
                               min={1}
-                              max={20}
+                              max={100}
                               value={q.points}
                               onChange={(e) =>
-                                updateQuestion(q.id, { points: Math.max(1, Math.min(20, Number(e.target.value) || 1)) })
+                                updateQuestion(q.id, { points: Math.max(1, Math.min(100, Number(e.target.value) || 1)) })
                               }
                               className="admin-input !w-14 !py-1 !px-1 text-center"
                               dir="ltr"
@@ -1851,6 +2281,21 @@ export default function AiLessonExamGenerator({
                         disabled={saving}
                       />
                     </div>
+                    {(generateEnglish || titleEn.trim().length > 0) && (
+                      <div className="sm:col-span-2 lg:col-span-4">
+                        <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                          {t("عنوان الاختبار (بالإنجليزية - اختياري)", "Exam title (English - optional)")}
+                        </label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={titleEn}
+                          onChange={(e) => setTitleEn(e.target.value)}
+                          className="admin-input text-xs sm:text-sm"
+                          disabled={saving}
+                        />
+                      </div>
+                    )}
                   </div>
                 )}
 
