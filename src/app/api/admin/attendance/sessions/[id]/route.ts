@@ -23,6 +23,8 @@ export async function GET(_request: Request, { params }: Context) {
       title: true,
       courseId: true,
       lessonId: true,
+      standaloneExamId: true,
+      transcriptText: true,
       expiresAt: true,
       isOpen: true,
       createdAt: true,
@@ -35,7 +37,14 @@ export async function GET(_request: Request, { params }: Context) {
           status: true,
           method: true,
           verifiedAt: true,
-          student: { select: { id: true, email: true } },
+          student: {
+            select: {
+              id: true,
+              fullName: true,
+              email: true,
+              attendanceVerifiedCount: true,
+            },
+          },
         },
       },
     },
@@ -58,8 +67,11 @@ export async function PATCH(request: Request, { params }: Context) {
   }
 
   let body: {
-    action?: "close" | "open" | "rotate" | "extend";
+    action?: "close" | "open" | "rotate" | "extend" | "save_transcript";
+    extraMinutes?: number;
     extendMinutes?: number;
+    transcriptText?: string | null;
+    standaloneExamId?: string | null;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -76,26 +88,29 @@ export async function PATCH(request: Request, { params }: Context) {
   }
 
   let rawCode: string | null = null;
-  const data: { isOpen?: boolean; expiresAt?: Date; codeHash?: string } = {};
+  const data: {
+    isOpen?: boolean;
+    expiresAt?: Date;
+    codeHash?: string;
+    transcriptText?: string | null;
+    standaloneExamId?: string | null;
+  } = {};
 
-  if (body.action === "close") {
-    data.isOpen = false;
-  } else if (body.action === "open") {
-    data.isOpen = true;
-    if (existing.expiresAt.getTime() <= Date.now()) {
-      data.expiresAt = new Date(Date.now() + 15 * 60_000);
-    }
-  } else if (body.action === "extend") {
-    const mins = Math.min(Math.max(Number(body.extendMinutes ?? 15) || 15, 2), 180);
-    const base = Math.max(existing.expiresAt.getTime(), Date.now());
-    data.expiresAt = new Date(base + mins * 60_000);
-    data.isOpen = true;
-  } else if (body.action === "rotate") {
+  if (body.action === "close") data.isOpen = false;
+  else if (body.action === "open") data.isOpen = true;
+  else if (body.action === "rotate") {
     rawCode = generateAttendanceCode(6);
     data.codeHash = hashAttendanceCode(rawCode);
     data.isOpen = true;
-    if (existing.expiresAt.getTime() <= Date.now()) {
-      data.expiresAt = new Date(Date.now() + 15 * 60_000);
+  } else if (body.action === "extend") {
+    const mins = Math.min(Math.max(Number(body.extraMinutes ?? body.extendMinutes ?? 15) || 15, 1), 180);
+    const base = Math.max(existing.expiresAt.getTime(), Date.now());
+    data.expiresAt = new Date(base + mins * 60_000);
+    data.isOpen = true;
+  } else if (body.action === "save_transcript") {
+    data.transcriptText = (body.transcriptText ?? "").trim() || null;
+    if (body.standaloneExamId && UUID_RE.test(body.standaloneExamId.trim())) {
+      data.standaloneExamId = body.standaloneExamId.trim();
     }
   } else {
     return NextResponse.json({ error: "INVALID_ACTION" }, { status: 400 });
@@ -107,9 +122,13 @@ export async function PATCH(request: Request, { params }: Context) {
     select: {
       id: true,
       title: true,
+      courseId: true,
+      lessonId: true,
+      standaloneExamId: true,
+      transcriptText: true,
       expiresAt: true,
       isOpen: true,
-      updatedAt: true,
+      createdAt: true,
     },
   });
 

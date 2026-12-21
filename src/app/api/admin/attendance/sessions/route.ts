@@ -3,6 +3,8 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { generateAttendanceCode, hashAttendanceCode } from "@/lib/attendance";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function GET() {
   const { response } = await requireAdmin();
   if (response) return response;
@@ -15,6 +17,8 @@ export async function GET() {
       title: true,
       courseId: true,
       lessonId: true,
+      standaloneExamId: true,
+      transcriptText: true,
       expiresAt: true,
       isOpen: true,
       createdAt: true,
@@ -35,6 +39,7 @@ export async function POST(request: Request) {
     courseId?: string;
     lessonId?: string | null;
     examId?: string | null;
+    transcriptText?: string | null;
     title?: string;
     durationMinutes?: number;
   };
@@ -54,11 +59,15 @@ export async function POST(request: Request) {
   const expiresAt = new Date(Date.now() + durationMinutes * 60_000);
   const rawCode = generateAttendanceCode(6);
   const codeHash = hashAttendanceCode(rawCode);
+  const examId = body.examId && UUID_RE.test(body.examId.trim()) ? body.examId.trim() : null;
+  const transcriptText = (body.transcriptText ?? "").trim() || null;
 
   const created = await prisma.attendanceSession.create({
     data: {
       courseId,
       lessonId: body.lessonId || null,
+      standaloneExamId: examId,
+      transcriptText,
       createdById: user.id,
       title,
       codeHash,
@@ -70,15 +79,17 @@ export async function POST(request: Request) {
       title: true,
       courseId: true,
       lessonId: true,
+      standaloneExamId: true,
+      transcriptText: true,
       expiresAt: true,
       isOpen: true,
       createdAt: true,
     },
   });
 
-  if (body.examId) {
-    await prisma.exam.update({
-      where: { id: body.examId },
+  if (examId) {
+    await prisma.exam.updateMany({
+      where: { id: examId },
       data: { attendanceSessionId: created.id },
     });
   }

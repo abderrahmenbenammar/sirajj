@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { ShieldCheck, Sparkles, QrCode, FileText, Save } from "lucide-react";
 
 type CourseOption = {
   id: string;
@@ -19,6 +21,8 @@ type SessionItem = {
   title: string;
   courseId: string;
   lessonId: string | null;
+  standaloneExamId: string | null;
+  transcriptText: string | null;
   expiresAt: string;
   isOpen: boolean;
   createdAt: string;
@@ -32,7 +36,12 @@ type RosterRecord = {
   status: string;
   method: string;
   verifiedAt: string;
-  student: { id: string; name: string | null; email: string | null };
+  student: {
+    id: string;
+    fullName: string | null;
+    email: string | null;
+    attendanceVerifiedCount: number;
+  };
 };
 
 export default function AdminAttendancePage() {
@@ -41,18 +50,34 @@ export default function AdminAttendancePage() {
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [records, setRecords] = useState<RosterRecord[]>([]);
+
   const [courseId, setCourseId] = useState("");
   const [examId, setExamId] = useState("");
   const [title, setTitle] = useState("");
   const [durationMinutes, setDurationMinutes] = useState(20);
+  const [transcriptText, setTranscriptText] = useState("");
+  const [questionCount, setQuestionCount] = useState(8);
+  const [showQr, setShowQr] = useState(false);
+
   const [latestCode, setLatestCode] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
 
   const filteredExams = useMemo(() => {
     if (!courseId) return exams;
     return exams.filter((exam) => exam.courseId === courseId);
   }, [exams, courseId]);
+
+  const selectedSession = useMemo(
+    () => sessions.find((s) => s.id === selectedId) ?? null,
+    [sessions, selectedId]
+  );
+
+  const portalUrl = useMemo(() => {
+    if (typeof window === "undefined") return "https://www.syraj.me/attendance";
+    return `${window.location.origin}/attendance`;
+  }, []);
 
   async function loadOptions() {
     const [coursesRes, examsRes] = await Promise.all([
@@ -87,8 +112,20 @@ export default function AdminAttendancePage() {
     setSelectedId(sessionId);
     const res = await fetch(`/api/admin/attendance/sessions/${sessionId}`, { cache: "no-store" });
     if (!res.ok) return;
-    const data = (await res.json()) as { session?: { records?: RosterRecord[] } };
+    const data = (await res.json()) as {
+      session?: {
+        records?: RosterRecord[];
+        transcriptText?: string | null;
+        standaloneExamId?: string | null;
+      };
+    };
     setRecords(data.session?.records ?? []);
+    if (typeof data.session?.transcriptText === "string") {
+      setTranscriptText(data.session.transcriptText);
+    }
+    if (data.session?.standaloneExamId) {
+      setExamId(data.session.standaloneExamId);
+    }
   }
 
   useEffect(() => {
@@ -107,11 +144,12 @@ export default function AdminAttendancePage() {
         body: JSON.stringify({
           courseId: courseId.trim(),
           examId: examId.trim() || null,
+          transcriptText: transcriptText.trim() || null,
           title: title.trim(),
           durationMinutes,
         }),
       });
-      const data = (await res.json()) as { code?: string; error?: string };
+      const data = (await res.json()) as { code?: string; error?: string; session?: SessionItem };
       if (!res.ok) {
         setMessage(data.error ?? "تعذر إنشاء الجلسة.");
         return;
@@ -120,6 +158,9 @@ export default function AdminAttendancePage() {
       setTitle("");
       setMessage("تم إنشاء الجلسة وتوليد الرمز بنجاح.");
       await loadSessions();
+      if (data.session?.id) {
+        await loadRoster(data.session.id);
+      }
     } finally {
       setLoading(false);
     }
@@ -149,15 +190,147 @@ export default function AdminAttendancePage() {
     }
   }
 
+  async function handleSaveTranscript() {
+    if (!selectedId) {
+      setMessage("اختر جلسة أولًا لحفظ التفريغ.");
+      return;
+    }
+    setMessage(null);
+    const res = await fetch(`/api/admin/attendance/sessions/${selectedId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "save_transcript",
+        transcriptText,
+        standaloneExamId: examId || null,
+      }),
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setMessage(data.error ?? "تعذر حفظ التفريغ.");
+      return;
+    }
+    setMessage("تم حفظ تفريغ درس الحصة الحضورية بنجاح.");
+    await loadSessions();
+  }
+
+  async function handleGenerateAiExam() {
+    if (!transcriptText.trim() || transcriptText.trim().length < 40) {
+      setMessage("أدخل تفريغًا واضحًا لدرس الحصة (40 حرفًا على الأقل) لتوليد الأسئلة.");
+      return;
+    }
+    setAiLoading(true);
+    setMessage(null);
+    try {
+      const targetCourseId = courseId || courses[0]?.id;
+      if (!targetCourseId) {
+        setMessage("تعذر تحديد دورة مرجعية لتوليد الاختبار.");
+        return;
+      }
+
+      const examTitle = selectedSession
+        ? `اختبار مجلس: ${selectedSession.title}`
+        : `اختبار حضوري مستقل (${new Date().toLocaleDateString("ar-DZ")})`;
+
+      const createRes = await fetch("/api/admin/exams", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          courseId: targetCourseId,
+          titleAr: examTitle,
+          titleEn: "Attendance Session Exam",
+          passingScorePercentage: 60,
+          maxAttempts: 1,
+        }),
+      });
+      const createdExam = (await createRes.json()) as { id?: string; error?: string };
+      if (!createRes.ok || !createdExam.id) {
+        setMessage(createdExam.error ?? "تعذر إنشاء الاختبار المستقل.");
+        return;
+      }
+
+      const aiRes = await fetch("/api/admin/exams/generate-ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          examId: createdExam.id,
+          transcriptText,
+          questionCount,
+          format: "mixed",
+          difficulty: "medium",
+          diacritics: "full",
+          style: "academic",
+          replaceExisting: true,
+        }),
+      });
+      const aiData = (await aiRes.json()) as { error?: string; count?: number };
+      if (!aiRes.ok) {
+        setMessage(aiData.error ?? "تعذر توليد الأسئلة بالذكاء الاصطناعي.");
+        return;
+      }
+
+      setExamId(createdExam.id);
+      if (selectedId) {
+        await fetch(`/api/admin/attendance/sessions/${selectedId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "save_transcript",
+            transcriptText,
+            standaloneExamId: createdExam.id,
+          }),
+        });
+      }
+
+      await Promise.all([loadOptions(), loadSessions()]);
+      setMessage(`تم توليد ${aiData.count ?? questionCount} سؤالًا وربط الاختبار المستقل بالجلسة بنجاح.`);
+    } finally {
+      setAiLoading(false);
+    }
+  }
+
   return (
     <main dir="rtl" className="min-h-screen bg-[#0b1116] text-slate-100 px-4 py-10">
-      <div className="mx-auto max-w-5xl space-y-8">
-        <header className="rounded-2xl border border-slate-800 bg-[#111922] p-6">
-          <h1 className="text-2xl font-bold text-white">إدارة جلسات الحضور والاختبارات الحضورية</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            أنشئ جلسة درس حضوري، اربطها باختبار الدرس، راقب الحضور لحظيًا، وأغلق باب الدخول عند انتهاء المجلس.
-          </p>
+      <div className="mx-auto max-w-6xl space-y-8">
+        <header className="rounded-2xl border border-slate-800 bg-[#111922] p-6 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-white">إدارة جلسات الحضور والاختبارات الحضورية</h1>
+            <p className="mt-1 text-sm text-slate-400">
+              أنشئ مجلسًا حضوريًا مستقلًا، فرّغ الدرس وولّد الأسئلة بالذكاء الاصطناعي، وراقب نشاط الطلاب وشارة التوثيق.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowQr((prev) => !prev)}
+            className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-300 hover:bg-emerald-500/20"
+          >
+            <QrCode className="h-4 w-4" />
+            {showQr ? "إخفاء QR القاعة" : "عرض QR القاعة"}
+          </button>
         </header>
+
+        {showQr ? (
+          <section className="rounded-2xl border border-emerald-500/30 bg-[#111922] p-6 flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div className="space-y-2">
+              <div className="text-base font-bold text-emerald-300">رمز QR السريع لبوابة الحضور</div>
+              <p className="text-sm text-slate-300">
+                يمسح الطلاب هذا الرمز للدخول إلى <span dir="ltr" className="font-mono text-emerald-300">{portalUrl}</span> ثم يُدخلون الرمز المخصص منك.
+              </p>
+              {latestCode ? (
+                <div className="text-xs text-amber-300">
+                  الرمز النشط حاليًا: <span dir="ltr" className="font-mono font-bold tracking-widest">{latestCode}</span>
+                </div>
+              ) : null}
+            </div>
+            <img
+              src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(portalUrl)}`}
+              alt="QR بوابة الحضور"
+              width={180}
+              height={180}
+              className="rounded-xl border border-slate-700 bg-white p-2"
+            />
+          </section>
+        ) : null}
 
         <section className="rounded-2xl border border-emerald-500/20 bg-[#111922] p-6">
           <h2 className="mb-4 text-lg font-semibold text-emerald-300">إنشاء جلسة حضور جديدة</h2>
@@ -172,7 +345,7 @@ export default function AdminAttendancePage() {
               aria-label="اختر الدورة"
               className="rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-2.5 text-sm outline-none focus:border-emerald-400"
             >
-              <option value="">اختر الدورة...</option>
+              <option value="">اختر الدورة المرجعية...</option>
               {courses.map((course) => (
                 <option key={course.id} value={course.id}>
                   {course.titleAr}
@@ -186,7 +359,7 @@ export default function AdminAttendancePage() {
               aria-label="اختر الاختبار المرتبط"
               className="rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-2.5 text-sm outline-none focus:border-emerald-400"
             >
-              <option value="">بدون ربط باختبار (اختياري)</option>
+              <option value="">اختبار مستقل (يُولَّد من التفريغ أو اختياري)</option>
               {filteredExams.map((exam) => (
                 <option key={exam.id} value={exam.id}>
                   {exam.titleAr}
@@ -238,6 +411,68 @@ export default function AdminAttendancePage() {
           ) : null}
         </section>
 
+        <section className="rounded-2xl border border-slate-800 bg-[#111922] p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-white">
+              <FileText className="h-5 w-5 text-emerald-400" />
+              تفريغ الحصة الحضورية وتوليد الاختبار المستقل بالذكاء الاصطناعي
+            </h2>
+            {selectedSession ? (
+              <span className="text-xs text-emerald-300">الجلسة المحددة: {selectedSession.title}</span>
+            ) : null}
+          </div>
+
+          <textarea
+            rows={6}
+            value={transcriptText}
+            onChange={(e) => setTranscriptText(e.target.value)}
+            placeholder="الصق هنا تفريغ درس الحصة الحضورية أو ملخصه العلمي لتوليد أسئلة اختبار مستقلة..."
+            className="w-full rounded-xl border border-slate-700 bg-[#0b1116] p-4 text-sm leading-relaxed outline-none focus:border-emerald-400"
+          />
+
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="text-xs text-slate-300">
+              عدد الأسئلة:
+              <input
+                type="number"
+                min={3}
+                max={25}
+                value={questionCount}
+                onChange={(e) => setQuestionCount(Number(e.target.value) || 8)}
+                className="mr-2 w-20 rounded-lg border border-slate-700 bg-[#0b1116] px-2.5 py-1.5 text-sm"
+              />
+            </label>
+
+            <button
+              type="button"
+              onClick={() => void handleSaveTranscript()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-600 px-4 py-2 text-sm font-medium text-slate-100 hover:border-emerald-400"
+            >
+              <Save className="h-4 w-4" />
+              حفظ التفريغ
+            </button>
+
+            <button
+              type="button"
+              disabled={aiLoading}
+              onClick={() => void handleGenerateAiExam()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
+            >
+              <Sparkles className="h-4 w-4" />
+              {aiLoading ? "جاري توليد الأسئلة..." : "توليد اختبار مستقل بالذكاء الاصطناعي"}
+            </button>
+
+            {examId ? (
+              <Link
+                href={`/admin/exams/${examId}`}
+                className="rounded-xl border border-emerald-500/40 px-4 py-2 text-sm text-emerald-300 hover:bg-emerald-500/10"
+              >
+                فتح الاختبار للمراجعة والتعديل
+              </Link>
+            ) : null}
+          </div>
+        </section>
+
         <section className="grid gap-6 lg:grid-cols-3">
           <div className="lg:col-span-2 rounded-2xl border border-slate-800 bg-[#111922] p-6 space-y-3">
             <h2 className="text-lg font-semibold text-white">الجلسات الأخيرة</h2>
@@ -264,7 +499,7 @@ export default function AdminAttendancePage() {
                         onClick={() => void loadRoster(s.id)}
                         className="rounded-lg border border-slate-700 px-3 py-1.5 hover:border-emerald-400"
                       >
-                        عرض الكشف
+                        عرض الكشف والنشاط
                       </button>
                       <button
                         type="button"
@@ -295,7 +530,7 @@ export default function AdminAttendancePage() {
           </div>
 
           <div className="rounded-2xl border border-slate-800 bg-[#111922] p-6 space-y-3">
-            <h2 className="text-lg font-semibold text-white">كشف الحضور</h2>
+            <h2 className="text-lg font-semibold text-white">كشف الحضور ونشاط الطلاب</h2>
             {!selectedId ? (
               <p className="text-sm text-slate-400">اختر جلسة لعرض الطلاب الموثّقين.</p>
             ) : records.length === 0 ? (
@@ -303,10 +538,18 @@ export default function AdminAttendancePage() {
             ) : (
               <ul className="space-y-2 text-sm">
                 {records.map((r) => (
-                  <li key={r.id} className="rounded-lg border border-slate-800 bg-[#0b1116] p-3">
-                    <div className="font-medium text-white">{r.student.name ?? r.student.email ?? r.student.id}</div>
+                  <li key={r.id} className="rounded-lg border border-slate-800 bg-[#0b1116] p-3 space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium text-white">
+                        {r.student.fullName ?? r.student.email ?? r.student.id}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        طالب حضوري موثّق ({r.student.attendanceVerifiedCount})
+                      </span>
+                    </div>
                     <div className="text-xs text-slate-400">
-                      {new Date(r.verifiedAt).toLocaleString("ar-DZ")} • {r.method}
+                      {new Date(r.verifiedAt).toLocaleString("ar-DZ")} • طريقة التحقق: {r.method}
                     </div>
                   </li>
                 ))}
