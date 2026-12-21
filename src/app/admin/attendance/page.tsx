@@ -258,24 +258,52 @@ export default function AdminAttendancePage() {
     setMessage("تم حذف الجلسة بنجاح.");
     await loadSessions();
   }
+  function extractExamId(payload: unknown): string | null {
+    if (!payload || typeof payload !== "object") return null;
+    const obj = payload as Record<string, unknown>;
+    const nested = obj.exam && typeof obj.exam === "object" ? (obj.exam as Record<string, unknown>) : null;
+    const candidate = obj.examId ?? obj.id ?? nested?.id ?? null;
+    return typeof candidate === "string" && candidate.trim().length > 0 ? candidate : null;
+  }
+
+  function normalizeExamPreview(payload: unknown, fallbackId: string): ExamPreview {
+    const obj = payload && typeof payload === "object" ? (payload as Record<string, unknown>) : {};
+    const src = obj.exam && typeof obj.exam === "object" ? (obj.exam as Record<string, unknown>) : obj;
+    const rawList =
+      (Array.isArray(src.questions) ? src.questions : null) ??
+      (Array.isArray(src.quizzes) ? src.quizzes : null) ??
+      (Array.isArray(src.items) ? src.items : null) ??
+      [];
+    return {
+      id: typeof src.id === "string" && src.id ? src.id : fallbackId,
+      titleAr: typeof src.titleAr === "string" ? src.titleAr : "الاختبار المولّد للمجلس",
+      titleEn: typeof src.titleEn === "string" ? src.titleEn : undefined,
+      passingScorePercentage:
+        typeof src.passingScorePercentage === "number" ? src.passingScorePercentage : 60,
+      maxAttempts: typeof src.maxAttempts === "number" ? src.maxAttempts : 1,
+      questions: rawList as ExamPreviewQuestion[],
+    };
+  }
+
   async function handleOpenExamModal(targetExamId: string) {
+    if (!targetExamId) return;
     setExamModalLoading(true);
-    setExamPreview(null);
+    setExamModalNotice(null);
     try {
       const res = await fetch(`/api/admin/exams/${targetExamId}`, { cache: "no-store" });
       if (!res.ok) {
         setMessage("تعذر تحميل تفاصيل الاختبار.");
         return;
       }
-      const data = (await res.json()) as ExamPreview;
+      const raw = await res.json();
+      const data = normalizeExamPreview(raw, targetExamId);
       setExamPreview(data);
       setEditExamTitle(data.titleAr ?? "");
       setEditPassingScore(data.passingScorePercentage ?? 60);
       setEditMaxAttempts(data.maxAttempts ?? 1);
-      setExamModalNotice(null);
     } catch {
       setMessage("تعذر تحميل تفاصيل الاختبار.");
-      } finally {
+    } finally {
       setExamModalLoading(false);
     }
   }
@@ -570,7 +598,7 @@ export default function AdminAttendancePage() {
             {examId ? (
               <button
                 type="button"
-                onClick={() => void handleOpenExamModal(examId)}
+                onClick={() => { if (examId) void handleOpenExamModal(examId); }}
                 className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm font-medium text-emerald-300 hover:bg-emerald-500/20"
               >
                 عرض الاختبار للمراجعة
@@ -660,7 +688,7 @@ export default function AdminAttendancePage() {
                   </label>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div dir="rtl" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-2 text-xs text-slate-400">
                     <span>اختصارات العدد:</span>
                     {[5, 10, 15, 20].map((n) => (
@@ -797,7 +825,7 @@ export default function AdminAttendancePage() {
               </div>
               <button
                 type="button"
-                onClick={() => void handleOpenExamModal(examId)}
+                onClick={() => { if (examId) void handleOpenExamModal(examId); }}
                 className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
               >
                 تحديث عرض الأسئلة
@@ -903,7 +931,7 @@ export default function AdminAttendancePage() {
                   />
                 </label>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div dir="rtl" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <span className="text-xs text-emerald-300">{examModalNotice ?? ""}</span>
                 <button
                   type="button"
