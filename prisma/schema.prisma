@@ -45,7 +45,10 @@ model User {
   apiRateLimits     ApiRateLimit[]
 
   @@map("users")
+  createdAttendanceSessions AttendanceSession[] @relation("AttendanceSessionCreator")
+  attendanceRecords         AttendanceRecord[]  @relation("AttendanceRecordStudent")
 }
+// Add opposite relations if needed: createdAttendanceSessions AttendanceSession[] @relation("AttendanceSessionCreator") and attendanceRecords AttendanceRecord[] @relation("AttendanceRecordStudent")
 
 model Instructor {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -115,6 +118,7 @@ model Course {
 
   @@index([instructorId], map: "idx_courses_instructor_id")
   @@map("courses")
+  attendanceSessions AttendanceSession[]
 }
 
 model Lesson {
@@ -141,6 +145,7 @@ model Lesson {
   @@index([courseId], map: "idx_lessons_course_id")
   @@index([courseId, orderIndex], map: "idx_lessons_course_order")
   @@map("lessons")
+  attendanceSessions AttendanceSession[]
 }
 
 model CourseResource {
@@ -221,6 +226,8 @@ model Exam {
   attempts    ExamAttempt[]
   aiSource    ExamSource?
   sourceFiles ExamSourceFile[]
+  attendanceSessionId String?           @map("attendance_session_id") @db.Uuid
+  attendanceSession   AttendanceSession? @relation(fields: [attendanceSessionId], references: [id], onDelete: SetNull)
 
   @@index([courseId], map: "idx_exams_course_id")
   @@index([lessonId], map: "idx_exams_lesson_id")
@@ -609,4 +616,44 @@ model MatnQuiz {
 
   @@index([matnId], map: "matn_quizzes_matn_id")
   @@map("matn_quizzes")
+}
+
+
+model AttendanceSession {
+  id          String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId    String             @map("course_id") @db.Uuid
+  course      Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessonId    String?            @map("lesson_id") @db.Uuid
+  lesson      Lesson?            @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  createdById String             @map("created_by_id") @db.Uuid
+  createdBy   User               @relation("AttendanceSessionCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  title       String             @db.VarChar(200)
+  codeHash    String             @map("code_hash") @db.VarChar(128)
+  expiresAt   DateTime           @map("expires_at") @db.Timestamptz(6)
+  isOpen      Boolean            @default(true) @map("is_open")
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  records     AttendanceRecord[]
+  exams       Exam[]
+
+  @@index([courseId], map: "idx_attendance_sessions_course_id")
+  @@index([expiresAt], map: "idx_attendance_sessions_expires_at")
+  @@map("attendance_sessions")
+}
+
+model AttendanceRecord {
+  id         String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId  String            @map("session_id") @db.Uuid
+  session    AttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  studentId  String            @map("student_id") @db.Uuid
+  student    User              @relation("AttendanceRecordStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  status     String            @default("verified") @db.VarChar(24)
+  method     String            @default("code") @db.VarChar(24)
+  verifiedAt DateTime          @default(now()) @map("verified_at") @db.Timestamptz(6)
+  ipHash     String?           @map("ip_hash") @db.VarChar(128)
+  userAgent  String?           @map("user_agent") @db.VarChar(300)
+
+  @@unique([sessionId, studentId], map: "attendance_records_session_id_student_id_key")
+  @@index([studentId], map: "idx_attendance_records_student_id")
+  @@map("attendance_records")
 }

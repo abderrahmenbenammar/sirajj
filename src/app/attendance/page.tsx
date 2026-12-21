@@ -1,0 +1,167 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import Link from "next/link";
+
+type VerifyResponse = {
+  verified: boolean;
+  session: {
+    id: string;
+    title: string;
+    courseId: string;
+    lessonId: string | null;
+    expiresAt: string;
+  };
+  record: {
+    id: string;
+    status: string;
+    verifiedAt: string;
+  };
+  exam: {
+    id: string;
+    titleAr: string;
+  } | null;
+};
+
+export default function AttendancePage() {
+  const [code, setCode] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<VerifyResponse | null>(null);
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    setResult(null);
+
+    const normalized = code.trim().toUpperCase();
+    if (normalized.length < 4) {
+      setError("أدخل رمز الجلسة الحضوري المكون من 4 إلى 8 أحرف أو أرقام.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch("/api/attendance/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: normalized }),
+      });
+
+      const data = (await res.json()) as VerifyResponse & {
+        error?: string;
+        messageAr?: string;
+      };
+
+      if (res.status === 401) {
+        setError("يجب تسجيل الدخول بحسابك في سراج أولًا لتأكيد الحضور.");
+        return;
+      }
+
+      if (!res.ok || !data.verified) {
+        setError(data.messageAr || "تعذّر التحقق من رمز الحضور. راجع الأستاذ.");
+        return;
+      }
+
+      setResult(data);
+    } catch {
+      setError("حدث خطأ في الاتصال بالخادم. حاول مرة أخرى.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <main dir="rtl" className="min-h-screen bg-[#0b1116] text-slate-100 px-4 py-14">
+      <div className="mx-auto max-w-xl rounded-2xl border border-emerald-500/20 bg-[#111922] p-7 shadow-2xl">
+        <div className="mb-6 border-b border-slate-800 pb-4">
+          <span className="inline-block rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
+            بوابة الحضور والاختبار المباشر
+          </span>
+          <h1 className="mt-3 text-2xl font-bold text-white">
+            تأكيد حضور الدرس الحضوري
+          </h1>
+          <p className="mt-1.5 text-sm text-slate-400">
+            هذه الصفحة مخصصة للطلاب الحاضرين في المجلس؛ يُربط التحقق بحسابك وتُفتح بعدها أسئلة الدرس مباشرة.
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label
+              htmlFor="attendance-code"
+              className="mb-2 block text-sm font-medium text-slate-200"
+            >
+              رمز الجلسة الحضوري
+            </label>
+            <input
+              id="attendance-code"
+              type="text"
+              dir="ltr"
+              autoComplete="off"
+              maxLength={12}
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              placeholder="A7K9P2"
+              className="w-full rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-3 text-center font-mono text-xl tracking-[0.35em] text-emerald-300 outline-none transition focus:border-emerald-400"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {loading ? "جاري التحقق من الجلسة..." : "تأكيد الحضور وفتح الاختبار"}
+          </button>
+        </form>
+
+        {error ? (
+          <div className="mt-5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">
+            {error}
+            <div className="mt-2">
+              <Link
+                href="/auth/login?callbackUrl=/attendance"
+                className="text-xs font-medium text-rose-100 underline underline-offset-4"
+              >
+                الانتقال إلى تسجيل الدخول
+              </Link>
+            </div>
+          </div>
+        ) : null}
+
+        {result?.verified ? (
+          <div className="mt-6 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-5 space-y-3">
+            <div className="text-sm font-bold text-emerald-300">
+              تم توثيق حضورك بنجاح
+            </div>
+            <div className="text-sm text-slate-200">
+              الجلسة: <span className="font-semibold">{result.session.title}</span>
+            </div>
+            <div className="text-xs text-slate-400">
+              وقت التوثيق: {new Date(result.record.verifiedAt).toLocaleString("ar-DZ")}
+            </div>
+
+            <div className="pt-2 flex flex-wrap gap-3">
+              {result.exam ? (
+                <Link
+                  href={`/exams/${result.exam.id}`}
+                  className="inline-flex items-center justify-center rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
+                >
+                  دخول اختبار الدرس: {result.exam.titleAr}
+                </Link>
+              ) : (
+                <Link
+                  href={`/courses/${result.session.courseId}`}
+                  className="inline-flex items-center justify-center rounded-xl bg-slate-800 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-700"
+                >
+                  العودة إلى الدورة
+                </Link>
+              )}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </main>
+  );
+}

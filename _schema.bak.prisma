@@ -1,0 +1,612 @@
+// SIRAJ v2 — Prisma schema (PostgreSQL / Supabase)
+// المرجع المجمّد: DDL v2. أي انحراف عنه موثق في ملاحظات التسليم.
+// ما لا يعبّر عنه Prisma (أعمدة tsvector المولّدة، فهارس GIN/trgm، الفهارس
+// الجزئية، قيود CHECK، triggers) مضمّن داخل
+// prisma/migrations/0001_siraj_v2_init/migration.sql
+// (ومرآته المرجعية: prisma/sql/siraj_complement.sql).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fullName          String   @map("full_name")
+  email             String   @unique(map: "users_email_key") @db.Citext
+  passwordHash      String?  @map("password_hash")
+  authProvider      String   @default("email") @map("auth_provider")
+  role              String   @default("STUDENT") @map("role")
+  status            String   @default("ACTIVE") @map("status")
+  avatarUrl         String?  @map("avatar_url")
+  preferredLanguage String   @default("ar") @map("preferred_language")
+  themePreference   String   @default("light") @map("theme_preference")
+  profileVisibility String   @default("public") @map("profile_visibility")
+  notificationSoundEnabled Boolean @default(true) @map("notification_sound_enabled")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  examAttempts      ExamAttempt[]
+  certificates      Certificate[]
+  courseProgress    StudentCourseProgress[]
+  lessonCompletions LessonCompletion[]
+  lessonProgresses  StudentLessonProgress[]
+  lessonQuestions   LessonQuestion[]
+  notifications     Notification[]
+  pushSubscriptions PushSubscription[]
+  deviceTokens      DevicePushToken[]
+  sessions          UserSession[]
+  resetTokens       PasswordResetToken[]
+  apiRateLimits     ApiRateLimit[]
+
+  @@map("users")
+}
+
+model Instructor {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nameAr     String   @map("name_ar")
+  nameEn     String   @map("name_en")
+  shortBioAr String?  @map("short_bio_ar")
+  shortBioEn String?  @map("short_bio_en")
+  photoUrl   String?  @map("photo_url")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  courses Course[]
+
+  @@map("instructors")
+}
+
+model Category {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nameAr    String   @map("name_ar")
+  nameEn    String   @map("name_en")
+  slug      String   @unique(map: "categories_slug_key")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Categories are used for LIBRARY items only (Course uses `path`).
+  libraryItems LibraryItem[]
+
+  @@map("categories")
+}
+
+enum CoursePath {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+model Course {
+  id                 String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  titleAr            String      @map("title_ar")
+  titleEn            String      @map("title_en")
+  shortDescriptionAr String?     @map("short_description_ar")
+  shortDescriptionEn String?     @map("short_description_en")
+  curriculumAr       String?     @map("curriculum_ar")
+  curriculumEn       String?     @map("curriculum_en")
+  // Free-text instructor name owned by the course (authored by the admin).
+  // Independent of the legacy Instructor relation below, which is kept for
+  // backward compatibility but is no longer required to create/edit a course.
+  instructorNameAr   String?     @map("instructor_name_ar")
+  instructorNameEn   String?     @map("instructor_name_en")
+  instructorId       String?     @map("instructor_id") @db.Uuid
+  instructor         Instructor? @relation(fields: [instructorId], references: [id], onDelete: SetNull)
+  path               CoursePath  @default(BEGINNER) @map("path")
+  coverImageUrl      String?   @map("cover_image_url")
+  // Manual course duration in seconds, set by the admin (NULL = unspecified).
+  // This is the authoritative course length and is independent of lesson
+  // video lengths (it may be an estimate). Replaces YouTube-based totals.
+  durationSeconds    Int?      @map("duration_seconds")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  lessons            Lesson[]
+  resources          CourseResource[]
+  libraryReferences  CourseLibraryReference[]
+  exams              Exam[]
+  certificates       Certificate[]
+  progress           StudentCourseProgress[]
+
+  @@index([instructorId], map: "idx_courses_instructor_id")
+  @@map("courses")
+}
+
+model Lesson {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId    String   @map("course_id") @db.Uuid
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  titleAr     String   @map("title_ar")
+  titleEn     String   @map("title_en")
+  orderIndex  Int      @default(0) @map("order_index")
+  videoUrl    String   @map("video_url")
+  subtitleUrl String?  @map("subtitle_url")
+  // Measured video length in seconds (NULL = unknown: no video, pasted
+  // non-YouTube URL, or unfetchable). Course totals sum this column.
+  videoDurationSeconds Int? @map("video_duration_seconds")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  completions LessonCompletion[]
+  progress     StudentLessonProgress[]
+  questions    LessonQuestion[]
+  exams        Exam[]
+
+  @@unique([courseId, orderIndex], map: "lessons_course_id_order_index_key")
+  @@index([courseId], map: "idx_lessons_course_id")
+  @@index([courseId, orderIndex], map: "idx_lessons_course_order")
+  @@map("lessons")
+}
+
+model CourseResource {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId     String   @map("course_id") @db.Uuid
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  titleAr      String   @map("title_ar")
+  titleEn      String   @map("title_en")
+  fileUrl      String   @map("file_url")
+  resourceType String   @map("resource_type")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([courseId], map: "idx_course_resources_course_id")
+  @@map("course_resources")
+}
+
+model LibraryItem {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type          String
+  titleAr       String    @map("title_ar")
+  titleEn       String    @map("title_en")
+  authorName    String?   @map("author_name")
+  descriptionAr String?   @map("description_ar")
+  descriptionEn String?   @map("description_en")
+  contentUrl    String    @map("content_url")
+  categoryId    String?   @map("category_id") @db.Uuid
+  category      Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  coverImageUrl String?   @map("cover_image_url")
+  publishedAt   DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  courseReferences CourseLibraryReference[]
+
+  @@index([categoryId], map: "idx_library_items_category_id")
+  @@index([type], map: "idx_library_items_type")
+  @@index([publishedAt(sort: Desc)], map: "idx_library_items_published")
+  @@map("library_items")
+}
+
+// Many-to-many join: courses reference real LibraryItem rows (the library is
+// the source of truth — nothing is copied into the course). Deleting a course
+// removes only its join rows (LibraryItems survive); deleting a LibraryItem
+// removes only its join rows (courses survive). Never use CourseResource for
+// this: it is legacy manual text/file resources and stays untouched.
+model CourseLibraryReference {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId      String      @map("course_id") @db.Uuid
+  course        Course      @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  libraryItemId String      @map("library_item_id") @db.Uuid
+  libraryItem   LibraryItem @relation(fields: [libraryItemId], references: [id], onDelete: Cascade)
+  // Admin-selected order, kept stable across page reloads.
+  orderIndex    Int         @default(0) @map("order_index")
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([courseId, libraryItemId], map: "course_library_references_course_id_library_item_id_key")
+  @@index([courseId], map: "idx_course_library_references_course_id")
+  @@index([libraryItemId], map: "idx_course_library_references_library_item_id")
+  @@map("course_library_references")
+}
+
+model Exam {
+  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId               String   @map("course_id") @db.Uuid
+  course                 Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessonId               String?  @map("lesson_id") @db.Uuid
+  lesson                 Lesson?  @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  titleAr                String   @map("title_ar")
+  titleEn                String   @map("title_en")
+  passingScorePercentage Int      @default(60) @map("passing_score_percentage")
+  maxAttempts            Int      @default(3) @map("max_attempts")
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  questions   ExamQuestion[]
+  attempts    ExamAttempt[]
+  aiSource    ExamSource?
+  sourceFiles ExamSourceFile[]
+
+  @@index([courseId], map: "idx_exams_course_id")
+  @@index([lessonId], map: "idx_exams_lesson_id")
+  // One exam per lesson: a lesson can be linked to at most one exam.
+  // NULL lessonIds are unaffected (PostgreSQL allows multiple NULLs in a
+  // unique index), so course-level exams without a lesson still work.
+  @@unique([lessonId], map: "exams_lesson_id_key")
+  @@map("exams")
+}
+
+model ExamSource {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  examId            String   @unique(map: "exam_sources_exam_id_key") @map("exam_id") @db.Uuid
+  exam              Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  sourceMode        String   @default("text") @map("source_mode") @db.VarChar(20)
+  transcriptText    String?  @map("transcript_text")
+  focusInstructions String?  @map("focus_instructions")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("exam_sources")
+}
+
+model ExamSourceFile {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  examId        String   @map("exam_id") @db.Uuid
+  exam          Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  fileName      String   @map("file_name") @db.VarChar(255)
+  fileUrl       String   @map("file_url")
+  storagePath   String   @map("storage_path")
+  mimeType      String   @default("application/octet-stream") @map("mime_type") @db.VarChar(120)
+  sizeBytes     Int      @default(0) @map("size_bytes")
+  extractedText String?  @map("extracted_text")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([examId], map: "idx_exam_source_files_exam_id")
+  @@map("exam_source_files")
+}
+
+model ExamQuestion {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  examId         String   @map("exam_id") @db.Uuid
+  exam           Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  questionTextAr String   @map("question_text_ar")
+  questionTextEn String   @map("question_text_en")
+  points         Int      @default(1)
+  orderIndex     Int      @default(0) @map("order_index")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  options ExamQuestionOption[]
+  answers ExamAttemptAnswer[]
+
+  @@unique([examId, orderIndex], map: "exam_questions_exam_id_order_index_key")
+  @@index([examId], map: "idx_exam_questions_exam_id")
+  @@map("exam_questions")
+}
+
+model ExamQuestionOption {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  questionId   String       @map("question_id") @db.Uuid
+  question     ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  optionTextAr String       @map("option_text_ar")
+  optionTextEn String       @map("option_text_en")
+  isCorrect    Boolean      @default(false) @map("is_correct")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  selectedInAnswers ExamAttemptAnswer[]
+
+  @@index([questionId], map: "idx_exam_options_question_id")
+  @@map("exam_question_options")
+}
+
+model ExamAttempt {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  examId          String    @map("exam_id") @db.Uuid
+  exam            Exam      @relation(fields: [examId], references: [id], onDelete: Cascade)
+  studentId       String    @map("student_id") @db.Uuid
+  student         User      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  attemptNumber   Int       @map("attempt_number")
+  score           Decimal   @default(0) @db.Decimal(6, 2)
+  scorePercentage Decimal   @default(0) @map("score_percentage") @db.Decimal(5, 2)
+  status          String    @default("in_progress")
+  startedAt       DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  submittedAt     DateTime? @map("submitted_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  answers ExamAttemptAnswer[]
+
+  @@unique([examId, studentId, attemptNumber], map: "exam_attempts_exam_id_student_id_attempt_number_key")
+  @@index([examId], map: "idx_attempts_exam_id")
+  @@index([studentId], map: "idx_attempts_student_id")
+  @@index([examId, studentId], map: "idx_attempts_exam_student")
+  @@map("exam_attempts")
+}
+
+model ExamAttemptAnswer {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  attemptId        String             @map("attempt_id") @db.Uuid
+  attempt          ExamAttempt        @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  questionId       String             @map("question_id") @db.Uuid
+  question         ExamQuestion       @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  selectedOptionId String             @map("selected_option_id") @db.Uuid
+  selectedOption   ExamQuestionOption @relation(fields: [selectedOptionId], references: [id], onDelete: Restrict)
+  isCorrect        Boolean            @default(false) @map("is_correct")
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([attemptId, questionId], map: "exam_attempt_answers_attempt_id_question_id_key")
+  @@index([attemptId], map: "idx_attempt_answers_attempt_id")
+  @@index([questionId], map: "idx_attempt_answers_question_id")
+  @@map("exam_attempt_answers")
+}
+
+model Certificate {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId       String   @map("student_id") @db.Uuid
+  student         User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  courseId        String   @map("course_id") @db.Uuid
+  course          Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  certificateCode String   @unique(map: "certificates_certificate_code_key") @map("certificate_code")
+  issueDate       DateTime @default(dbgenerated("CURRENT_DATE")) @map("issue_date") @db.Date
+  pdfUrl          String?  @map("pdf_url")
+  // Final grade persisted at issue time: Σ approved-attempt points ÷ Σ exam
+  // totals × 100 (NULL on legacy rows → computed live as fallback).
+  finalScorePercentage Decimal? @db.Decimal(5, 2) @map("final_score_percentage")
+  // Course video total (seconds) snapshotted at issue time, so later
+  // lesson/video edits never rewrite an issued certificate (NULL on legacy
+  // rows → computed live as fallback; NULL also means "unknown at issue").
+  durationSeconds Int? @map("duration_seconds")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([studentId, courseId], map: "certificates_student_id_course_id_key")
+  @@index([studentId], map: "idx_certificates_student_id")
+  @@index([courseId], map: "idx_certificates_course_id")
+  @@map("certificates")
+}
+
+// Server-side YouTube duration cache: one row per video ID, shared by every
+// lesson embedding that video. durationSeconds NULL means "fetched but
+// unavailable" (private/deleted/blocked) so failures are not refetched on
+// every recompute; the admin refresh endpoint forces refetch explicitly.
+model YoutubeVideoDuration {
+  videoId         String   @id @map("video_id")
+  durationSeconds Int?     @map("duration_seconds")
+  fetchedAt       DateTime @default(now()) @map("fetched_at") @db.Timestamptz(6)
+
+  @@map("youtube_video_durations")
+}
+
+model StudentCourseProgress {
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId            String    @map("student_id") @db.Uuid
+  student              User      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  courseId             String    @map("course_id") @db.Uuid
+  course               Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  completionPercentage Decimal   @default(0) @map("completion_percentage") @db.Decimal(5, 2)
+  status               String    @default("in_progress")
+  startedAt            DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  completedAt          DateTime? @map("completed_at") @db.Timestamptz(6)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([studentId, courseId], map: "student_course_progress_student_id_course_id_key")
+  @@index([studentId], map: "idx_progress_student_id")
+  @@index([courseId], map: "idx_progress_course_id")
+  @@index([status], map: "idx_progress_status")
+  @@map("student_course_progress")
+}
+
+model LessonCompletion {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId   String   @map("student_id") @db.Uuid
+  student     User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lessonId    String   @map("lesson_id") @db.Uuid
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  completedAt DateTime @default(now()) @map("completed_at") @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([studentId, lessonId], map: "lesson_completions_student_id_lesson_id_key")
+  @@index([studentId], map: "idx_lesson_completions_student")
+  @@index([lessonId], map: "idx_lesson_completions_lesson")
+  @@map("lesson_completions")
+}
+
+// Smart Video Resume (الاستئناف الذكي): last playback position per student per
+// lesson. Deliberately separate from LessonCompletion — a row there means
+// "lesson completed" (progress %, certificates), while this row may exist for
+// a partially watched lesson and must never imply completion.
+model StudentLessonProgress {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId     String   @map("student_id") @db.Uuid
+  student       User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lessonId      String   @map("lesson_id") @db.Uuid
+  lesson        Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  resumeSeconds Int      @default(0) @map("resume_seconds")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([studentId, lessonId], map: "student_lesson_progress_student_id_lesson_id_key")
+  @@index([studentId], map: "idx_student_lesson_progress_student")
+  @@index([lessonId], map: "idx_student_lesson_progress_lesson")
+  @@map("student_lesson_progress")
+}
+
+// Lesson Q&A: students ask questions under a lesson video; replies are a
+// self-relation (parentId) keeping threads at two levels (question → replies).
+model LessonQuestion {
+  id        String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  content   String
+  lessonId  String          @map("lesson_id") @db.Uuid
+  lesson    Lesson          @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  userId    String          @map("user_id") @db.Uuid
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parentId  String?         @map("parent_id") @db.Uuid
+  parent    LessonQuestion? @relation("LessonQuestionReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   LessonQuestion[] @relation("LessonQuestionReplies")
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([lessonId], map: "idx_lesson_questions_lesson")
+  @@index([parentId], map: "idx_lesson_questions_parent")
+  @@index([userId], map: "idx_lesson_questions_user")
+  @@map("lesson_questions")
+}
+
+// In-app notifications (bell in the navbar): Q&A activity alerts per user.
+model Notification {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId, createdAt(sort: Desc)], map: "idx_notifications_user_created")
+  @@index([userId, read], map: "idx_notifications_user_read")
+  @@map("notifications")
+}
+
+// Browser Web Push subscriptions (one row per endpoint/device).
+model PushSubscription {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique @db.Text
+  p256dh    String   @db.Text
+  auth      String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId], map: "push_subscriptions_user_id")
+  @@map("push_subscriptions")
+}
+
+// FCM registration tokens for native (Capacitor) devices — one row per token.
+model DevicePushToken {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token      String   @unique @db.Text
+  platform   String   @default("ANDROID_FCM") @db.VarChar(32)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+
+  @@index([userId], map: "device_push_tokens_user_id")
+  @@map("device_push_tokens")
+}
+
+model ContactMessage {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String
+  email     String
+  subject   String
+  message   String
+  status    String   @default("new")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, createdAt(sort: Desc)], map: "idx_contact_status")
+  @@map("contact_messages")
+}
+
+model Faq {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  questionAr String   @map("question_ar")
+  questionEn String   @map("question_en")
+  answerAr   String   @map("answer_ar")
+  answerEn   String   @map("answer_en")
+  category   String   @default("general")
+  orderIndex Int      @default(0) @map("order_index")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([category, orderIndex], map: "idx_faqs_category_order")
+  @@map("faqs")
+}
+
+model UserSession {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceInfo       String?  @map("device_info")
+  ipAddress        String?  @map("ip_address") @db.Inet
+  /// SHA-256 hash of the opaque refresh token only. Never store the raw token.
+  refreshTokenHash String   @unique(map: "user_sessions_refresh_token_hash_key") @map("refresh_token_hash")
+  expiresAt        DateTime @map("expires_at") @db.Timestamptz(6)
+  lastActiveAt     DateTime @default(now()) @map("last_active_at") @db.Timestamptz(6)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([userId], map: "idx_sessions_user_id")
+  @@index([userId, lastActiveAt(sort: Desc)], map: "idx_sessions_last_active")
+  @@index([expiresAt], map: "idx_sessions_expires_at")
+  @@map("user_sessions")
+}
+
+model PasswordResetToken {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// SHA-256 hash of the random reset token only. Raw token is sent to the
+  /// user and never stored in the DB or logs. Single-use via `used`.
+  token     String   @unique(map: "password_reset_tokens_token_key")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([userId], map: "idx_reset_tokens_user_id")
+  @@map("password_reset_tokens")
+}
+
+// Durable fixed-window limits for authenticated, cost-bearing API routes.
+model ApiRateLimit {
+  userId       String   @map("user_id") @db.Uuid
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  route        String   @db.VarChar(64)
+  windowStart  DateTime @map("window_start") @db.Timestamptz(6)
+  requestCount Int      @default(0) @map("request_count")
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@id([userId, route], map: "api_rate_limits_pkey")
+  @@map("api_rate_limits")
+}
+
+model NewsletterSubscriber {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email        String   @unique(map: "newsletter_subscribers_email_key") @db.Citext
+  subscribedAt DateTime @default(now()) @map("subscribed_at") @db.Timestamptz(6)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("newsletter_subscribers")
+}
+
+// Memorized religious texts (mutun) for the الحفظ والتسميع module.
+model Matn {
+  id          String     @id @default(cuid())
+  title       String
+  description String?
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  quizzes     MatnQuiz[]
+
+  @@map("mutoon")
+}
+
+model MatnQuiz {
+  id            String   @id @default(cuid())
+  matnId        String   @map("matn_id")
+  matn          Matn     @relation(fields: [matnId], references: [id], onDelete: Cascade)
+  question      String
+  correctAnswer String   @map("correct_answer") @db.Text
+  // Question type discriminator: write | reorder | fill_blank | mcq.
+  type          String   @default("write")
+  // Optional JSON payload per type (e.g. mcq option list as a string array).
+  options       Json?    @db.JsonB
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([matnId], map: "matn_quizzes_matn_id")
+  @@map("matn_quizzes")
+}

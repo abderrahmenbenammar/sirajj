@@ -1,0 +1,117 @@
+import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/admin-auth";
+import { prisma } from "@/lib/prisma";
+import { generateAttendanceCode, hashAttendanceCode } from "@/lib/attendance";
+
+type Context = { params: Promise<{ id: string }> };
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function GET(_request: Request, { params }: Context) {
+  const { response } = await requireAdmin();
+  if (response) return response;
+
+  const { id } = await params;
+  if (!UUID_RE.test(id)) {
+    return NextResponse.json({ error: "INVALID_ID" }, { status: 400 });
+  }
+
+  const attendanceSession = await prisma.attendanceSession.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      title: true,
+      courseId: true,
+      lessonId: true,
+      expiresAt: true,
+      isOpen: true,
+      createdAt: true,
+      course: { select: { titleAr: true } },
+      lesson: { select: { titleAr: true } },
+      records: {
+        orderBy: { verifiedAt: "desc" },
+        select: {
+          id: true,
+          status: true,
+          method: true,
+          verifiedAt: true,
+          student: { select: { id: true, email: true } },
+        },
+      },
+    },
+  });
+
+  if (!attendanceSession) {
+    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  }
+
+  return NextResponse.json({ session: attendanceSession });
+}
+
+export async function PATCH(request: Request, { params }: Context) {
+  const { response } = await requireAdmin();
+  if (response) return response;
+
+  const { id } = await params;
+  if (!UUID_RE.test(id)) {
+    return NextResponse.json({ error: "INVALID_ID" }, { status: 400 });
+  }
+
+  let body: {
+    action?: "close" | "open" | "rotate" | "extend";
+    extendMinutes?: number;
+  };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ error: "INVALID_JSON" }, { status: 400 });
+  }
+
+  const existing = await prisma.attendanceSession.findUnique({
+    where: { id },
+    select: { id: true, expiresAt: true, isOpen: true },
+  });
+  if (!existing) {
+    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  }
+
+  let rawCode: string | null = null;
+  const data: { isOpen?: boolean; expiresAt?: Date; codeHash?: string } = {};
+
+  if (body.action === "close") {
+    data.isOpen = false;
+  } else if (body.action === "open") {
+    data.isOpen = true;
+    if (existing.expiresAt.getTime() <= Date.now()) {
+      data.expiresAt = new Date(Date.now() + 15 * 60_000);
+    }
+  } else if (body.action === "extend") {
+    const mins = Math.min(Math.max(Number(body.extendMinutes ?? 15) || 15, 2), 180);
+    const base = Math.max(existing.expiresAt.getTime(), Date.now());
+    data.expiresAt = new Date(base + mins * 60_000);
+    data.isOpen = true;
+  } else if (body.action === "rotate") {
+    rawCode = generateAttendanceCode(6);
+    data.codeHash = hashAttendanceCode(rawCode);
+    data.isOpen = true;
+    if (existing.expiresAt.getTime() <= Date.now()) {
+      data.expiresAt = new Date(Date.now() + 15 * 60_000);
+    }
+  } else {
+    return NextResponse.json({ error: "INVALID_ACTION" }, { status: 400 });
+  }
+
+  const updated = await prisma.attendanceSession.update({
+    where: { id },
+    data,
+    select: {
+      id: true,
+      title: true,
+      expiresAt: true,
+      isOpen: true,
+      updatedAt: true,
+    },
+  });
+
+  return NextResponse.json({ session: updated, code: rawCode });
+}

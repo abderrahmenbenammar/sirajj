@@ -1,8 +1,9 @@
-﻿import { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { buildExamDetail } from "@/lib/exams-server";
 import { loadCourseExamGate } from "@/lib/lesson-gate";
+import { verifyStudentExamAttendance } from "@/lib/attendance";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -21,6 +22,18 @@ export async function GET(_request: Request, { params }: Context) {
     select: { id: true, courseId: true, lessonId: true },
   });
   if (!exam) return NextResponse.json({ error: "الاختبار غير موجود" }, { status: 404 });
+
+  const attendanceGate = await verifyStudentExamAttendance(exam.id, studentId);
+  if (!attendanceGate.allowed) {
+    return NextResponse.json(
+      {
+        error: "ATTENDANCE_REQUIRED",
+        reason: attendanceGate.reason,
+        message: attendanceGate.messageAr,
+      },
+      { status: 403 }
+    );
+  }
 
   if (!exam.lessonId) {
     const examGate = await loadCourseExamGate(studentId, exam.courseId);

@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { examValidity, myExamStats, safeQuestions, myAnswersMap } from "@/lib/exams-server";
 import { loadCourseExamGate } from "@/lib/lesson-gate";
+import { verifyStudentExamAttendance } from "@/lib/attendance";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -18,6 +19,18 @@ export async function POST(_request: Request, { params }: Context) {
 
   const exam = await prisma.exam.findUnique({ where: { id } });
   if (!exam) return NextResponse.json({ error: "الاختبار غير موجود" }, { status: 404 });
+
+  const attendanceGate = await verifyStudentExamAttendance(exam.id, studentId);
+  if (!attendanceGate.allowed) {
+    return NextResponse.json(
+      {
+        error: "ATTENDANCE_REQUIRED",
+        reason: attendanceGate.reason,
+        message: attendanceGate.messageAr,
+      },
+      { status: 403 }
+    );
+  }
 
   if (!exam.lessonId) {
     const examGate = await loadCourseExamGate(studentId, exam.courseId);

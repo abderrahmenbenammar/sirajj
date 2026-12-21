@@ -121,8 +121,12 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
   // Same protection as before: ADMIN sees everything, anyone else is sent away.
   useEffect(() => {
-    if (status === "unauthenticated") router.replace("/auth/login?admin=1");
-    if (session?.user?.role !== "ADMIN") router.replace("/");
+    if (status === "loading") return;
+    if (status === "unauthenticated") {
+      router.replace("/auth/login?admin=1");
+      return;
+    }
+    if (session?.user?.role && session.user.role !== "ADMIN") router.replace("/");
   }, [status, session, router]);
 
   useEffect(() => {
