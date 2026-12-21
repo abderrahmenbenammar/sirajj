@@ -561,50 +561,6 @@ async function handleSaveTranscript() {
           ) : null}
         </section>
 
-        <section className="rounded-2xl border border-slate-800 bg-[#111922] p-6 space-y-4">
-
-          <textarea
-            rows={6}
-            value={transcriptText}
-            onChange={(e) => setTranscriptText(e.target.value)}
-            placeholder="الصق هنا تفريغ درس الحصة الحضورية أو ملخصه العلمي لتوليد أسئلة اختبار مستقلة..."
-            className="w-full rounded-xl border border-slate-700 bg-[#0b1116] p-4 text-sm leading-relaxed outline-none focus:border-emerald-400"
-          />
-
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="text-xs text-slate-300">
-              عدد الأسئلة:
-              <input
-                type="number"
-                min={3}
-                max={25}
-                value={questionCount}
-                onChange={(e) => setQuestionCount(Number(e.target.value) || 8)}
-                className="mr-2 w-20 rounded-lg border border-slate-700 bg-[#0b1116] px-2.5 py-1.5 text-sm"
-              />
-            </label>
-
-            <button
-              type="button"
-              onClick={() => void handleSaveTranscript()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-600 px-4 py-2 text-sm font-medium text-slate-100 hover:border-emerald-400"
-            >
-              <Save className="h-4 w-4" />
-              حفظ التفريغ
-            </button>
-
-            <button
-              type="button"
-              disabled={aiLoading}
-              onClick={() => void handleGenerateAiExam()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
-            >
-              <Sparkles className="h-4 w-4" />
-              {aiLoading ? "جاري توليد الأسئلة..." : "توليد اختبار مستقل بالذكاء الاصطناعي"}
-            </button>
-
-          </div>
-        </section>
 
         <section className="grid gap-6 lg:grid-cols-3">
           <div className="lg:col-span-2 rounded-2xl border border-slate-800 bg-[#111922] p-6 space-y-3">
