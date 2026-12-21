@@ -126,7 +126,7 @@ export default function Navbar() {
               {/* Search */}
               <SirajTooltip label={t("البحث في الدورات والمكتبة", "Search courses and library")} side="bottom">
                 <button
-                  onClick={() => setSearchOpen(true)}
+                  onClick={() => window.dispatchEvent(new Event("siraj:open-search"))}
                   className="p-1.5 rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                   aria-label={t("بحث", "Search")}
                 >
