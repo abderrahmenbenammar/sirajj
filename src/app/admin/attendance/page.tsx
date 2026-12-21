@@ -335,38 +335,6 @@ export default function AdminAttendancePage() {
         <section className="rounded-2xl border border-emerald-500/20 bg-[#111922] p-6">
           <h2 className="mb-4 text-lg font-semibold text-emerald-300">إنشاء جلسة حضور جديدة</h2>
           <form onSubmit={handleCreate} className="grid gap-4 md:grid-cols-2">
-            <select
-              required
-              value={courseId}
-              onChange={(e) => {
-                setCourseId(e.target.value);
-                setExamId("");
-              }}
-              aria-label="اختر الدورة"
-              className="rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-2.5 text-sm outline-none focus:border-emerald-400"
-            >
-              <option value="">اختر الدورة المرجعية...</option>
-              {courses.map((course) => (
-                <option key={course.id} value={course.id}>
-                  {course.titleAr}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={examId}
-              onChange={(e) => setExamId(e.target.value)}
-              aria-label="اختر الاختبار المرتبط"
-              className="rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-2.5 text-sm outline-none focus:border-emerald-400"
-            >
-              <option value="">اختبار مستقل (يُولَّد من التفريغ أو اختياري)</option>
-              {filteredExams.map((exam) => (
-                <option key={exam.id} value={exam.id}>
-                  {exam.titleAr}
-                </option>
-              ))}
-            </select>
-
             <input
               type="text"
               required

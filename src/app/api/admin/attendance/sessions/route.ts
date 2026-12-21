@@ -49,7 +49,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "INVALID_JSON" }, { status: 400 });
   }
 
-  const title = (body.title ?? "").trim(); if (!title) {
+  const title = (body.title ?? "").trim();
+  let courseId = (body.courseId ?? "").trim();
+  if (!courseId) {
+    const fallbackCourse = await prisma.course.findFirst({ select: { id: true } });
+    if (!fallbackCourse) return NextResponse.json({ error: "NO_COURSE_AVAILABLE" }, { status: 400 });
+    courseId = fallbackCourse.id;
+  } if (!title) {
     return NextResponse.json({ error: "MISSING_FIELDS" }, { status: 400 });
   }
 
