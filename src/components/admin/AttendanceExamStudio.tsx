@@ -109,6 +109,7 @@ export default function AttendanceExamStudio({
   const [generating, setGenerating] = useState(false);
   const [loadingExam, setLoadingExam] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [savePopup, setSavePopup] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [savingTranscript, setSavingTranscript] = useState(false);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
@@ -273,6 +274,7 @@ export default function AttendanceExamStudio({
   async function handleSaveSettings() {
     if (!examId) return;
     setSavingSettings(true);
+    setSavePopup(null);
     setErrorBanner(null);
     try {
       const res = await fetch(`/api/admin/exams/${examId}`, {
@@ -288,9 +290,11 @@ export default function AttendanceExamStudio({
         setErrorBanner("تعذر حفظ إعدادات الاختبار.");
         return;
       }
+      setSavePopup({ type: "success", text: "تم حفظ إعدادات الاختبار بنجاح" });
+      window.setTimeout(() => setSavePopup(null), 3500);
       setStatusBanner("تم حفظ إعدادات الاختبار.");
       await fetchExamById(examId, editTitle);
-    } finally {
+    } catch { setSavePopup({ type: "error", text: "تعذر حفظ الإعدادات." }); } finally {
       setSavingSettings(false);
     }
   }
@@ -612,6 +616,26 @@ export default function AttendanceExamStudio({
             </div>
           </div>) : null}
         </section>
+      ) : null}
+      {savePopup ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div
+            className={`w-full max-w-sm rounded-2xl border p-6 text-center shadow-2xl ${
+              savePopup.type === "success"
+                ? "border-emerald-500/40 bg-[#0f1a18] text-emerald-200"
+                : "border-rose-500/40 bg-[#1c1014] text-rose-200"
+            }`}
+          >
+            <div className="text-base font-bold mb-3">{savePopup.text}</div>
+            <button
+              type="button"
+              onClick={() => setSavePopup(null)}
+              className="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+            >
+              حسناً
+            </button>
+          </div>
+        </div>
       ) : null}
     </div>
   );
