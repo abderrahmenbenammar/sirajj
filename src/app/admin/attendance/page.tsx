@@ -667,9 +667,21 @@ async function handleSaveTranscript() {
           initialExamId={examId}
           onTranscriptChange={setTranscriptText}
           onSaveTranscript={handleSaveTranscript}
-          onExamCreated={(createdId: string, msg: string) => {
+          onExamCreated={async (createdId: string, msg: string) => {
             setExamId(createdId);
             setMessage(msg);
+            if (selectedId && createdId) {
+              await fetch(`/api/admin/attendance/sessions/${selectedId}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  action: "save_transcript",
+                  transcriptText,
+                  standaloneExamId: createdId,
+                }),
+              });
+              await loadSessions();
+            }
           }}
         />
       </div>
