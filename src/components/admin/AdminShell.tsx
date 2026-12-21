@@ -10,6 +10,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   GraduationCap,
+  ClipboardCheck,
   HelpCircle,
   LayoutDashboard,
   LibraryBig,
@@ -37,6 +38,7 @@ const NAV: NavBlock[] = [
     items: [
       { href: "/admin/courses", ar: "الدورات", en: "Courses", icon: BookOpen },
       { href: "/admin/exams", ar: "الاختبارات", en: "Exams", icon: GraduationCap },
+      { href: "/admin/attendance", ar: "الحضور", en: "Attendance", icon: ClipboardCheck },
       { href: "/admin/categories", ar: "التصنيفات", en: "Categories", icon: Tags },
       { href: "/admin/library", ar: "المكتبة", en: "Library", icon: LibraryBig },
       { href: "/admin/mutoon", ar: "المتون", en: "Mutoon", icon: ScrollText },
