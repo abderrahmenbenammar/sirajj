@@ -50,7 +50,9 @@ type ExamPreviewQuestion = {
 type ExamPreview = {
   id: string;
   titleAr?: string;
+  titleEn?: string;
   passingScorePercentage?: number;
+  maxAttempts?: number | null;
   questions?: ExamPreviewQuestion[];
   quizzes?: ExamPreviewQuestion[];
 };
@@ -90,6 +92,11 @@ export default function AdminAttendancePage() {
   const [showExamModal, setShowExamModal] = useState(false);
   const [examModalLoading, setExamModalLoading] = useState(false);
   const [examPreview, setExamPreview] = useState<ExamPreview | null>(null);
+  const [editExamTitle, setEditExamTitle] = useState("");
+  const [editPassingScore, setEditPassingScore] = useState(60);
+  const [editMaxAttempts, setEditMaxAttempts] = useState(1);
+  const [savingExamSettings, setSavingExamSettings] = useState(false);
+  const [examModalNotice, setExamModalNotice] = useState<string | null>(null);
 
   const filteredExams = useMemo(() => {
     if (!courseId) return exams;
@@ -257,6 +264,10 @@ export default function AdminAttendancePage() {
       }
       const data = (await res.json()) as ExamPreview;
       setExamPreview(data);
+      setEditExamTitle(data.titleAr ?? "");
+      setEditPassingScore(data.passingScorePercentage ?? 60);
+      setEditMaxAttempts(data.maxAttempts ?? 1);
+      setExamModalNotice(null);
     } catch {
       setMessage("تعذر تحميل تفاصيل الاختبار.");
       setShowExamModal(false);
@@ -264,6 +275,41 @@ export default function AdminAttendancePage() {
       setExamModalLoading(false);
     }
   }
+  async function handleSaveExamSettings() {
+    if (!examPreview?.id) return;
+    setSavingExamSettings(true);
+    setExamModalNotice(null);
+    try {
+      const res = await fetch(`/api/admin/exams/${examPreview.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          titleAr: editExamTitle.trim() || examPreview.titleAr,
+          passingScorePercentage: Math.min(Math.max(Number(editPassingScore) || 60, 0), 100),
+          maxAttempts: Math.min(Math.max(Number(editMaxAttempts) || 1, 1), 20),
+        }),
+      });
+      if (!res.ok) {
+        setExamModalNotice("تعذر حفظ إعدادات الاختبار.");
+        return;
+      }
+      setExamPreview((prev) =>
+        prev
+          ? {
+              ...prev,
+              titleAr: editExamTitle.trim() || prev.titleAr,
+              passingScorePercentage: Number(editPassingScore) || 60,
+              maxAttempts: Number(editMaxAttempts) || 1,
+            }
+          : prev
+      );
+      setExamModalNotice("تم حفظ إعدادات الاختبار بنجاح.");
+      await loadOptions();
+    } finally {
+      setSavingExamSettings(false);
+    }
+  }
+
 
 
 
@@ -694,21 +740,61 @@ export default function AdminAttendancePage() {
                 );
               })()}
 
-              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-800 pt-4">
-                {examId ? (
-                  <Link
-                    href={`/admin/exams?examId=${examId}`}
-                    className="rounded-xl border border-slate-700 px-4 py-2 text-xs text-slate-300 hover:border-emerald-400 hover:text-emerald-300"
-                  >
-                    فتح في صفحة الاختبارات للتعديل الكامل
-                  </Link>
+                            <div className="rounded-xl border border-slate-800 bg-[#0b1116] p-4 space-y-3">
+                <div className="text-sm font-semibold text-emerald-300">إعدادات الاختبار</div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <label className="space-y-1 text-xs text-slate-300 sm:col-span-1">
+                    <span>عنوان الاختبار</span>
+                    <input
+                      type="text"
+                      value={editExamTitle}
+                      onChange={(e) => setEditExamTitle(e.target.value)}
+                      className="w-full rounded-lg border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+                    />
+                  </label>
+                  <label className="space-y-1 text-xs text-slate-300">
+                    <span>نسبة النجاح (%)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={editPassingScore}
+                      onChange={(e) => setEditPassingScore(Number(e.target.value) || 0)}
+                      className="w-full rounded-lg border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+                    />
+                  </label>
+                  <label className="space-y-1 text-xs text-slate-300">
+                    <span>الحد الأقصى للمحاولات</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={editMaxAttempts}
+                      onChange={(e) => setEditMaxAttempts(Number(e.target.value) || 1)}
+                      className="w-full rounded-lg border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+                    />
+                  </label>
+                </div>
+                {examModalNotice ? (
+                  <p className="text-xs text-emerald-300">{examModalNotice}</p>
                 ) : null}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-800 pt-4">
+                <button
+                  type="button"
+                  disabled={savingExamSettings}
+                  onClick={() => void handleSaveExamSettings()}
+                  className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-60"
+                >
+                  {savingExamSettings ? "جاري الحفظ..." : "حفظ الإعدادات"}
+                </button>
                 <button
                   type="button"
                   onClick={() => setShowExamModal(false)}
                   className="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
                 >
-                  تم
+                  إغلاق
                 </button>
               </div>
             </div>
