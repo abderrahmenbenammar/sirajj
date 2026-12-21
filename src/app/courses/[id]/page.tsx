@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { use } from "react";
 import Image from "next/image";
@@ -30,24 +30,41 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
   const [loadingCourse, setLoadingCourse] = useState(true);
 
   useEffect(() => {
+    let active = true;
     const timeoutId = window.setTimeout(() => {
+      if (!active) return;
       setLoadingCourse(true);
-      if (!isAuthenticated) setCertState(null);
+      if (!isAuthenticated) {
+        setCertState(null);
+        setExams([]);
+      }
     }, 0);
+
     fetchCourse(id).then((data) => {
+      if (!active) return;
       setCourse(data);
       setLoadingCourse(false);
     });
-    fetch(`/api/exams?courseId=${id}`)
-      .then((response) => (response.ok ? response.json() : []))
-      .then((data: unknown) => setExams(Array.isArray(data) ? (data as ExamListItem[]) : []))
-      .catch(() => undefined);
+
     if (isAuthenticated) {
+      fetch(`/api/exams?courseId=${id}`, { cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : []))
+        .then((data: unknown) => {
+          if (active) setExams(Array.isArray(data) ? (data as ExamListItem[]) : []);
+        })
+        .catch(() => undefined);
+
       fetchCourseCertificate(id)
-        .then(setCertState)
+        .then((state) => {
+          if (active) setCertState(state);
+        })
         .catch(() => undefined);
     }
-    return () => window.clearTimeout(timeoutId);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+    };
   }, [id, isAuthenticated]);
 
   const requestCertificate = async () => {
@@ -63,9 +80,6 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
     }
   };
 
-  // Sidebar CTA at 100%: open the certificate page directly when one exists
-  // (auto-issued by the lesson/exam hooks), otherwise issue it first — the
-  // POST endpoint is idempotent, so a fast click or a raced hook is safe.
   const openOrIssueCertificate = async () => {
     if (certState?.certificate) {
       router.push(`/certificates/${certState.certificate.id}`);
@@ -74,8 +88,6 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
     await requestCertificate();
   };
 
-  // Downloads the official-template PDF without navigating away: fetch the
-  // bytes, hand them to a temporary anchor, then revoke the object URL.
   const downloadCertificatePdf = async () => {
     setDownloadingPdf(true);
     setPdfError("");
@@ -117,17 +129,13 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
 
   const progress = course.progress || 0;
   const doneSet = new Set(course.completedLessonIds ?? []);
-  // 100% completion: progress hits 100, or every lesson is marked complete
-  // (totalLessons > 0 guard so an empty course is never "complete").
-  const totalLessons = course.lessons;
-  const completedLessons = course.completedLessonIds?.length ?? 0;
-  const isComplete = progress >= 100 || (totalLessons > 0 && completedLessons >= totalLessons);
   const courseExams = exams.filter((exam) => !exam.lessonId);
-  // Free-text instructor name: prefer the current language, fall back to the
-  // other language, and render nothing (calm empty state) when both are empty.
   const instructorName = lang === "ar"
     ? (course.instructor || course.instructorEn)
     : (course.instructorEn || course.instructor);
+
+  const canAccessCertificate = Boolean(certState?.certificate || certState?.eligible);
+  const loginHref = `/auth/login?callbackUrl=${encodeURIComponent(`/courses/${course.id}`)}`;
 
   const getTypeIcon = (type: string) => {
     switch (type) {
@@ -159,7 +167,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
               unoptimized
               sizes="(max-width: 640px) 100vw, 1200px"
               className="object-cover"
-              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
             />
           ) : null}
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
@@ -199,6 +207,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                   <Link
                     key={item.id}
                     href={`/courses/${course.id}/lessons/${item.id}`}
+                    prefetch
                     className="group flex flex-col items-start gap-2.5 px-3.5 py-3.5 w-full rounded-xl text-start hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors md:flex-row md:items-center md:justify-between md:gap-4"
                   >
                     <div className="flex flex-row items-start gap-2.5 w-full min-w-0 md:flex-1 md:items-center">
@@ -237,7 +246,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
               </div>
             </div>
 
-            {/* References & Sources (real LibraryItems linked to the course) */}
+            {/* References & Sources */}
             <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200/60 dark:border-gray-800/60 p-6 sm:p-8">
               <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">
                 {t("المراجع والمصادر", "References & Sources")}
@@ -270,9 +279,8 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                 </ul>
               )}
             </div>
-          </div>
 
-            {/* Exams (course-level only; lesson exams live inside their lesson) */}
+            {/* Exams (course-level only) */}
             {courseExams.length > 0 && (
               <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200/60 dark:border-gray-800/60 p-6 sm:p-8">
                 <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">
@@ -299,7 +307,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
 
             {/* Certificate */}
             {isAuthenticated && certState && (
-              <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200/60 dark:border-gray-800/60 p-6 sm:p-8">
+              <div id="certificate" className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200/60 dark:border-gray-800/60 p-6 sm:p-8">
                 <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">
                   {t("شهادة الإتمام", "Completion Certificate")}
                 </h2>
@@ -347,6 +355,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                 )}
               </div>
             )}
+          </div>
 
           {/* Sidebar */}
           <div className="space-y-6">
@@ -364,7 +373,14 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
               )}
 
               {course.curriculum.length > 0 && (
-                isComplete ? (
+                !isAuthenticated ? (
+                  <Link
+                    href={loginHref}
+                    className="block w-full text-center py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-medium rounded-xl transition-all duration-200 shadow-lg shadow-emerald-500/20 mb-3"
+                  >
+                    {t("سجل الدخول لبدء الدورة", "Sign in to start")}
+                  </Link>
+                ) : canAccessCertificate ? (
                   <>
                     <button
                       type="button"
@@ -373,7 +389,11 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                       className="flex w-full items-center justify-center gap-2 text-center py-3 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-medium rounded-xl transition-all duration-200 shadow-lg shadow-emerald-500/20 mb-3"
                     >
                       <Award size={18} aria-hidden="true" />
-                      {issuing ? t("جارٍ الإصدار...", "Issuing...") : t("احصل على شهادتك", "Get your certificate")}
+                      {issuing
+                        ? t("جارٍ الإصدار...", "Issuing...")
+                        : certState?.certificate
+                          ? t("عرض شهادتك", "View your certificate")
+                          : t("احصل على شهادتك", "Get your certificate")}
                     </button>
                     {issueError && (
                       <p className="mb-3 text-center text-sm text-red-600 dark:text-red-400">{issueError}</p>
@@ -388,6 +408,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                 ) : (
                   <Link
                     href={`/courses/${course.id}/lessons/${course.curriculum[0].id}`}
+                    prefetch
                     className="block w-full text-center py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-medium rounded-xl transition-all duration-200 shadow-lg shadow-emerald-500/20 mb-3"
                   >
                     {progress > 0 ? t("متابعة التعلم", "Continue Learning") : t("ابدأ الدورة", "Start Course")}

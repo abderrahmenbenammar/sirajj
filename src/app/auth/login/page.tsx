@@ -2,7 +2,7 @@
 
 import { useLang } from "@/lib/lang-context";
 import { useAuth } from "@/lib/auth-context";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -13,6 +13,7 @@ export default function LoginPage() {
   const { t } = useLang();
   const { login } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -26,7 +27,13 @@ export default function LoginPage() {
     }
     const success = await login(email, password);
     if (success) {
-      router.push("/dashboard");
+      const rawCallback = searchParams.get("callbackUrl") ?? "";
+      const safeCallback =
+        rawCallback.startsWith("/") && !rawCallback.startsWith("//")
+          ? rawCallback
+          : "/dashboard";
+      router.refresh();
+      window.location.assign(safeCallback);
     } else {
       setError(t("بيانات الدخول غير صحيحة أو لم يتم تأكيد البريد الإلكتروني", "Invalid credentials or email not verified"));
     }

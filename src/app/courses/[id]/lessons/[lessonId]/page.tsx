@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useLang } from "@/lib/lang-context";
 import { useAuth } from "@/lib/auth-context";
 import { fetchCourse, type ApiCourse } from "@/lib/courses-api";
-import { fetchCourseCertificate, issueCertificate } from "@/lib/certificates-api";
+import { fetchCourseCertificate, issueCertificate, type CourseCertificateState } from "@/lib/certificates-api";
 import type { ExamDetail } from "@/lib/exams-api";
 import ExamRunner from "@/components/exams/ExamRunner";
 import LessonVideoPlayer from "@/components/lesson/LessonVideoPlayer";
@@ -48,6 +48,14 @@ export default function LessonPage({
   const [completeError, setCompleteError] = useState("");
   const [certLoading, setCertLoading] = useState(false);
   const [certError, setCertError] = useState("");
+  const [certState, setCertState] = useState<CourseCertificateState | null>(null);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    fetchCourseCertificate(id).then((s) => { if (active) setCertState(s); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [id, isAuthenticated]);
   const [resumeSeconds, setResumeSeconds] = useState(0);
   const router = useRouter();
 
@@ -186,7 +194,8 @@ export default function LessonPage({
   // of "العودة للدورة". Reaching the last video with earlier lessons
   // incomplete (progress < 100) keeps the back-to-course link so the student
   // is guided to finish the rest.
-  const showCertCta = !nextLesson && completed && courseComplete;
+  const canAccessCert = Boolean(certState?.certificate || certState?.eligible);
+  const showCertCta = !nextLesson && completed && courseComplete && canAccessCert;
 
   const getTypeIcon = (type: string) => {
     switch (type) {
@@ -278,7 +287,7 @@ export default function LessonPage({
         {(() => {
           const getEmbedUrl = (url: string): string | null => {
             if (!url) return null;
-            if (url.endsWith(".mp4")) return null;
+            try { if (new URL(url).pathname.toLowerCase().endsWith(".mp4")) return null; } catch { if (url.split("?")[0].toLowerCase().endsWith(".mp4")) return null; }
             try {
               const u = new URL(url);
               // youtu.be/ID
@@ -303,7 +312,7 @@ export default function LessonPage({
             }
           };
           const embedUrl = videoUrl ? getEmbedUrl(videoUrl) : null;
-          const isMp4 = videoUrl?.endsWith(".mp4");
+          const isMp4 = videoUrl ? (() => { try { return new URL(videoUrl).pathname.toLowerCase().endsWith(".mp4"); } catch { return videoUrl.split("?")[0].toLowerCase().endsWith(".mp4"); } })() : false;
           // Derive watch URL for "Open on YouTube" link
           const getWatchUrl = (url: string): string => {
             if (!url) return url;
@@ -464,7 +473,7 @@ export default function LessonPage({
               )
             ) : (
               <Link
-                href="/auth/login"
+                href={`/auth/login?callbackUrl=${encodeURIComponent(`/courses/${id}/lessons/${lessonId}`)}`}
                 className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-medium rounded-xl transition-colors"
               >
                 {t("سجل الدخول لتسجيل إتمام الدرس", "Sign in to track lesson completion")}
@@ -496,7 +505,7 @@ export default function LessonPage({
                     embedded
                     continueHref={nextHref}
                     continueLabel={{ ar: "الانتقال إلى الدرس التالي", en: "Continue to the next lesson" }}
-                    onPassed={() => setExamPassed(true)}
+                    onPassed={() => { setExamPassed(true); router.refresh(); if (isAuthenticated) fetchCourseCertificate(id).then(setCertState).catch(() => undefined); }}
                   />
                 ))}
               </div>
@@ -506,7 +515,7 @@ export default function LessonPage({
                   {exams.map((exam) => `${t(exam.titleAr, exam.titleEn)} (${t("النجاح من", "Pass at")} ${exam.passingScorePercentage}%)`).join(" · ")}
                 </p>
                 <Link
-                  href="/auth/login"
+                  href={`/auth/login?callbackUrl=${encodeURIComponent(`/courses/${id}/lessons/${lessonId}`)}`}
                   className="inline-flex items-center gap-2 px-6 py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold rounded-xl transition-colors"
                 >
                   {t("سجل الدخول لخوض الاختبار", "Sign in to take the exam")}
@@ -520,7 +529,7 @@ export default function LessonPage({
         <div className="flex items-center justify-between gap-4">
           {prevLesson ? (
             <Link
-              href={`/courses/${id}/lessons/${prevLesson.id}`}
+              href={`/courses/${id}/lessons/${prevLesson.id}`} prefetch
               className="flex items-center gap-2 px-5 py-3 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl text-base font-medium text-gray-700 dark:text-gray-300 hover:border-emerald-300 dark:hover:border-emerald-700 transition-colors"
             >
               {lang === "ar" ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
@@ -530,7 +539,7 @@ export default function LessonPage({
           {nextLesson ? (
             examPassed ? (
               <Link
-                href={`/courses/${id}/lessons/${nextLesson.id}`}
+                href={`/courses/${id}/lessons/${nextLesson.id}`} prefetch
                 className="flex items-center gap-2 px-5 py-3 bg-emerald-700 hover:bg-emerald-800 text-white text-base font-medium rounded-xl transition-colors shadow-lg shadow-emerald-500/20"
               >
                 {t(nextLesson.title, nextLesson.titleEn)}

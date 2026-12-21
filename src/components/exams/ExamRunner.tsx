@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLang } from "@/lib/lang-context";
 import {
   fetchExamDetail,
@@ -23,7 +23,13 @@ interface ReviewItem {
   isCorrect: boolean;
 }
 
-type Phase = "loading" | "detail" | "taking" | "result" | "error";
+interface GateLockInfo {
+  courseId: string;
+  requiredLesson: { id: string; titleAr: string; titleEn: string } | null;
+  requiredExam: { id: string; titleAr: string; titleEn: string } | null;
+}
+
+type Phase = "loading" | "detail" | "taking" | "result" | "error" | "locked";
 
 // Reusable exam-taking flow (detail -> taking -> result) built on the existing
 // exams/attempts APIs. Rendering it inside a lesson page ("embedded") is what
@@ -49,13 +55,27 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [lockInfo, setLockInfo] = useState<GateLockInfo | null>(null);
+  const answerSeqRef = useRef<Record<string, number>>({});
 
   const loadDetail = useCallback(async () => {
     try {
-      const data = await fetchExamDetail(examId);
+      const res = await fetch(`/api/exams/${examId}`, { cache: "no-store" });
+      if (res.status === 403) {
+        const body = (await res.json().catch(() => null)) as GateLockInfo | null;
+        if (body) {
+          setLockInfo(body);
+          setPhase("locked");
+          return;
+        }
+      }
+      if (!res.ok) {
+        throw new Error(`exam-detail-${res.status}`);
+      }
+      const data = (await res.json()) as ExamDetail;
       setDetail(data);
       setPhase("detail");
-    } catch {
+    } catch (err: unknown) {
       setError(t("الاختبار غير موجود", "Exam not found"));
       setPhase("error");
     }
@@ -129,7 +149,7 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
     setReview([]);
     setConfirming(false);
     setPhase("detail");
-    if (!initialDetail) loadDetail();
+    void loadDetail();
   };
 
   const pageWrap = embedded ? "space-y-6" : "py-12 sm:py-16";
@@ -210,7 +230,7 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
                   {lang === "ar" ? <ArrowLeft size={18} /> : <ArrowRight size={18} />}
                 </Link>
               ) : null}
-              {result.attemptsLeft > 0 && (
+              {!result.passed && result.attemptsLeft > 0 && (
                 <button
                   onClick={retry}
                   className="px-6 py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold rounded-xl transition-colors"
@@ -227,7 +247,7 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
                 </Link>
               )}
             </div>
-            <p className="mt-6 text-base text-gray-400">answered: {answered}</p>
+            <p className="mt-6 text-base text-gray-500 dark:text-gray-400">{t("عدد الإجابات المحفوظة", "Saved answers")}: {answered}</p>
           </div>
         </div>
       </div>

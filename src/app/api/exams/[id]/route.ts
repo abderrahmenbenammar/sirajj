@@ -1,6 +1,8 @@
-import { NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
 import { buildExamDetail } from "@/lib/exams-server";
+import { loadCourseExamGate } from "@/lib/lesson-gate";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -13,6 +15,28 @@ export async function GET(_request: Request, { params }: Context) {
 
   const { id } = await params;
   if (!UUID_RE.test(id)) return NextResponse.json({ error: "الاختبار غير موجود" }, { status: 404 });
+
+  const exam = await prisma.exam.findUnique({
+    where: { id },
+    select: { id: true, courseId: true, lessonId: true },
+  });
+  if (!exam) return NextResponse.json({ error: "الاختبار غير موجود" }, { status: 404 });
+
+  if (!exam.lessonId) {
+    const examGate = await loadCourseExamGate(studentId, exam.courseId);
+    if (examGate.locked) {
+      return NextResponse.json(
+        {
+          error: "COURSE_EXAM_LOCKED",
+          message: "يجب اجتياز الاختبار الفرعي الأخير قبل فتح الاختبار الشامل النهائي.",
+          courseId: exam.courseId,
+          requiredLesson: examGate.requiredLesson,
+          requiredExam: examGate.requiredExam,
+        },
+        { status: 403 }
+      );
+    }
+  }
 
   const detail = await buildExamDetail(id, studentId);
   if (!detail) return NextResponse.json({ error: "الاختبار غير موجود" }, { status: 404 });

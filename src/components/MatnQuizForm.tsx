@@ -359,7 +359,7 @@ export default function MatnQuizForm({ title, questions }: MatnQuizFormProps) {
   };
 
   return (
-    <div dir="rtl" className="w-full max-w-2xl mx-auto">
+    <div className="w-full max-w-2xl mx-auto">
       {/* Top progress bar (active/completed phases only) */}
       {quizState !== "welcome" && (
         <div className="mb-4">
@@ -682,7 +682,7 @@ export default function MatnQuizForm({ title, questions }: MatnQuizFormProps) {
                 ) : (
                   <>
                     <ArrowLeft size={16} />
-                    {t("السؤال التالي ←", "Next Question →")}
+                    {t("السؤال التالي", "Next Question")}
                   </>
                 )
               ) : (

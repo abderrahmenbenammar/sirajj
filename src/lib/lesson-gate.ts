@@ -143,3 +143,54 @@ export async function loadCourseGate(studentId: string | null, courseId: string)
 
   return { lessons, examsByLesson, gatedLessonIds, clearedLessonIds, lockedLessonIds };
 }
+
+export interface CourseExamGateResult {
+  locked: boolean;
+  courseId: string;
+  requiredLesson: { id: string; titleAr: string; titleEn: string } | null;
+  requiredExam: { id: string; titleAr: string; titleEn: string } | null;
+}
+
+export async function loadCourseExamGate(
+  studentId: string | null,
+  courseId: string
+): Promise<CourseExamGateResult> {
+  const gate = await loadCourseGate(studentId, courseId);
+
+  // Find the last gated lesson (in orderIndex) that has at least one available exam.
+  let lastGatedLesson: GateLesson | null = null;
+  let lastAvailableExam: GateExamRef | null = null;
+
+  for (const lesson of gate.lessons) {
+    const exams = gate.examsByLesson.get(lesson.id) ?? [];
+    const availableExams = exams.filter((e) => e.available);
+    if (availableExams.length > 0) {
+      lastGatedLesson = lesson;
+      lastAvailableExam = availableExams[availableExams.length - 1];
+    }
+  }
+
+  if (!lastGatedLesson || !lastAvailableExam) {
+    return { locked: false, courseId, requiredLesson: null, requiredExam: null };
+  }
+
+  const passed = gate.clearedLessonIds.has(lastGatedLesson.id);
+  if (passed) {
+    return { locked: false, courseId, requiredLesson: null, requiredExam: null };
+  }
+
+  return {
+    locked: true,
+    courseId,
+    requiredLesson: {
+      id: lastGatedLesson.id,
+      titleAr: lastGatedLesson.titleAr,
+      titleEn: lastGatedLesson.titleEn,
+    },
+    requiredExam: {
+      id: lastAvailableExam.id,
+      titleAr: lastAvailableExam.titleAr,
+      titleEn: lastAvailableExam.titleEn,
+    },
+  };
+}

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { examValidity, myExamStats, safeQuestions, myAnswersMap } from "@/lib/exams-server";
+import { loadCourseExamGate } from "@/lib/lesson-gate";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -17,6 +18,22 @@ export async function POST(_request: Request, { params }: Context) {
 
   const exam = await prisma.exam.findUnique({ where: { id } });
   if (!exam) return NextResponse.json({ error: "الاختبار غير موجود" }, { status: 404 });
+
+  if (!exam.lessonId) {
+    const examGate = await loadCourseExamGate(studentId, exam.courseId);
+    if (examGate.locked) {
+      return NextResponse.json(
+        {
+          error: "COURSE_EXAM_LOCKED",
+          message: "يجب اجتياز الاختبار الفرعي الأخير قبل بدء الاختبار الشامل النهائي.",
+          courseId: exam.courseId,
+          requiredLesson: examGate.requiredLesson,
+          requiredExam: examGate.requiredExam,
+        },
+        { status: 403 }
+      );
+    }
+  }
 
   const validity = await examValidity(exam.id);
   if (!validity.available) {
