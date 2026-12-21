@@ -118,7 +118,7 @@ export default function AttendanceExamStudio({
     if (!targetId) return;
     setLoadingExam(true);
     try {
-      const res = await fetch(`/api/admin/exams/${targetId}`, { cache: "no-store" });
+      const res = await fetch("/api/admin/exams/" + encodeURIComponent(examId ?? ""));
       if (!res.ok) return;
       const raw = await res.json();
       const normalized = normalizeExamPayload(
@@ -224,22 +224,8 @@ export default function AttendanceExamStudio({
       const finalTitle = aiJson.suggestedTitleAr?.trim() || titleDefault;
 
       // 3. حفظ الأسئلة المولّدة في الاختبار إن أمكن
-      if (generatedQuestions.length > 0) {
-        await fetch(`/api/admin/exams/${createdId}/questions/bulk`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            titleAr: finalTitle,
-            questions: generatedQuestions.map((q, index) => ({
-              orderIndex: index,
-              questionTextAr: q.questionTextAr ?? "",
-              questionTextEn: q.questionTextEn,
-              points: q.points ?? defaultPoints,
-              explanationAr: q.explanationAr ?? q.explanation,
-              options: normalizeOptions(q),
-            })),
-          }),
-        }).catch(() => null);
+            if (generatedQuestions.length > 0) {
+        await saveQuestionsAndLink(createdId, generatedQuestions, finalTitle);
       }
 
       // 4. ربط الاختبار بالجلسة الحضورية إن وُجدت
@@ -271,13 +257,80 @@ export default function AttendanceExamStudio({
     }
   }
 
+    async function saveQuestionsAndLink(targetExamId: string, sourceQuestions: StudioQuestion[], titleOverride?: string) {
+    const fallbackTitle = examData?.titleAr ?? "اختبار الحصة الحضورية";
+    const payloadQuestions = sourceQuestions.map((q, index) => {
+      const normalized = normalizeOptions(q);
+      const opts = normalized.map((opt) => ({
+        optionTextAr: opt.label,
+        optionTextEn: null as string | null,
+        isCorrect: Boolean(opt.isCorrect),
+      }));
+      if (opts.length > 0 && !opts.some((o) => o.isCorrect)) {
+        opts[0].isCorrect = true;
+      }
+      return {
+        orderIndex: index,
+        questionTextAr: (q.questionTextAr ?? "").trim(),
+        questionTextEn: q.questionTextEn ?? null,
+        points: q.points ?? defaultPoints,
+        explanationAr: q.explanationAr ?? q.explanation ?? null,
+        options: opts,
+      };
+    });
+
+    const bulkRes = await fetch("/api/admin/exams/" + encodeURIComponent(targetExamId) + "/questions/bulk", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        titleAr: titleOverride ?? fallbackTitle,
+        questions: payloadQuestions,
+      }),
+    });
+
+    const bulkJson = (await bulkRes.json().catch(() => ({}))) as { error?: string };
+    if (!bulkRes.ok) {
+      throw new Error(bulkJson.error ?? "تعذر حفظ الأسئلة في قاعدة البيانات.");
+    }
+
+    if (sessionId) {
+      await fetch("/api/admin/attendance/sessions/" + encodeURIComponent(sessionId), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ examId: targetExamId }),
+      }).catch(() => null);
+    }
+  }
+  async function handleSaveQuestionsToSession() {
+    if (!examId) return;
+    const currentQuestions = examData?.questions ?? [];
+    if (currentQuestions.length === 0) {
+      setSavePopup({ type: "error", text: "لا توجد أسئلة لحفظها ضمن المجلس." });
+      return;
+    }
+    setSavingSettings(true);
+    setSavePopup(null);
+    setErrorBanner(null);
+    try {
+      await saveQuestionsAndLink(examId, currentQuestions, editTitle.trim() || examData?.titleAr);
+      await fetchExamById(examId, editTitle.trim() || examData?.titleAr);
+      setSavePopup({ type: "success", text: "تم حفظ الأسئلة ضمن المجلس بنجاح" });
+      window.setTimeout(() => setSavePopup(null), 3500);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "تعذر حفظ الأسئلة ضمن المجلس.";
+      setSavePopup({ type: "error", text: msg });
+    } finally {
+      setSavingSettings(false);
+    }
+  }
+
   async function handleSaveSettings() {
     if (!examId) return;
     setSavingSettings(true);
     setSavePopup(null);
     setErrorBanner(null);
     try {
-      const res = await fetch(`/api/admin/exams/${examId}`, {
+      const res = await fetch("/api/admin/exams/" + encodeURIComponent(examId), {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -288,17 +341,19 @@ export default function AttendanceExamStudio({
       });
       if (!res.ok) {
         setErrorBanner("تعذر حفظ إعدادات الاختبار.");
+        setSavePopup({ type: "error", text: "تعذر حفظ إعدادات الاختبار." });
         return;
       }
       setSavePopup({ type: "success", text: "تم حفظ إعدادات الاختبار بنجاح" });
       window.setTimeout(() => setSavePopup(null), 3500);
       setStatusBanner("تم حفظ إعدادات الاختبار.");
       await fetchExamById(examId, editTitle);
-    } catch { setSavePopup({ type: "error", text: "تعذر حفظ الإعدادات." }); } finally {
+    } catch {
+      setSavePopup({ type: "error", text: "تعذر حفظ الإعدادات." });
+    } finally {
       setSavingSettings(false);
     }
   }
-
   const questions = examData?.questions ?? [];
 
   return (
