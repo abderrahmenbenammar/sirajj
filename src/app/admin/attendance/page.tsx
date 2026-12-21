@@ -562,15 +562,6 @@ async function handleSaveTranscript() {
         </section>
 
         <section className="rounded-2xl border border-slate-800 bg-[#111922] p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-lg font-semibold text-white">
-              <FileText className="h-5 w-5 text-emerald-400" />
-              تفريغ الحصة الحضورية وتوليد الاختبار المستقل بالذكاء الاصطناعي
-            </h2>
-            {selectedSession ? (
-              <span className="text-xs text-emerald-300">الجلسة المحددة: {selectedSession.title}</span>
-            ) : null}
-          </div>
 
           <textarea
             rows={6}
