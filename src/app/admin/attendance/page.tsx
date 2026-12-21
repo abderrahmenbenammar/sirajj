@@ -704,6 +704,8 @@ async function handleSaveTranscript() {
           transcriptText={transcriptText}
           sessionTitle={selectedSession?.title}
           initialExamId={examId}
+          onTranscriptChange={setTranscriptText}
+          onSaveTranscript={handleSaveTranscript}
           onExamCreated={(createdId: string, msg: string) => {
             setExamId(createdId);
             setMessage(msg);

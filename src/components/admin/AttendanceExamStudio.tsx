@@ -36,6 +36,8 @@ type Props = {
   transcriptText: string;
   sessionTitle?: string;
   initialExamId?: string | null;
+  onTranscriptChange?: (val: string) => void;
+  onSaveTranscript?: () => Promise<void> | void;
   onExamCreated?: (examId: string, message: string) => void;
 };
 
@@ -85,6 +87,8 @@ export default function AttendanceExamStudio({
   transcriptText,
   sessionTitle,
   initialExamId,
+  onTranscriptChange,
+  onSaveTranscript,
   onExamCreated,
 }: Props) {
   const [studioOpen, setStudioOpen] = useState(true);
@@ -105,6 +109,7 @@ export default function AttendanceExamStudio({
   const [generating, setGenerating] = useState(false);
   const [loadingExam, setLoadingExam] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [savingTranscript, setSavingTranscript] = useState(false);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
@@ -326,6 +331,31 @@ export default function AttendanceExamStudio({
 
         {studioOpen ? (
           <div className="p-5 space-y-4">
+                      <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-emerald-300">تفريغ الحصة الحضورية</span>
+              {onSaveTranscript ? (
+                <button
+                  type="button"
+                  disabled={savingTranscript}
+                  onClick={async () => {
+                    setSavingTranscript(true);
+                    try { await onSaveTranscript(); } finally { setSavingTranscript(false); }
+                  }}
+                  className="rounded-xl border border-slate-700 bg-[#111922] px-3.5 py-1.5 text-xs font-semibold text-slate-200 hover:border-emerald-400 disabled:opacity-60"
+                >
+                  {savingTranscript ? "جاري الحفظ..." : "حفظ التفريغ"}
+                </button>
+              ) : null}
+            </div>
+            <textarea
+              rows={5}
+              value={transcriptText}
+              onChange={(e) => onTranscriptChange?.(e.target.value)}
+              placeholder="الصق هنا تفريغ درس الحصة الحضورية أو ملخصه العلمي لتوليد أسئلة اختبار مستقلة..."
+              className="w-full rounded-xl border border-slate-700 bg-[#111922] p-3.5 text-sm text-white outline-none focus:border-emerald-400"
+            />
+          </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
               <label className="space-y-1 text-xs text-slate-300">
                 <span>عدد الأسئلة</span>
