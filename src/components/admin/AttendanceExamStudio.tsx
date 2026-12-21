@@ -224,7 +224,7 @@ export default function AttendanceExamStudio({
 
       // 3. حفظ الأسئلة المولّدة في الاختبار إن أمكن
       if (generatedQuestions.length > 0) {
-        await fetch(`/api/admin/exams/${createdId}/questions`, {
+        await fetch(`/api/admin/exams/${createdId}/questions/bulk`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
