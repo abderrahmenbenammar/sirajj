@@ -1,6 +1,18 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+
+type CourseOption = {
+  id: string;
+  titleAr: string;
+};
+
+type ExamOption = {
+  id: string;
+  courseId: string;
+  titleAr: string;
+  courseTitleAr?: string;
+};
 
 type SessionItem = {
   id: string;
@@ -24,6 +36,8 @@ type RosterRecord = {
 };
 
 export default function AdminAttendancePage() {
+  const [courses, setCourses] = useState<CourseOption[]>([]);
+  const [exams, setExams] = useState<ExamOption[]>([]);
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [records, setRecords] = useState<RosterRecord[]>([]);
@@ -34,6 +48,33 @@ export default function AdminAttendancePage() {
   const [latestCode, setLatestCode] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const filteredExams = useMemo(() => {
+    if (!courseId) return exams;
+    return exams.filter((exam) => exam.courseId === courseId);
+  }, [exams, courseId]);
+
+  async function loadOptions() {
+    const [coursesRes, examsRes] = await Promise.all([
+      fetch("/api/admin/courses", { cache: "no-store" }),
+      fetch("/api/admin/exams", { cache: "no-store" }),
+    ]);
+
+    if (coursesRes.ok) {
+      const data = (await coursesRes.json()) as { courses?: CourseOption[] };
+      const list = data.courses ?? [];
+      setCourses(list);
+      if (list.length > 0) {
+        setCourseId((prev) => prev || list[0].id);
+      }
+    }
+
+    if (examsRes.ok) {
+      const data = (await examsRes.json()) as ExamOption[] | { exams?: ExamOption[] };
+      const list = Array.isArray(data) ? data : data.exams ?? [];
+      setExams(list);
+    }
+  }
 
   async function loadSessions() {
     const res = await fetch("/api/admin/attendance/sessions", { cache: "no-store" });
@@ -51,14 +92,14 @@ export default function AdminAttendancePage() {
   }
 
   useEffect(() => {
-    void loadSessions();
+    void Promise.all([loadOptions(), loadSessions()]);
   }, []);
 
-  async function handleCreate(e: FormEvent<HTMLFormElement>) {
+  async function handleCreate(e: FormEvent) {
     e.preventDefault();
+    setLoading(true);
     setMessage(null);
     setLatestCode(null);
-    setLoading(true);
     try {
       const res = await fetch("/api/admin/attendance/sessions", {
         method: "POST",
@@ -72,12 +113,12 @@ export default function AdminAttendancePage() {
       });
       const data = (await res.json()) as { code?: string; error?: string };
       if (!res.ok) {
-        setMessage(`تعذّر إنشاء الجلسة (${data.error ?? res.status})`);
+        setMessage(data.error ?? "تعذر إنشاء الجلسة.");
         return;
       }
       setLatestCode(data.code ?? null);
       setTitle("");
-      setMessage("تم إنشاء الجلسة الحضورية وتوليد الرمز. انسخه الآن لأنه لن يُعرض مرة أخرى.");
+      setMessage("تم إنشاء الجلسة وتوليد الرمز بنجاح.");
       await loadSessions();
     } finally {
       setLoading(false);
@@ -89,14 +130,14 @@ export default function AdminAttendancePage() {
     const res = await fetch(`/api/admin/attendance/sessions/${sessionId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, extendMinutes: 15 }),
+      body: JSON.stringify({ action, extraMinutes: 15 }),
     });
-    const data = (await res.json()) as { code?: string | null; error?: string };
+    const data = (await res.json()) as { code?: string; error?: string };
     if (!res.ok) {
-      setMessage(`تعذّر تنفيذ الإجراء (${data.error ?? res.status})`);
+      setMessage(data.error ?? "تعذر تحديث الجلسة.");
       return;
     }
-    if (data.code) {
+    if (action === "rotate" && data.code) {
       setLatestCode(data.code);
       setMessage(`تم تدوير الرمز للجلسة. الرمز الجديد: ${data.code}`);
     } else {
@@ -121,21 +162,38 @@ export default function AdminAttendancePage() {
         <section className="rounded-2xl border border-emerald-500/20 bg-[#111922] p-6">
           <h2 className="mb-4 text-lg font-semibold text-emerald-300">إنشاء جلسة حضور جديدة</h2>
           <form onSubmit={handleCreate} className="grid gap-4 md:grid-cols-2">
-            <input
-              type="text"
+            <select
               required
               value={courseId}
-              onChange={(e) => setCourseId(e.target.value)}
-              placeholder="معرّف الدورة (Course UUID)"
+              onChange={(e) => {
+                setCourseId(e.target.value);
+                setExamId("");
+              }}
+              aria-label="اختر الدورة"
               className="rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-2.5 text-sm outline-none focus:border-emerald-400"
-            />
-            <input
-              type="text"
+            >
+              <option value="">اختر الدورة...</option>
+              {courses.map((course) => (
+                <option key={course.id} value={course.id}>
+                  {course.titleAr}
+                </option>
+              ))}
+            </select>
+
+            <select
               value={examId}
               onChange={(e) => setExamId(e.target.value)}
-              placeholder="معرّف الاختبار المرتبط (اختياري - Exam UUID)"
+              aria-label="اختر الاختبار المرتبط"
               className="rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-2.5 text-sm outline-none focus:border-emerald-400"
-            />
+            >
+              <option value="">بدون ربط باختبار (اختياري)</option>
+              {filteredExams.map((exam) => (
+                <option key={exam.id} value={exam.id}>
+                  {exam.titleAr}
+                </option>
+              ))}
+            </select>
+
             <input
               type="text"
               required
@@ -191,53 +249,43 @@ export default function AdminAttendancePage() {
                 return (
                   <div
                     key={s.id}
-                    className="rounded-xl border border-slate-800 bg-[#0b1116] p-4 space-y-2"
+                    className="rounded-xl border border-slate-800 bg-[#0b1116] p-4 flex flex-wrap items-center justify-between gap-3"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <div className="font-semibold text-white">{s.title}</div>
-                        <div className="text-xs text-slate-400">
-                          {s.course.titleAr} {s.lesson ? `• ${s.lesson.titleAr}` : ""} • الحضور: {s._count.records}
-                        </div>
+                    <div>
+                      <div className="font-semibold text-white">{s.title}</div>
+                      <div className="text-xs text-slate-400">
+                        الدورة: {s.course.titleAr} • الحضور: {s._count.records} •{" "}
+                        {s.isOpen && !expired ? "مفتوحة" : "مغلقة/منتهية"}
                       </div>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs ${
-                          s.isOpen && !expired
-                            ? "bg-emerald-500/15 text-emerald-300"
-                            : "bg-rose-500/15 text-rose-300"
-                        }`}
-                      >
-                        {s.isOpen && !expired ? "مفتوحة" : "مغلقة / منتهية"}
-                      </span>
                     </div>
-                    <div className="flex flex-wrap gap-2 pt-1">
+                    <div className="flex flex-wrap gap-2 text-xs">
                       <button
                         type="button"
                         onClick={() => void loadRoster(s.id)}
-                        className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs text-white hover:bg-slate-700"
+                        className="rounded-lg border border-slate-700 px-3 py-1.5 hover:border-emerald-400"
                       >
                         عرض الكشف
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleAction(s.id, "rotate")}
-                        className="rounded-lg bg-amber-500/20 px-3 py-1.5 text-xs text-amber-200 hover:bg-amber-500/30"
+                        className="rounded-lg border border-amber-500/40 px-3 py-1.5 text-amber-300 hover:bg-amber-500/10"
                       >
                         تدوير الرمز
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleAction(s.id, "extend")}
-                        className="rounded-lg bg-sky-500/20 px-3 py-1.5 text-xs text-sky-200 hover:bg-sky-500/30"
+                        className="rounded-lg border border-sky-500/40 px-3 py-1.5 text-sky-300 hover:bg-sky-500/10"
                       >
-                        تمديد 15 د
+                        +15 دقيقة
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleAction(s.id, s.isOpen ? "close" : "open")}
-                        className="rounded-lg bg-rose-500/20 px-3 py-1.5 text-xs text-rose-200 hover:bg-rose-500/30"
+                        className="rounded-lg border border-rose-500/40 px-3 py-1.5 text-rose-300 hover:bg-rose-500/10"
                       >
-                        {s.isOpen ? "إغلاق الجلسة" : "إعادة فتح"}
+                        {s.isOpen ? "إغلاق" : "فتح"}
                       </button>
                     </div>
                   </div>
@@ -247,21 +295,22 @@ export default function AdminAttendancePage() {
           </div>
 
           <div className="rounded-2xl border border-slate-800 bg-[#111922] p-6 space-y-3">
-            <h2 className="text-lg font-semibold text-white">كشف الطلاب الموثّقين</h2>
+            <h2 className="text-lg font-semibold text-white">كشف الحضور</h2>
             {!selectedId ? (
-              <p className="text-sm text-slate-400">اختر جلسة لعرض قائمة الحضور.</p>
+              <p className="text-sm text-slate-400">اختر جلسة لعرض الطلاب الموثّقين.</p>
             ) : records.length === 0 ? (
               <p className="text-sm text-slate-400">لم يوثّق أي طالب حضوره في هذه الجلسة بعد.</p>
             ) : (
-              records.map((r) => (
-                <div key={r.id} className="rounded-xl border border-slate-800 bg-[#0b1116] p-3 text-xs space-y-1">
-                  <div className="font-semibold text-slate-100">{r.student.name || "طالب"}</div>
-                  <div className="text-slate-400">{r.student.email || r.student.id}</div>
-                  <div className="text-emerald-300">
-                    {new Date(r.verifiedAt).toLocaleTimeString("ar-DZ")} • {r.status}
-                  </div>
-                </div>
-              ))
+              <ul className="space-y-2 text-sm">
+                {records.map((r) => (
+                  <li key={r.id} className="rounded-lg border border-slate-800 bg-[#0b1116] p-3">
+                    <div className="font-medium text-white">{r.student.name ?? r.student.email ?? r.student.id}</div>
+                    <div className="text-xs text-slate-400">
+                      {new Date(r.verifiedAt).toLocaleString("ar-DZ")} • {r.method}
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
         </section>
