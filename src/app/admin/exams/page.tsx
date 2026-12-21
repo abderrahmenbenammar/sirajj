@@ -86,7 +86,13 @@ export default function AdminExamsPage() {
   }, []);
 
   useEffect(() => {
-    const timeoutId = window.setTimeout(() => void loadAll(), 0);
+    const timeoutId = window.setTimeout(() => {
+      void loadAll();
+      const paramExamId = new URLSearchParams(window.location.search).get("examId");
+      if (paramExamId) {
+        void loadExamDetail(paramExamId);
+      }
+    }, 0);
     return () => window.clearTimeout(timeoutId);
   }, [loadAll]);
 
