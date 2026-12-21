@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import AttendanceExamStudio from "@/components/admin/AttendanceExamStudio";
 import Link from "next/link";
 import { ShieldCheck, Sparkles, QrCode, FileText, Save } from "lucide-react";
 import QRCode from "qrcode";
@@ -830,140 +831,17 @@ export default function AdminAttendancePage() {
           </div>
         </section>
         
-        {/* قسم الاختبار المضمّن في الصفحة */}
-        {examId ? (
-          <section className="rounded-2xl border border-emerald-500/30 bg-[#111922] p-6 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
-              <div>
-                <h3 className="text-lg font-bold text-white">
-                  {examPreview?.titleAr ?? "الاختبار المولّد للمجلس"}
-                </h3>
-                <p className="text-xs text-slate-400">
-                  الأسئلة والخيارات والإعدادات معروضة مباشرة في نفس الصفحة دون نوافذ منبثقة.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => { if (examId) void handleOpenExamModal(examId); }}
-                className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
-              >
-                تحديث عرض الأسئلة
-              </button>
-            </div>
-
-            {examModalLoading ? (
-              <p className="py-6 text-center text-sm text-slate-400">جاري تحميل الأسئلة...</p>
-            ) : (() => {
-              const list = examPreview?.questions ?? examPreview?.quizzes ?? [];
-              if (list.length === 0) {
-                return (
-                  <p className="py-4 text-center text-sm text-slate-400">
-                    اضغط «تحديث عرض الأسئلة» لعرض الأسئلة المحفوظة لهذا الاختبار.
-                  </p>
-                );
-              }
-              return (
-                <div className="space-y-4">
-                  {list.map((q, idx) => (
-                    <div
-                      key={q.id ?? idx}
-                      className="rounded-2xl border border-emerald-500/25 bg-[#0b1116] p-5 space-y-3"
-                    >
-                      <div className="flex items-center justify-between gap-3 text-xs text-emerald-300">
-                        <span className="font-bold">السؤال {idx + 1}</span>
-                        <span className="rounded-lg border border-slate-700 bg-[#111922] px-2.5 py-1 text-slate-200">
-                          الدرجة: {defaultPoints}
-                        </span>
-                      </div>
-                      <div className="rounded-xl border border-slate-800 bg-[#111922] px-4 py-3 text-sm font-semibold text-white">
-                        {q.questionTextAr ?? "سؤال بدون نص"}
-                      </div>
-                      {q.options && q.options.length > 0 ? (
-                        <div className="space-y-2">
-                          {q.options.map((opt, optIdx) => (
-                            <div
-                              key={opt.id ?? optIdx}
-                              className={`flex items-center gap-3 rounded-xl border px-4 py-2.5 text-sm ${
-                                opt.isCorrect
-                                  ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-200"
-                                  : "border-slate-800 bg-[#111922] text-slate-300"
-                              }`}
-                            >
-                              <span
-                                className={`h-3.5 w-3.5 rounded-full border ${
-                                  opt.isCorrect
-                                    ? "border-emerald-400 bg-emerald-400"
-                                    : "border-slate-500"
-                                }`}
-                              />
-                              <span className="flex-1">{opt.optionTextAr ?? opt.textAr ?? ""}</span>
-                              {opt.isCorrect ? (
-                                <span className="text-xs text-emerald-300">إجابة صحيحة</span>
-                              ) : null}
-                            </div>
-                          ))}
-                        </div>
-                      ) : null}
-                      {q.explanationAr || q.explanation ? (
-                        <div className="rounded-xl border border-slate-800 bg-[#111922]/80 px-4 py-2.5 text-xs text-amber-200/90">
-                          التوضيح: {q.explanationAr ?? q.explanation}
-                        </div>
-                      ) : null}
-                    </div>
-                  ))}
-                </div>
-              );
-            })()}
-
-            <div className="rounded-2xl border border-slate-800 bg-[#0b1116] p-5 space-y-4">
-              <div className="text-sm font-bold text-emerald-300">إعدادات الاختبار</div>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <label className="space-y-1 text-xs text-slate-300">
-                  <span>عنوان الاختبار</span>
-                  <input
-                    type="text"
-                    value={editExamTitle}
-                    onChange={(e) => setEditExamTitle(e.target.value)}
-                    className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
-                  />
-                </label>
-                <label className="space-y-1 text-xs text-slate-300">
-                  <span>نسبة النجاح (%)</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={editPassingScore}
-                    onChange={(e) => setEditPassingScore(Number(e.target.value) || 0)}
-                    className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
-                  />
-                </label>
-                <label className="space-y-1 text-xs text-slate-300">
-                  <span>الحد الأقصى للمحاولات</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={20}
-                    value={editMaxAttempts}
-                    onChange={(e) => setEditMaxAttempts(Number(e.target.value) || 1)}
-                    className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
-                  />
-                </label>
-              </div>
-              <div dir="rtl" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <span className="text-xs text-emerald-300">{examModalNotice ?? ""}</span>
-                <button
-                  type="button"
-                  disabled={savingExamSettings}
-                  onClick={() => void handleSaveExamSettings()}
-                  className="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
-                >
-                  {savingExamSettings ? "جاري الحفظ..." : "حفظ الإعدادات"}
-                </button>
-              </div>
-            </div>
-          </section>
-        ) : null}
+                <AttendanceExamStudio
+          courseId={courseId}
+          sessionId={selectedId}
+          transcriptText={transcriptText}
+          sessionTitle={selectedSession?.title}
+          initialExamId={examId}
+          onExamCreated={(createdId: string, msg: string) => {
+            setExamId(createdId);
+            setMessage(msg);
+          }}
+        />
       </div>
     </main>
   );

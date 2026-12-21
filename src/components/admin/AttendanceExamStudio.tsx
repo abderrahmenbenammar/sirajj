@@ -1,0 +1,589 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+
+export type StudioOption = {
+  id?: string;
+  optionTextAr?: string;
+  textAr?: string;
+  isCorrect?: boolean;
+};
+
+export type StudioQuestion = {
+  id?: string;
+  questionTextAr?: string;
+  questionTextEn?: string;
+  questionType?: string;
+  points?: number;
+  explanationAr?: string;
+  explanation?: string;
+  options?: StudioOption[] | string[];
+  correctIndex?: number;
+};
+
+export type StudioExamData = {
+  id: string;
+  titleAr: string;
+  titleEn?: string;
+  passingScorePercentage: number;
+  maxAttempts: number;
+  questions: StudioQuestion[];
+};
+
+type Props = {
+  courseId: string;
+  sessionId?: string | null;
+  transcriptText: string;
+  sessionTitle?: string;
+  initialExamId?: string | null;
+  onExamCreated?: (examId: string, message: string) => void;
+};
+
+function normalizeOptions(q: StudioQuestion): Array<{ label: string; isCorrect: boolean }> {
+  if (Array.isArray(q.options) && q.options.length > 0) {
+    return q.options.map((opt, idx) => {
+      if (typeof opt === "string") {
+        return { label: opt, isCorrect: q.correctIndex === idx };
+      }
+      return {
+        label: opt.optionTextAr ?? opt.textAr ?? "",
+        isCorrect: Boolean(opt.isCorrect) || q.correctIndex === idx,
+      };
+    });
+  }
+  return [];
+}
+
+function normalizeExamPayload(raw: unknown, fallbackId: string, fallbackTitle: string): StudioExamData {
+  const obj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const examObj = obj.exam && typeof obj.exam === "object" ? (obj.exam as Record<string, unknown>) : obj;
+  const list =
+    (Array.isArray(examObj.questions) ? examObj.questions : null) ??
+    (Array.isArray(obj.questions) ? obj.questions : null) ??
+    (Array.isArray(examObj.quizzes) ? examObj.quizzes : null) ??
+    [];
+
+  return {
+    id: typeof examObj.id === "string" && examObj.id ? examObj.id : fallbackId,
+    titleAr:
+      typeof examObj.titleAr === "string" && examObj.titleAr.trim()
+        ? examObj.titleAr
+        : typeof obj.suggestedTitleAr === "string" && obj.suggestedTitleAr.trim()
+          ? obj.suggestedTitleAr
+          : fallbackTitle,
+    titleEn: typeof examObj.titleEn === "string" ? examObj.titleEn : undefined,
+    passingScorePercentage:
+      typeof examObj.passingScorePercentage === "number" ? examObj.passingScorePercentage : 60,
+    maxAttempts: typeof examObj.maxAttempts === "number" ? examObj.maxAttempts : 1,
+    questions: list as StudioQuestion[],
+  };
+}
+
+export default function AttendanceExamStudio({
+  courseId,
+  sessionId,
+  transcriptText,
+  sessionTitle,
+  initialExamId,
+  onExamCreated,
+}: Props) {
+  const [studioOpen, setStudioOpen] = useState(true);
+  const [questionCount, setQuestionCount] = useState(8);
+  const [questionFormat, setQuestionFormat] = useState<"mixed" | "mcq" | "true_false">("mixed");
+  const [optionsCount, setOptionsCount] = useState(4);
+  const [difficulty, setDifficulty] = useState<"easy" | "medium" | "hard">("medium");
+  const [diacriticsMode, setDiacriticsMode] = useState<"none" | "light" | "full">("full");
+  const [defaultPoints, setDefaultPoints] = useState(1);
+  const [focusInstructions, setFocusInstructions] = useState("");
+
+  const [examId, setExamId] = useState<string | null>(initialExamId ?? null);
+  const [examData, setExamData] = useState<StudioExamData | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editPassingScore, setEditPassingScore] = useState(60);
+  const [editMaxAttempts, setEditMaxAttempts] = useState(1);
+
+  const [generating, setGenerating] = useState(false);
+  const [loadingExam, setLoadingExam] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [statusBanner, setStatusBanner] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+
+  async function fetchExamById(targetId: string, fallbackTitle?: string) {
+    if (!targetId) return;
+    setLoadingExam(true);
+    try {
+      const res = await fetch(`/api/admin/exams/${targetId}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const raw = await res.json();
+      const normalized = normalizeExamPayload(
+        raw,
+        targetId,
+        fallbackTitle || sessionTitle || "اختبار الحصة الحضورية"
+      );
+      setExamData((prev) => {
+        if (normalized.questions.length > 0 || !prev || prev.questions.length === 0) {
+          return normalized;
+        }
+        return { ...normalized, questions: prev.questions };
+      });
+      setEditTitle(normalized.titleAr);
+      setEditPassingScore(normalized.passingScorePercentage);
+      setEditMaxAttempts(normalized.maxAttempts);
+    } finally {
+      setLoadingExam(false);
+    }
+  }
+
+  useEffect(() => {
+    if (initialExamId && initialExamId !== examId) {
+      setExamId(initialExamId);
+      void fetchExamById(initialExamId);
+    }
+  }, [initialExamId]);
+
+  async function handleGenerateExam() {
+    setErrorBanner(null);
+    setStatusBanner(null);
+
+    if (!courseId) {
+      setErrorBanner("اختر الدورة المرتبطة بالمجلس أولًا.");
+      return;
+    }
+    const cleanSource = transcriptText.trim();
+    if (cleanSource.length < 30) {
+      setErrorBanner("أدخل تفريغ الحصة الحضورية (30 حرفًا على الأقل) قبل التوليد.");
+      return;
+    }
+
+    setGenerating(true);
+    try {
+      const titleDefault = sessionTitle?.trim()
+        ? `اختبار: ${sessionTitle.trim()}`
+        : "اختبار الحصة الحضورية";
+
+      // 1. إنشاء سجل الاختبار المستقل
+      const createRes = await fetch("/api/admin/exams", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          courseId,
+          titleAr: titleDefault,
+          passingScorePercentage: editPassingScore || 60,
+          maxAttempts: editMaxAttempts || 1,
+          isAttendanceExam: true,
+          attendanceSessionId: sessionId ?? undefined,
+        }),
+      });
+      const createJson = (await createRes.json()) as { id?: string; examId?: string; error?: string };
+      if (!createRes.ok) {
+        setErrorBanner(createJson.error ?? "تعذر إنشاء سجل الاختبار.");
+        return;
+      }
+      const createdId = createJson.id ?? createJson.examId;
+      if (!createdId) {
+        setErrorBanner("لم يتم استلام معرف الاختبار الجديد.");
+        return;
+      }
+
+      // 2. توليد الأسئلة بالذكاء الاصطناعي
+      const aiRes = await fetch("/api/admin/exams/generate-ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          courseId,
+          sourceMode: "transcript",
+          sourceText: cleanSource,
+          questionCount,
+          questionFormat,
+          optionsCount,
+          difficulty,
+          diacriticsMode,
+          defaultPoints,
+          focusInstructions: focusInstructions.trim() || undefined,
+          suggestTitle: true,
+        }),
+      });
+      const aiJson = (await aiRes.json()) as {
+        error?: string;
+        suggestedTitleAr?: string;
+        suggestedTitleEn?: string;
+        questions?: StudioQuestion[];
+      };
+      if (!aiRes.ok) {
+        setErrorBanner(aiJson.error ?? "تعذر توليد الأسئلة بالذكاء الاصطناعي.");
+        return;
+      }
+
+      const generatedQuestions = Array.isArray(aiJson.questions) ? aiJson.questions : [];
+      const finalTitle = aiJson.suggestedTitleAr?.trim() || titleDefault;
+
+      // 3. حفظ الأسئلة المولّدة في الاختبار إن أمكن
+      if (generatedQuestions.length > 0) {
+        await fetch(`/api/admin/exams/${createdId}/questions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            titleAr: finalTitle,
+            questions: generatedQuestions.map((q, index) => ({
+              orderIndex: index,
+              questionTextAr: q.questionTextAr ?? "",
+              questionTextEn: q.questionTextEn,
+              points: q.points ?? defaultPoints,
+              explanationAr: q.explanationAr ?? q.explanation,
+              options: normalizeOptions(q),
+            })),
+          }),
+        }).catch(() => null);
+      }
+
+      // 4. ربط الاختبار بالجلسة الحضورية إن وُجدت
+      if (sessionId) {
+        await fetch(`/api/admin/attendance/sessions/${sessionId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ examId: createdId }),
+        }).catch(() => null);
+      }
+
+      setExamId(createdId);
+      const immediatePreview: StudioExamData = {
+        id: createdId,
+        titleAr: finalTitle,
+        titleEn: aiJson.suggestedTitleEn,
+        passingScorePercentage: editPassingScore || 60,
+        maxAttempts: editMaxAttempts || 1,
+        questions: generatedQuestions,
+      };
+      setExamData(immediatePreview);
+      setEditTitle(finalTitle);
+      setStatusBanner("تم انشاء الاختبار");
+      onExamCreated?.(createdId, "تم انشاء الاختبار");
+
+      await fetchExamById(createdId, finalTitle);
+    } finally {
+      setGenerating(false);
+    }
+  }
+
+  async function handleSaveSettings() {
+    if (!examId) return;
+    setSavingSettings(true);
+    setErrorBanner(null);
+    try {
+      const res = await fetch(`/api/admin/exams/${examId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          titleAr: editTitle.trim() || "اختبار الحصة الحضورية",
+          passingScorePercentage: editPassingScore,
+          maxAttempts: editMaxAttempts,
+        }),
+      });
+      if (!res.ok) {
+        setErrorBanner("تعذر حفظ إعدادات الاختبار.");
+        return;
+      }
+      setStatusBanner("تم حفظ إعدادات الاختبار.");
+      await fetchExamById(examId, editTitle);
+    } finally {
+      setSavingSettings(false);
+    }
+  }
+
+  const questions = examData?.questions ?? [];
+
+  return (
+    <div dir="rtl" className="space-y-5">
+      {/* بطاقة إعدادات وتوليد الاختبار المضمّنة */}
+      <div className="rounded-2xl border border-emerald-500/30 bg-[#0b1116] overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
+          <div>
+            <div className="text-sm font-bold text-emerald-300">
+              قائمة توليد اختبارات الدروس الحضورية
+            </div>
+            <div className="text-xs text-slate-400">
+              ضبط الصيغة، الخيارات، الصعوبة، التشكيل، والدرجات ثم التوليد والعرض في نفس الصفحة.
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={generating}
+              onClick={() => void handleGenerateExam()}
+              className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-60"
+            >
+              {generating ? "جاري توليد الاختبار..." : "توليد اختبار مستقل بالذكاء الاصطناعي"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setStudioOpen((prev) => !prev)}
+              className="rounded-xl border border-slate-700 bg-[#111922] px-3.5 py-2 text-xs text-slate-200 hover:border-slate-500"
+            >
+              {studioOpen ? "إخفاء الإعدادات" : "إظهار الإعدادات"}
+            </button>
+          </div>
+        </div>
+
+        {studioOpen ? (
+          <div className="p-5 space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+              <label className="space-y-1 text-xs text-slate-300">
+                <span>عدد الأسئلة</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={30}
+                  value={questionCount}
+                  onChange={(e) => setQuestionCount(Math.max(1, Number(e.target.value) || 8))}
+                  className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+                />
+              </label>
+
+              <label className="space-y-1 text-xs text-slate-300">
+                <span>صيغة الأسئلة</span>
+                <select
+                  value={questionFormat}
+                  onChange={(e) =>
+                    setQuestionFormat(e.target.value as "mcq" | "mixed" | "true_false")
+                  }
+                  className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+                >
+                  <option value="mixed">متنوع (اختيار + صواب/خطأ)</option>
+                  <option value="mcq">اختيار من متعدد فقط</option>
+                  <option value="true_false">صواب وخطأ فقط</option>
+                </select>
+              </label>
+
+              <label className="space-y-1 text-xs text-slate-300">
+                <span>عدد الخيارات</span>
+                <select
+                  value={optionsCount}
+                  onChange={(e) => setOptionsCount(Number(e.target.value) || 4)}
+                  className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+                >
+                  <option value={3}>3 خيارات</option>
+                  <option value={4}>4 خيارات (الافتراضي)</option>
+                  <option value={5}>5 خيارات</option>
+                </select>
+              </label>
+
+              <label className="space-y-1 text-xs text-slate-300">
+                <span>مستوى الصعوبة</span>
+                <select
+                  value={difficulty}
+                  onChange={(e) =>
+                    setDifficulty(e.target.value as "easy" | "medium" | "hard")
+                  }
+                  className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+                >
+                  <option value="easy">سهل</option>
+                  <option value="medium">متوسط</option>
+                  <option value="hard">متقدم</option>
+                </select>
+              </label>
+
+              <label className="space-y-1 text-xs text-slate-300">
+                <span>الضبط بالشكل</span>
+                <select
+                  value={diacriticsMode}
+                  onChange={(e) =>
+                    setDiacriticsMode(e.target.value as "none" | "light" | "full")
+                  }
+                  className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+                >
+                  <option value="full">ضبط كامل</option>
+                  <option value="light">ضبط خفيف عند اللبس</option>
+                  <option value="none">بدون تشكيل</option>
+                </select>
+              </label>
+
+              <label className="space-y-1 text-xs text-slate-300">
+                <span>درجة السؤال</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={defaultPoints}
+                  onChange={(e) => setDefaultPoints(Math.max(1, Number(e.target.value) || 1))}
+                  className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+                />
+              </label>
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2 text-xs text-slate-400">
+                <span>اختصارات العدد:</span>
+                {[5, 10, 15, 20].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setQuestionCount(n)}
+                    className={`rounded-lg border px-2.5 py-1 ${
+                      questionCount === n
+                        ? "border-emerald-400 bg-emerald-500/20 text-emerald-200"
+                        : "border-slate-700 bg-[#111922] text-slate-300 hover:border-slate-500"
+                    }`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                value={focusInstructions}
+                onChange={(e) => setFocusInstructions(e.target.value)}
+                placeholder="تعليمات تركيز إضافية (اختياري)..."
+                className="min-w-[240px] flex-1 rounded-xl border border-slate-700 bg-[#111922] px-3.5 py-2 text-sm text-white outline-none focus:border-emerald-400"
+              />
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      {/* رسالة الحالة الوحيدة المطلوبة عند الإنشاء */}
+      {statusBanner ? (
+        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm font-bold text-emerald-200">
+          {statusBanner}
+        </div>
+      ) : null}
+
+      {errorBanner ? (
+        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+          {errorBanner}
+        </div>
+      ) : null}
+
+      {/* عرض الأسئلة المولّدة وإعدادات الاختبار مباشرة في الصفحة */}
+      {examId ? (
+        <section className="rounded-2xl border border-emerald-500/30 bg-[#111922] p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+            <div>
+              <h3 className="text-lg font-bold text-white">
+                {examData?.titleAr ?? "اختبار الحصة الحضورية"}
+              </h3>
+              <p className="text-xs text-slate-400">
+                عدد الأسئلة المعروضة: {questions.length}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void fetchExamById(examId, examData?.titleAr)}
+              className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
+            >
+              تحديث الأسئلة
+            </button>
+          </div>
+
+          {loadingExam && questions.length === 0 ? (
+            <p className="py-6 text-center text-sm text-slate-400">جاري تحميل الأسئلة...</p>
+          ) : questions.length === 0 ? (
+            <p className="py-4 text-center text-sm text-slate-400">
+              لم تُرجع خدمة التوليد أسئلة بعد. اضغط «تحديث الأسئلة» أو أعد التوليد.
+            </p>
+          ) : (
+            <div className="space-y-4">
+              {questions.map((q, idx) => {
+                const opts = normalizeOptions(q);
+                const explanation = q.explanationAr ?? q.explanation;
+                return (
+                  <div
+                    key={q.id ?? idx}
+                    className="rounded-2xl border border-emerald-500/25 bg-[#0b1116] p-5 space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-3 text-xs text-emerald-300">
+                      <span className="font-bold">السؤال {idx + 1}</span>
+                      <span className="rounded-lg border border-slate-700 bg-[#111922] px-2.5 py-1 text-slate-200">
+                        الدرجة: {q.points ?? defaultPoints}
+                      </span>
+                    </div>
+                    <div className="rounded-xl border border-slate-800 bg-[#111922] px-4 py-3 text-sm font-semibold text-white">
+                      {q.questionTextAr ?? "سؤال بدون نص"}
+                    </div>
+                    {opts.length > 0 ? (
+                      <div className="space-y-2">
+                        {opts.map((opt, optIdx) => (
+                          <div
+                            key={optIdx}
+                            className={`flex items-center gap-3 rounded-xl border px-4 py-2.5 text-sm ${
+                              opt.isCorrect
+                                ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-200"
+                                : "border-slate-800 bg-[#111922] text-slate-300"
+                            }`}
+                          >
+                            <span
+                              className={`h-3.5 w-3.5 rounded-full border ${
+                                opt.isCorrect
+                                  ? "border-emerald-400 bg-emerald-400"
+                                  : "border-slate-500"
+                              }`}
+                            />
+                            <span className="flex-1">{opt.label}</span>
+                            {opt.isCorrect ? (
+                              <span className="text-xs text-emerald-300">إجابة صحيحة</span>
+                            ) : null}
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                    {explanation ? (
+                      <div className="rounded-xl border border-slate-800 bg-[#111922]/80 px-4 py-2.5 text-xs text-amber-200/90">
+                        التوضيح: {explanation}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="rounded-2xl border border-slate-800 bg-[#0b1116] p-5 space-y-4">
+            <div className="text-sm font-bold text-emerald-300">إعدادات الاختبار</div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="space-y-1 text-xs text-slate-300">
+                <span>عنوان الاختبار</span>
+                <input
+                  type="text"
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+                />
+              </label>
+              <label className="space-y-1 text-xs text-slate-300">
+                <span>نسبة النجاح (%)</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={editPassingScore}
+                  onChange={(e) => setEditPassingScore(Number(e.target.value) || 0)}
+                  className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+                />
+              </label>
+              <label className="space-y-1 text-xs text-slate-300">
+                <span>الحد الأقصى للمحاولات</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={editMaxAttempts}
+                  onChange={(e) => setEditMaxAttempts(Number(e.target.value) || 1)}
+                  className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+                />
+              </label>
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                disabled={savingSettings}
+                onClick={() => void handleSaveSettings()}
+                className="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
+              >
+                {savingSettings ? "جاري الحفظ..." : "حفظ الإعدادات"}
+              </button>
+            </div>
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+}
