@@ -113,7 +113,7 @@ export async function POST(request: Request) {
     attendanceVerifiedCount = currentUser?.attendanceVerifiedCount ?? 1;
   }
 
-  let exam = matched.exams[0] ?? null;
+  let exam: { id: string; titleAr: string } | null = matched.exams[0] ?? null;
   if (!exam && matched.standaloneExamId) {
     exam = await prisma.exam.findUnique({
       where: { id: matched.standaloneExamId },

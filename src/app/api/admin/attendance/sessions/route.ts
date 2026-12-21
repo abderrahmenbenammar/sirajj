@@ -88,10 +88,7 @@ export async function POST(request: Request) {
   });
 
   if (examId) {
-    await prisma.exam.updateMany({
-      where: { id: examId },
-      data: { attendanceSessionId: created.id },
-    });
+    // Linked via standaloneExamId on AttendanceSession
   }
 
   return NextResponse.json({ session: created, code: rawCode }, { status: 201 });
