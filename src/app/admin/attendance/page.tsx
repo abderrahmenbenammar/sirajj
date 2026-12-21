@@ -447,7 +447,7 @@ export default function AdminAttendancePage() {
 
             {examId ? (
               <Link
-                href={`/admin/exams/${examId}`}
+                href={`/admin/exams?examId=${examId}`}
                 className="rounded-xl border border-emerald-500/40 px-4 py-2 text-sm text-emerald-300 hover:bg-emerald-500/10"
               >
                 فتح الاختبار للمراجعة والتعديل
