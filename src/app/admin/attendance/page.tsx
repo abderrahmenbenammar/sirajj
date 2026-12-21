@@ -427,13 +427,32 @@ export default function AdminAttendancePage() {
           suggestTitle: false,
         }),
       });
-      const aiData = (await aiRes.json()) as { error?: string; count?: number };
+      const aiData = (await aiRes.json()) as {
+        error?: string;
+        count?: number;
+        suggestedTitleAr?: string;
+        suggestedTitleEn?: string;
+        questions?: ExamPreviewQuestion[];
+      };
       if (!aiRes.ok) {
         setMessage(aiData.error ?? "تعذر توليد الأسئلة بالذكاء الاصطناعي.");
         return;
       }
 
       setExamId(createdExam.id);
+      const generatedList = Array.isArray(aiData.questions) ? aiData.questions : [];
+      if (generatedList.length > 0) {
+        const directTitle = aiData.suggestedTitleAr?.trim() || "الاختبار المولّد للمجلس";
+        setExamPreview({
+          id: createdExam.id,
+          titleAr: directTitle,
+          titleEn: aiData.suggestedTitleEn,
+          passingScorePercentage: editPassingScore || 60,
+          maxAttempts: editMaxAttempts || 1,
+          questions: generatedList,
+        });
+        setEditExamTitle(directTitle);
+      }
       void handleOpenExamModal(createdExam.id);
       if (selectedId) {
         await fetch(`/api/admin/attendance/sessions/${selectedId}`, {
@@ -448,7 +467,7 @@ export default function AdminAttendancePage() {
       }
 
       await Promise.all([loadOptions(), loadSessions()]);
-      setMessage(`تم توليد ${aiData.count ?? questionCount} سؤالًا وربط الاختبار المستقل بالجلسة بنجاح.`);
+      setMessage("تم انشاء الاختبار");
     } finally {
       setAiLoading(false);
     }
