@@ -191,7 +191,7 @@ export default function AttendanceExamStudio({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           courseId,
-          sourceMode: "transcript",
+          sourceMode: "text",
           sourceText: cleanSource,
           questionCount,
           questionFormat,
