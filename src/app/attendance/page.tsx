@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { Eye, EyeOff } from "lucide-react";
 
 type VerifyResponse = {
   verified: boolean;
@@ -25,6 +26,7 @@ type VerifyResponse = {
 
 export default function AttendancePage() {
   const [code, setCode] = useState("");
+  const [showCode, setShowCode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<VerifyResponse | null>(null);
@@ -94,17 +96,28 @@ export default function AttendancePage() {
             >
               رمز الجلسة الحضوري
             </label>
-            <input
-              id="attendance-code"
-              type="text"
-              dir="ltr"
-              autoComplete="off"
-              maxLength={12}
-              value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
-              placeholder="A7K9P2"
-              className="w-full rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-3 text-center font-mono text-xl tracking-[0.35em] text-emerald-300 outline-none transition focus:border-emerald-400"
-            />
+            <div className="relative">
+              <input
+                id="attendance-code"
+                type={showCode ? "text" : "password"}
+                dir="ltr"
+                autoComplete="off"
+                maxLength={12}
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                placeholder="******"
+                className="w-full rounded-xl border border-slate-700 bg-[#0b1116] px-12 py-3 text-center font-mono text-xl tracking-[0.35em] text-emerald-300 outline-none transition focus:border-emerald-400 placeholder:text-slate-500"
+              />
+              <button
+                type="button"
+                onClick={() => setShowCode((prev) => !prev)}
+                aria-label={showCode ? "إخفاء الرمز" : "إظهار الرمز"}
+                title={showCode ? "إخفاء الرمز" : "إظهار الرمز"}
+                className="absolute inset-y-0 left-3 flex items-center text-slate-400 transition hover:text-emerald-300"
+              >
+                {showCode ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+              </button>
+            </div>
           </div>
 
           <button
