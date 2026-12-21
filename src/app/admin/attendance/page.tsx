@@ -82,6 +82,13 @@ export default function AdminAttendancePage() {
   const [durationMinutes, setDurationMinutes] = useState(20);
   const [transcriptText, setTranscriptText] = useState("");
   const [questionCount, setQuestionCount] = useState(8);
+  const [aiStudioOpen, setAiStudioOpen] = useState(true);
+  const [questionFormat, setQuestionFormat] = useState<"mcq" | "mixed" | "true_false">("mixed");
+  const [optionsCount, setOptionsCount] = useState(4);
+  const [difficulty, setDifficulty] = useState<"easy" | "medium" | "hard">("medium");
+  const [diacriticsMode, setDiacriticsMode] = useState<"none" | "light" | "full">("full");
+  const [defaultPoints, setDefaultPoints] = useState(1);
+  const [focusInstructions, setFocusInstructions] = useState("");
   const [showQr, setShowQr] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
 
@@ -381,14 +388,17 @@ export default function AdminAttendancePage() {
           sourceMode: "text",
           sourceText: transcriptText,
           questionCount,
-          questionFormat: "mixed",
-          difficulty: "medium",
-          diacriticsMode: "full",
+          questionFormat,
+          difficulty,
+          diacriticsMode,
           questionStyles: ["recall", "comprehension"],
           strictSourceOnly: true,
           qualityReview: true,
           includeExplanation: true,
           shuffleOptions: true,
+          optionsCount,
+          defaultPoints,
+          focusInstructions,
           suggestTitle: false,
         }),
       });
@@ -567,6 +577,118 @@ export default function AdminAttendancePage() {
               >
                 عرض الاختبار للمراجعة
               </button>
+            ) : null}
+          </div>
+          <div className="rounded-2xl border border-emerald-500/25 bg-[#0b1116] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setAiStudioOpen((prev) => !prev)}
+              className="flex w-full items-center justify-between px-5 py-4 text-right hover:bg-slate-900/50"
+            >
+              <div>
+                <div className="text-sm font-bold text-emerald-300">إنشاء اختبار حضوري بالذكاء الاصطناعي</div>
+                <div className="text-xs text-slate-400">
+                  توليد أسئلة اختبار مرتبطة بالمجلس مع ضبط الصيغة، الصعوبة، الضبط بالشكل، والدرجات في نفس الصفحة.
+                </div>
+              </div>
+              <span className="text-xs text-emerald-300">{aiStudioOpen ? "إخفاء" : "إظهار"}</span>
+            </button>
+
+            {aiStudioOpen ? (
+              <div className="border-t border-slate-800 p-5 space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                  <label className="space-y-1 text-xs text-slate-300">
+                    <span>صيغة الأسئلة</span>
+                    <select
+                      value={questionFormat}
+                      onChange={(e) => setQuestionFormat(e.target.value as "mcq" | "mixed" | "true_false")}
+                      className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+                    >
+                      <option value="mixed">متنوع (اختيار + صواب/خطأ)</option>
+                      <option value="mcq">اختيار من متعدد فقط</option>
+                      <option value="true_false">صواب وخطأ فقط</option>
+                    </select>
+                  </label>
+
+                  <label className="space-y-1 text-xs text-slate-300">
+                    <span>عدد الخيارات</span>
+                    <select
+                      value={optionsCount}
+                      onChange={(e) => setOptionsCount(Number(e.target.value) || 4)}
+                      className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+                    >
+                      <option value={3}>3 خيارات</option>
+                      <option value={4}>4 خيارات (الافتراضي)</option>
+                      <option value={5}>5 خيارات</option>
+                    </select>
+                  </label>
+
+                  <label className="space-y-1 text-xs text-slate-300">
+                    <span>مستوى الصعوبة</span>
+                    <select
+                      value={difficulty}
+                      onChange={(e) => setDifficulty(e.target.value as "easy" | "medium" | "hard")}
+                      className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+                    >
+                      <option value="easy">سهل</option>
+                      <option value="medium">متوسط</option>
+                      <option value="hard">متقدم</option>
+                    </select>
+                  </label>
+
+                  <label className="space-y-1 text-xs text-slate-300">
+                    <span>الضبط بالشكل</span>
+                    <select
+                      value={diacriticsMode}
+                      onChange={(e) => setDiacriticsMode(e.target.value as "none" | "light" | "full")}
+                      className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+                    >
+                      <option value="full">ضبط كامل</option>
+                      <option value="light">ضبط خفيف عند اللبس</option>
+                      <option value="none">بدون تشكيل</option>
+                    </select>
+                  </label>
+
+                  <label className="space-y-1 text-xs text-slate-300">
+                    <span>درجة السؤال</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={defaultPoints}
+                      onChange={(e) => setDefaultPoints(Number(e.target.value) || 1)}
+                      className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+                    />
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-xs text-slate-400">
+                    <span>اختصارات العدد:</span>
+                    {[5, 10, 15, 20].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setQuestionCount(n)}
+                        className={`rounded-lg border px-2.5 py-1 ${
+                          questionCount === n
+                            ? "border-emerald-400 bg-emerald-500/20 text-emerald-200"
+                            : "border-slate-700 bg-[#111922] text-slate-300 hover:border-slate-500"
+                        }`}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="text"
+                    value={focusInstructions}
+                    onChange={(e) => setFocusInstructions(e.target.value)}
+                    placeholder="تعليمات تركيز إضافية (اختياري)..."
+                    className="min-w-[240px] flex-1 rounded-xl border border-slate-700 bg-[#111922] px-3.5 py-2 text-sm text-white outline-none focus:border-emerald-400"
+                  />
+                </div>
+              </div>
             ) : null}
           </div>
         </section>
