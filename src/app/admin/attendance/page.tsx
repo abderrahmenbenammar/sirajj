@@ -142,7 +142,7 @@ export default function AdminAttendancePage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          courseId: courseId.trim(),
+          courseId: (courseId || courses[0]?.id || "").trim(),
           examId: examId.trim() || null,
           transcriptText: transcriptText.trim() || null,
           title: title.trim(),

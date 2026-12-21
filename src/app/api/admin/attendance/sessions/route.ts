@@ -49,9 +49,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "INVALID_JSON" }, { status: 400 });
   }
 
-  const courseId = (body.courseId ?? "").trim();
-  const title = (body.title ?? "").trim();
-  if (!courseId || !title) {
+  const title = (body.title ?? "").trim(); if (!title) {
     return NextResponse.json({ error: "MISSING_FIELDS" }, { status: 400 });
   }
 
