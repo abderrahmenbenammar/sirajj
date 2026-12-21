@@ -484,7 +484,7 @@ export default function AttendanceExamStudio({
       ) : null}
 
       {/* عرض الأسئلة المولّدة وإعدادات الاختبار مباشرة في الصفحة */}
-      {examId ? (
+      {examId && (loadingExam || questions.length > 0) ? (
         <section className="rounded-2xl border border-emerald-500/30 bg-[#111922] p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
             <div>
@@ -566,8 +566,7 @@ export default function AttendanceExamStudio({
             </div>
           )}
 
-          <div className="rounded-2xl border border-slate-800 bg-[#0b1116] p-5 space-y-4">
-            <div className="text-sm font-bold text-emerald-300">إعدادات الاختبار</div>
+          {questions.length > 0 ? (<div className="rounded-2xl border border-slate-800 bg-[#0b1116] p-5 space-y-4"><div className="text-sm font-bold text-emerald-300">إعدادات الاختبار</div>
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="space-y-1 text-xs text-slate-300">
                 <span>عنوان الاختبار</span>
@@ -611,7 +610,7 @@ export default function AttendanceExamStudio({
                 {savingSettings ? "جاري الحفظ..." : "حفظ الإعدادات"}
               </button>
             </div>
-          </div>
+          </div>) : null}
         </section>
       ) : null}
     </div>
