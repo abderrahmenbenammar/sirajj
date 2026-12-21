@@ -1,0 +1,395 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+
+type ReportOption = { id: string; optionTextAr: string; isCorrect: boolean };
+type ReportQuestion = {
+  id: string;
+  orderIndex: number;
+  questionTextAr: string;
+  points: number;
+  options: ReportOption[];
+};
+type ReportAnswer = {
+  id: string;
+  questionId: string;
+  selectedOptionId: string;
+  selectedOptionTextAr: string;
+  isCorrect: boolean;
+};
+type ReportRecord = {
+  id: string;
+  studentId: string;
+  fullName: string | null;
+  email: string | null;
+  status: string;
+  method: string;
+  verifiedAt: string;
+  latestAttempt: {
+    id: string;
+    attemptNumber: number;
+    score: number;
+    scorePercentage: number;
+    status: string;
+    startedAt: string;
+    submittedAt: string | null;
+    answers: ReportAnswer[];
+  } | null;
+};
+type ReportPayload = {
+  session: {
+    id: string;
+    title: string;
+    courseTitleAr: string;
+    createdAt: string;
+    expiresAt: string;
+    isOpen: boolean;
+    standaloneExamId: string | null;
+  };
+  exam: {
+    id: string;
+    titleAr: string;
+    passingScorePercentage: number;
+    maxAttempts: number;
+    totalPoints: number;
+    questions: ReportQuestion[];
+  } | null;
+  records: ReportRecord[];
+};
+
+function escapeCsvCell(value: unknown): string {
+  const s = String(value ?? "");
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+export default function AttendanceSessionReportPage() {
+  const params = useParams<{ sessionId: string }>();
+  const sessionId = params?.sessionId ?? "";
+
+  const [data, setData] = useState<ReportPayload | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [draftCorrections, setDraftCorrections] = useState<Record<string, boolean>>({});
+
+  const loadReport = useCallback(async () => {
+    if (!sessionId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/attendance/sessions/${sessionId}/report`, {
+        cache: "no-store",
+      });
+      const json = (await res.json().catch(() => ({}))) as ReportPayload & { error?: string };
+      if (!res.ok) {
+        setError(json.error ?? "تعذر تحميل كشف الحضور.");
+        return;
+      }
+      setData(json);
+      const initialMap: Record<string, boolean> = {};
+      for (const r of json.records) {
+        for (const a of r.latestAttempt?.answers ?? []) {
+          initialMap[a.id] = a.isCorrect;
+        }
+      }
+      setDraftCorrections(initialMap);
+    } catch {
+      setError("حدث خطأ أثناء الاتصال بالخادم.");
+    } finally {
+      setLoading(false);
+    }
+  }, [sessionId]);
+
+  useEffect(() => {
+    void loadReport();
+  }, [loadReport]);
+
+  async function handleSaveStudentAnswers(record: ReportRecord) {
+    const attempt = record.latestAttempt;
+    if (!attempt) return;
+    setSavingId(record.id);
+    setNotice(null);
+    setError(null);
+    try {
+      const updates = attempt.answers.map((a) => ({
+        answerId: a.id,
+        isCorrect: draftCorrections[a.id] ?? a.isCorrect,
+      }));
+      const res = await fetch(`/api/admin/attendance/sessions/${sessionId}/report`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ attemptId: attempt.id, updates }),
+      });
+      if (!res.ok) {
+        const j = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(j.error ?? "تعذر حفظ الإجابات.");
+      }
+      setNotice(`تم حفظ تصحيح إجابات الطالب: ${record.fullName ?? record.email ?? record.studentId}`);
+      await loadReport();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر حفظ التعديلات.");
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  function exportCsv() {
+    if (!data) return;
+    const questions = data.exam?.questions ?? [];
+    const header = [
+      "اسم الطالب",
+      "البريد الإلكتروني",
+      "حالة الحضور",
+      "طريقة التحقق",
+      "وقت الحضور",
+      "الدرجة",
+      "النسبة المئوية",
+      ...questions.flatMap((q, i) => [
+        `س${i + 1}: ${q.questionTextAr}`,
+        `حالة س${i + 1}`,
+      ]),
+    ];
+
+    const rows = data.records.map((r) => {
+      const answersMap = new Map(
+        (r.latestAttempt?.answers ?? []).map((a) => [a.questionId, a])
+      );
+      return [
+        r.fullName ?? "",
+        r.email ?? "",
+        r.status,
+        r.method,
+        new Date(r.verifiedAt).toLocaleString("ar-DZ"),
+        r.latestAttempt ? `${r.latestAttempt.score}/${data.exam?.totalPoints ?? 0}` : "لم يؤد الاختبار",
+        r.latestAttempt ? `${r.latestAttempt.scorePercentage}%` : "",
+        ...questions.flatMap((q) => {
+          const ans = answersMap.get(q.id);
+          if (!ans) return ["—", "لم يجب"];
+          const isOk = draftCorrections[ans.id] ?? ans.isCorrect;
+          return [ans.selectedOptionTextAr, isOk ? "صحيحة" : "خاطئة"];
+        }),
+      ];
+    });
+
+    const csv =
+      "\uFEFF" +
+      [header, ...rows].map((row) => row.map(escapeCsvCell).join(",")).join("\r\n");
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `attendance-report-${data.session.id.slice(0, 8)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportJson() {
+    if (!data) return;
+    const blob = new Blob([JSON.stringify(data, null, 2)], {
+      type: "application/json;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `attendance-report-${data.session.id.slice(0, 8)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <div dir="rtl" className="min-h-screen bg-[#070b10] text-slate-100 p-6 md:p-10">
+      <div className="mx-auto max-w-6xl space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
+          <Link
+            href="/admin/attendance"
+            className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+          >
+            ← العودة لإدارة الحضور
+          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={exportCsv}
+              disabled={!data}
+              className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+            >
+              تصدير Excel (CSV)
+            </button>
+            <button
+              type="button"
+              onClick={exportJson}
+              disabled={!data}
+              className="rounded-xl border border-sky-500/40 bg-sky-500/10 px-4 py-2 text-xs font-semibold text-sky-200 hover:bg-sky-500/20 disabled:opacity-50"
+            >
+              تصدير JSON
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              disabled={!data}
+              className="rounded-xl border border-slate-600 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-700 disabled:opacity-50"
+            >
+              طباعة / PDF
+            </button>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="rounded-2xl border border-slate-800 bg-[#111922] p-8 text-center text-sm text-slate-400">
+            جاري تحميل تفاصيل كشف الحضور...
+          </div>
+        ) : error ? (
+          <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-6 text-sm text-rose-200">
+            {error}
+          </div>
+        ) : data ? (
+          <>
+            <div className="rounded-2xl border border-slate-800 bg-[#111922] p-6 space-y-2">
+              <div className="text-xs font-semibold text-emerald-400">
+                {data.session.courseTitleAr}
+              </div>
+              <h1 className="text-2xl font-bold text-white">
+                كشف الحضور التفصيلي: {data.session.title}
+              </h1>
+              <div className="flex flex-wrap gap-4 text-xs text-slate-400">
+                <span>عدد الحاضرين: {data.records.length}</span>
+                {data.exam ? (
+                  <>
+                    <span>الاختبار: {data.exam.titleAr}</span>
+                    <span>عدد الأسئلة: {data.exam.questions.length}</span>
+                    <span>العلامة الكاملة: {data.exam.totalPoints}</span>
+                  </>
+                ) : (
+                  <span>لا يوجد اختبار مرتبط بهذه الجلسة</span>
+                )}
+              </div>
+            </div>
+
+            {notice ? (
+              <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-xs font-semibold text-emerald-200 print:hidden">
+                {notice}
+              </div>
+            ) : null}
+
+            {data.records.length === 0 ? (
+              <div className="rounded-2xl border border-slate-800 bg-[#111922] p-8 text-center text-sm text-slate-400">
+                لم يوثّق أي طالب حضوره في هذه الجلسة بعد.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {data.records.map((r) => {
+                  const attempt = r.latestAttempt;
+                  const answersMap = new Map(
+                    (attempt?.answers ?? []).map((a) => [a.questionId, a])
+                  );
+                  return (
+                    <div
+                      key={r.id}
+                      className="rounded-2xl border border-slate-800 bg-[#111922] p-5 space-y-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+                        <div>
+                          <div className="text-base font-bold text-white">
+                            {r.fullName ?? r.email ?? r.studentId}
+                          </div>
+                          <div className="text-xs text-slate-400">
+                            {r.email ?? ""} • {new Date(r.verifiedAt).toLocaleString("ar-DZ")} • طريقة التحقق: {r.method}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+                            حضور مؤكد ({r.status})
+                          </span>
+                          {attempt ? (
+                            <>
+                              <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 text-xs font-semibold text-sky-200">
+                                الدرجة: {attempt.score} / {data.exam?.totalPoints ?? 0} ({attempt.scorePercentage}%)
+                              </span>
+                              <button
+                                type="button"
+                                disabled={savingId === r.id}
+                                onClick={() => void handleSaveStudentAnswers(r)}
+                                className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 print:hidden"
+                              >
+                                {savingId === r.id ? "جاري الحفظ..." : "حفظ الإجابات"}
+                              </button>
+                            </>
+                          ) : (
+                            <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-200">
+                              لم يؤد الاختبار بعد
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {data.exam && attempt ? (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-right text-xs">
+                            <thead>
+                              <tr className="border-b border-slate-800 text-slate-400">
+                                <th className="py-2 pl-3">#</th>
+                                <th className="py-2 pl-3">السؤال</th>
+                                <th className="py-2 pl-3">إجابة الطالب</th>
+                                <th className="py-2 pl-3">الإجابة الصحيحة</th>
+                                <th className="py-2">التصحيح</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-800/70">
+                              {data.exam.questions.map((q, idx) => {
+                                const ans = answersMap.get(q.id);
+                                const correctOpt = q.options.find((o) => o.isCorrect);
+                                const isOk = ans ? (draftCorrections[ans.id] ?? ans.isCorrect) : false;
+                                return (
+                                  <tr key={q.id}>
+                                    <td className="py-2.5 pl-3 text-slate-400">{idx + 1}</td>
+                                    <td className="py-2.5 pl-3 text-slate-100">{q.questionTextAr}</td>
+                                    <td className="py-2.5 pl-3 text-slate-200">
+                                      {ans ? ans.selectedOptionTextAr : "لم يجب"}
+                                    </td>
+                                    <td className="py-2.5 pl-3 text-emerald-300">
+                                      {correctOpt?.optionTextAr ?? "—"}
+                                    </td>
+                                    <td className="py-2.5">
+                                      {ans ? (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setDraftCorrections((prev) => ({
+                                              ...prev,
+                                              [ans.id]: !(prev[ans.id] ?? ans.isCorrect),
+                                            }))
+                                          }
+                                          className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
+                                            isOk
+                                              ? "border border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                                              : "border border-rose-500/40 bg-rose-500/15 text-rose-300"
+                                          }`}
+                                        >
+                                          {isOk ? "صحيحة ✓" : "خاطئة ✗"}
+                                        </button>
+                                      ) : (
+                                        <span className="text-slate-500">—</span>
+                                      )}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        ) : null}
+      </div>
+    </div>
+  );
+}

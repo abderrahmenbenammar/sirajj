@@ -631,7 +631,7 @@ async function handleSaveTranscript() {
           </div>
 
           <div className="rounded-2xl border border-slate-800 bg-[#111922] p-6 space-y-3">
-            <h2 className="text-lg font-semibold text-white">كشف الحضور ونشاط الطلاب</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold text-white">كشف الحضور ونشاط الطلاب</h2>{selectedId ? (<a href={`/admin/attendance/${selectedId}/report`} className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500">فتح كشف الحضور الكامل</a>) : null}</div>
             {!selectedId ? (
               <p className="text-sm text-slate-400">اختر جلسة لعرض الطلاب الموثّقين.</p>
             ) : records.length === 0 ? (
