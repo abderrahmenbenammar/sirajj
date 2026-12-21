@@ -49,6 +49,7 @@ export default function Navbar() {
   const navLinks: { href: string; label: string; matchPrefix?: boolean }[] = [
     { href: "/", label: t("الرئيسية", "Home") },
     { href: "/courses", label: t("الدورات", "Courses") },
+    { href: "/attendance", label: t("الدروس الحضورية", "Attendance"), matchPrefix: true },
     { href: "/paths", label: t("المسارات", "Paths") },
     { href: "/library", label: t("المكتبة", "Library") },
     { href: "/dashboard/mutoon", label: t("الحفظ والتسميع", "Memorization"), matchPrefix: true },
@@ -115,6 +116,11 @@ export default function Navbar() {
                     }`}
                   >
                     {link.label}
+                    {link.href === "/attendance" && (
+                      <span className="mr-1.5 inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        {t("مجلس خاص", "Special")}
+                      </span>
+                    )}
                   </Link>
                 );
               })}
@@ -254,6 +260,11 @@ export default function Navbar() {
                     }`}
                   >
                     {link.label}
+                    {link.href === "/attendance" && (
+                      <span className="mr-1.5 inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        {t("مجلس خاص", "Special")}
+                      </span>
+                    )}
                   </Link>
                 );
               })}
