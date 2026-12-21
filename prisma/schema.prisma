@@ -28,6 +28,7 @@ model User {
   themePreference   String   @default("light") @map("theme_preference")
   profileVisibility String   @default("public") @map("profile_visibility")
   notificationSoundEnabled Boolean @default(true) @map("notification_sound_enabled")
+  attendanceVerifiedCount  Int     @default(0) @map("attendance_verified_count")
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -631,6 +632,8 @@ model AttendanceSession {
   codeHash    String             @map("code_hash") @db.VarChar(128)
   expiresAt   DateTime           @map("expires_at") @db.Timestamptz(6)
   isOpen      Boolean            @default(true) @map("is_open")
+  standaloneExamId String? @map("standalone_exam_id") @db.Uuid
+  transcriptText   String? @map("transcript_text")
   createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
   records     AttendanceRecord[]
