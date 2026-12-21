@@ -39,6 +39,7 @@ export async function POST(request: Request) {
       title: true,
       courseId: true,
       lessonId: true,
+      standaloneExamId: true,
       codeHash: true,
       expiresAt: true,
       exams: {
@@ -60,6 +61,16 @@ export async function POST(request: Request) {
     request.headers.get("x-forwarded-for") ?? request.headers.get("x-real-ip")
   );
   const userAgent = sanitizeUserAgent(request.headers.get("user-agent"));
+
+  const existingRecord = await prisma.attendanceRecord.findUnique({
+    where: {
+      sessionId_studentId: {
+        sessionId: matched.id,
+        studentId: userId,
+      },
+    },
+    select: { id: true },
+  });
 
   const record = await prisma.attendanceRecord.upsert({
     where: {
@@ -86,16 +97,42 @@ export async function POST(request: Request) {
     select: { id: true, status: true, verifiedAt: true },
   });
 
+  let attendanceVerifiedCount: number;
+  if (!existingRecord) {
+    const updatedUser = await prisma.user.update({
+      where: { id: userId },
+      data: { attendanceVerifiedCount: { increment: 1 } },
+      select: { attendanceVerifiedCount: true },
+    });
+    attendanceVerifiedCount = updatedUser.attendanceVerifiedCount;
+  } else {
+    const currentUser = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { attendanceVerifiedCount: true },
+    });
+    attendanceVerifiedCount = currentUser?.attendanceVerifiedCount ?? 1;
+  }
+
+  let exam = matched.exams[0] ?? null;
+  if (!exam && matched.standaloneExamId) {
+    exam = await prisma.exam.findUnique({
+      where: { id: matched.standaloneExamId },
+      select: { id: true, titleAr: true },
+    });
+  }
+
   return NextResponse.json({
     verified: true,
+    attendanceVerifiedCount,
     session: {
       id: matched.id,
       title: matched.title,
       courseId: matched.courseId,
       lessonId: matched.lessonId,
+      standaloneExamId: matched.standaloneExamId,
       expiresAt: matched.expiresAt,
     },
     record,
-    exam: matched.exams[0] ?? null,
+    exam,
   });
 }
