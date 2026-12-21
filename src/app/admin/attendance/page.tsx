@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ShieldCheck, Sparkles, QrCode, FileText, Save } from "lucide-react";
+import QRCode from "qrcode";
 
 type CourseOption = {
   id: string;
@@ -58,6 +59,7 @@ export default function AdminAttendancePage() {
   const [transcriptText, setTranscriptText] = useState("");
   const [questionCount, setQuestionCount] = useState(8);
   const [showQr, setShowQr] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string>("");
 
   const [latestCode, setLatestCode] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -131,6 +133,13 @@ export default function AdminAttendancePage() {
   useEffect(() => {
     void Promise.all([loadOptions(), loadSessions()]);
   }, []);
+
+  useEffect(() => {
+    if (!portalUrl) return;
+    QRCode.toDataURL(portalUrl, { width: 180, margin: 1 })
+      .then((url) => setQrDataUrl(url))
+      .catch(() => setQrDataUrl(""));
+  }, [portalUrl]);
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
@@ -323,7 +332,7 @@ export default function AdminAttendancePage() {
               ) : null}
             </div>
             <img
-              src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(portalUrl)}`}
+              src={qrDataUrl || undefined}
               alt="QR بوابة الحضور"
               width={180}
               height={180}
