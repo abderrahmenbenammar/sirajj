@@ -134,3 +134,23 @@ export async function PATCH(request: Request, { params }: Context) {
 
   return NextResponse.json({ session: updated, code: rawCode });
 }
+export async function DELETE(_request: Request, { params }: Context) {
+  const { response } = await requireAdmin();
+  if (response) return response;
+
+  const { id } = await params;
+  if (!UUID_RE.test(id)) {
+    return NextResponse.json({ error: "INVALID_ID" }, { status: 400 });
+  }
+
+  const existing = await prisma.attendanceSession.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+  if (!existing) {
+    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  }
+
+  await prisma.attendanceSession.delete({ where: { id } });
+  return NextResponse.json({ deleted: true, id });
+}

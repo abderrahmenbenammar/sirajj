@@ -198,6 +198,28 @@ export default function AdminAttendancePage() {
       await loadRoster(sessionId);
     }
   }
+  async function handleDelete(sessionId: string, sessionTitle: string) {
+    if (typeof window !== "undefined") {
+      const ok = window.confirm(`هل أنت متأكد من حذف الجلسة "${sessionTitle}" وسجلات حضورها؟`);
+      if (!ok) return;
+    }
+    setMessage(null);
+    const res = await fetch(`/api/admin/attendance/sessions/${sessionId}`, {
+      method: "DELETE",
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setMessage(data.error ?? "تعذر حذف الجلسة.");
+      return;
+    }
+    if (selectedId === sessionId) {
+      setSelectedId(null);
+      setRecords([]);
+    }
+    setMessage("تم حذف الجلسة بنجاح.");
+    await loadSessions();
+  }
+
 
   async function handleSaveTranscript() {
     if (!selectedId) {
@@ -504,6 +526,13 @@ export default function AdminAttendancePage() {
                         className="rounded-lg border border-rose-500/40 px-3 py-1.5 text-rose-300 hover:bg-rose-500/10"
                       >
                         {s.isOpen ? "إغلاق" : "فتح"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDelete(s.id, s.title)}
+                        className="rounded-lg border border-red-600/50 bg-red-950/30 px-3 py-1.5 text-red-300 hover:bg-red-900/40"
+                      >
+                        حذف
                       </button>
                     </div>
                   </div>
