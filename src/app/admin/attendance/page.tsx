@@ -578,7 +578,12 @@ async function handleSaveTranscript() {
                     <div>
                       <div className="font-semibold text-white">{s.title}</div>
                       <div className="text-xs text-slate-400">
-                        الدورة: {s.course.titleAr} • الحضور: {s._count.records} •{" "}
+                        الدورة: {s.course.titleAr} • الحضور: {s._count.records}
+                        {s.standaloneExamId ? (
+                          <span className="mr-2 inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+                            اختبار مرتبط
+                          </span>
+                        ) : null} •{" "}
                         {s.isOpen && !expired ? "مفتوحة" : "مغلقة/منتهية"}
                       </div>
                     </div>
