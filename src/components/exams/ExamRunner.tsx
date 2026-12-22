@@ -46,6 +46,7 @@ export interface ExamRunnerProps {
 export default function ExamRunner({ examId, initialDetail, embedded = false, continueHref, continueLabel, onPassed }: ExamRunnerProps) {
   const { t, lang } = useLang();
   const [phase, setPhase] = useState<Phase>(initialDetail ? "detail" : "loading");
+  const [showAnswerDetails, setShowAnswerDetails] = useState(false);
   const [detail, setDetail] = useState<ExamDetail | null>(initialDetail ?? null);
   const [questions, setQuestions] = useState<TakeQuestion[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -238,14 +239,19 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
                   {t("المحاولة مرة أخرى", "Try again")}
                 </button>
               )}
-              {!embedded && (
-                <Link
-                  href="/exams"
-                  className="px-6 py-3 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 font-semibold rounded-xl border border-gray-200 dark:border-gray-800 hover:border-gray-300 transition-colors"
-                >
-                  {t("كل الاختبارات", "All exams")}
-                </Link>
-              )}
+              <Link
+                href="/"
+                className="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl transition-colors"
+              >
+                {t("الصفحة الرئيسية", "Home")}
+              </Link>
+              <button
+                type="button"
+                onClick={() => setShowAnswerDetails((prev) => !prev)}
+                className="px-6 py-3 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 font-semibold rounded-xl border border-gray-200 dark:border-gray-800 hover:border-gray-300 transition-colors"
+              >
+                {t("تفاصيل الإجابات", "Answer details")}
+              </button>
             </div>
             <p className="mt-6 text-base text-gray-500 dark:text-gray-400">{t("عدد الإجابات المحفوظة", "Saved answers")}: {answered}</p>
           </div>
