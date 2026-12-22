@@ -209,20 +209,6 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
             )}
             {review.length > 0 && (
               <div className="text-start space-y-2 mb-8">
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <Link
-                href="/"
-                className="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl transition-colors"
-              >
-                {t("الصفحة الرئيسية", "Home")}
-              </Link>
-              <button
-                type="button"
-                className="px-6 py-3 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 font-semibold rounded-xl border border-gray-200 dark:border-gray-800 hover:border-gray-300 transition-colors"
-              >
-                {t("تفاصيل الإجابات", "Answer details")}
-              </button>
-            </div>
                 {review.map((item) => (
                   <div key={item.questionId} className="flex items-center gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50 text-base">
                     {item.isCorrect ? (
@@ -449,3 +435,4 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
     </div>
   );
 }
+
