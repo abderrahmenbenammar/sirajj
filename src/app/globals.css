@@ -244,3 +244,21 @@ html:not(.dark) .border-gray-200\/60:not(.theme-dark-surface *) {
 @utility safe-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+
+
+@theme inline {
+  --font-sans: var(--font-sans), "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-heading: var(--font-heading), "Cairo", var(--font-sans), sans-serif;
+}
+
+body {
+  font-family: var(--font-sans), "IBM Plex Sans Arabic", system-ui, sans-serif;
+}
+
+h1, h2, .font-heading {
+  font-family: var(--font-heading), "Cairo", var(--font-sans), sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

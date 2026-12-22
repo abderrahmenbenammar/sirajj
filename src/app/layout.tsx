@@ -1,3 +1,18 @@
+import { IBM_Plex_Sans_Arabic, Cairo } from "next/font/google";
+
+const ibmPlexArabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const cairoHeading = Cairo({
+  subsets: ["arabic", "latin"],
+  weight: ["600", "700", "800"],
+  variable: "--font-heading",
+  display: "swap",
+});
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import Providers from "@/components/layout/Providers";
@@ -78,11 +93,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      suppressHydrationWarning
-      className={`${notoNaskhArabic.variable} ${maghribiFont.variable}`}
-    >
-      <body className="min-h-screen flex flex-col bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 antialiased font-sans">
+    <html lang="ar" dir="rtl" className={`${ibmPlexArabic.variable} ${cairoHeading.variable}`}>
+      <body className="min-h-screen flex flex-col bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 antialiased font-sans font-sans antialiased">
         {/* Digits-only Noto subset (see globals.css @font-face "sirajDigits").
             Preloaded so it always beats the 116 KB Maghribi face to first
             paint — otherwise ASCII digits could briefly render as Eastern
