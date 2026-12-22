@@ -75,27 +75,13 @@ export default function Navbar() {
         <div className="w-full max-w-[96rem] mx-auto px-4 lg:px-8">
           <div className="flex items-center justify-between h-16 lg:h-20">
             {/* Logo */}
-            <Link href="/" className="flex items-center gap-0 sm:gap-0.5 shrink-0" aria-label={t("سراج", "SIRAJ")}>
+            <Link href="/" className="flex items-center shrink-0" aria-label={t("سراج", "SIRAJ")}>
               <Image
-                src="/siraj-logo.png"
+                src="/shiar.png"
                 alt={t("سراج", "SIRAJ")}
-                width={1254}
-                height={1254}
-                className="h-7 sm:h-8 lg:h-8 w-auto object-contain shrink-0 -mx-0.5"
-              />
-              <Image
-                src="/siraj-wordmark.png"
-                alt=""
-                width={2048}
-                height={2048}
-                className="h-9 sm:h-10 lg:h-10 aspect-[1284/742] w-auto object-cover object-center shrink-0 -mx-0.5"
-              />
-              <Image
-                src="/siraj-logo.png"
-                alt=""
-                width={1254}
-                height={1254}
-                className="h-7 sm:h-8 lg:h-8 w-auto object-contain shrink-0 -mx-0.5"
+                width={1200}
+                height={560}
+                className="h-9 sm:h-10 lg:h-11 w-auto object-contain shrink-0"
               />
             </Link>
 
@@ -332,5 +318,6 @@ export default function Navbar() {
     </>
   );
 }
+
 
 
