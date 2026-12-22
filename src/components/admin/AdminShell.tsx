@@ -149,7 +149,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const adminInitial = (adminName.trim().charAt(0) || "م").toUpperCase();
 
   const sidebarBody = (
-    <div className="flex flex min-w-0-col h-full">
+    <div className="flex flex-col min-w-0 h-full">
       <div className={`flex items-center gap-2.5 px-4 pt-5 pb-4 ${collapsed ? "lg:justify-center lg:px-2" : ""}`}>
         <Link href="/admin" className="flex items-center gap-2.5 min-w-0" aria-label={t("لوحة الإدارة", "Admin")}>
           <span className="shrink-0 w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg font-bold">
@@ -228,7 +228,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label={t("قائمة الإدارة", "Admin menu")}>
           <div className="absolute inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 start-0 w-72 max-w-[85vw] bg-white dark:bg-gray-900 border-e border-gray-200 dark:border-gray-800 shadow-xl">
+          <aside className="absolute inset-y-0 start-0 w-72 max-w-[85vw] overflow-y-auto overflow-x-clip bg-white dark:bg-gray-900 border-e border-gray-200 dark:border-gray-800 shadow-xl">
             <div className="flex min-w-0 justify-end p-2">
               <button
                 type="button"

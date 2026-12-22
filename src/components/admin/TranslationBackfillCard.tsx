@@ -150,8 +150,8 @@ export default function TranslationBackfillCard() {
 
   return (
     <div className="mt-6 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5">
-      <div className="flex flex min-w-0-wrap items-center justify-between gap-3">
-        <div className="flex items-start gap-3 min-w-0">
+      <div className="flex flex min-w-0-wrap items-center justify-between gap-3" flex-wrap>
+        <div className="flex items-start gap-3 min-w-0" flex-wrap>
           <span className="shrink-0 p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400">
             <Languages size={18} />
           </span>
@@ -176,7 +176,7 @@ export default function TranslationBackfillCard() {
           </div>
         </div>
 
-        <div className="flex min-w-0 items-center gap-2 shrink-0">
+        <div className="flex min-w-0 items-center gap-2 shrink-0" flex-wrap>
           <button
             type="button"
             disabled={checking || running}
@@ -212,7 +212,7 @@ export default function TranslationBackfillCard() {
       </div>
 
       {breakdown.length > 0 && (
-        <div className="flex flex min-w-0-wrap gap-2 mt-3">
+        <div className="flex flex min-w-0-wrap gap-2 mt-3" flex-wrap>
           {breakdown.map((item) => (
             <span
               key={item.key}
@@ -226,7 +226,7 @@ export default function TranslationBackfillCard() {
 
       {running && (
         <div className="mt-4 space-y-2">
-          <div className="flex min-w-0 items-center justify-between text-sm text-gray-600 dark:text-gray-300">
+          <div className="flex min-w-0 items-center justify-between text-sm text-gray-600 dark:text-gray-300" flex-wrap>
             <span className="inline-flex items-center gap-2">
               <Loader2 size={14} className="animate-spin text-emerald-600 dark:text-emerald-400" />
               {t("جارٍ ترجمة الدفعات...", "Translating batches...")}
