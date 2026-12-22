@@ -1,43 +1,15 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 
-async function resolveCurrentUser(req: Request) {
-  const cookieStore = await cookies();
-  const authHeader = req.headers.get("authorization") || "";
-  const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
-
-  const token =
-    cookieStore.get("session")?.value ||
-    cookieStore.get("token")?.value ||
-    cookieStore.get("auth_token")?.value ||
-    bearer;
-
-  if (!token) return null;
-
-  const p = prisma as any;
-  const sessionRecord =
-    (await p.session?.findUnique?.({
-      where: { token },
-      include: { user: { select: { id: true, role: true } } },
-    })) ??
-    (await p.userSession?.findUnique?.({
-      where: { token },
-      include: { user: { select: { id: true, role: true } } },
-    }));
-
-  if (sessionRecord?.user) return sessionRecord.user;
-  if (sessionRecord?.userId) return { id: sessionRecord.userId, role: sessionRecord.role ?? "USER" };
-  return null;
-}
-
 export async function GET(
-  req: Request,
+  _req: Request,
   context: { params: Promise<{ attemptId: string }> }
 ) {
   try {
-    const user = await resolveCurrentUser(req);
-    if (!user?.id) {
+    const session = await auth();
+    const userId = session?.user?.id;
+    if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -77,8 +49,9 @@ export async function GET(
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
-    const isAdmin = String(user.role || "").toUpperCase() === "ADMIN";
-    if (attempt.studentId !== user.id && !isAdmin) {
+    const role = String((session.user as { role?: string } | undefined)?.role || "").toUpperCase();
+    const isAdmin = role === "ADMIN";
+    if (attempt.studentId !== userId && !isAdmin) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
