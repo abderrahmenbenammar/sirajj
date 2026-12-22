@@ -498,7 +498,7 @@ async function handleSaveTranscript() {
         </header>
 
         {showQr ? (
-          <section className="rounded-2xl border border-emerald-500/30 bg-[#111922] p-6 flex flex-col sm:flex-row items-center justify-between gap-6">
+          <section className="rounded-2xl border border-emerald-500/30 bg-[#111922] p-6 flex flex-col sm:flex min-w-0-row items-center justify-between gap-6">
             <div className="space-y-2">
               <div className="text-base font-bold text-emerald-300">رمز QR السريع لبوابة الحضور</div>
               <p className="text-sm text-slate-300">
@@ -523,7 +523,7 @@ async function handleSaveTranscript() {
         <section className="rounded-2xl border border-emerald-500/20 bg-[#111922] p-6">
           <h2 className="mb-4 text-lg font-semibold text-emerald-300">إنشاء جلسة حضور جديدة</h2>
           <form onSubmit={handleCreate} className="grid gap-4 md:grid-cols-2">
-            <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full">
+            <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 lg:grid min-w-0-cols-4 gap-3 w-full">
               <div className="space-y-1">
                 <label className="block text-xs text-slate-400">1. اسم الدورة الحضورية</label>
                 <input
@@ -596,7 +596,7 @@ async function handleSaveTranscript() {
         </section>
 
 
-        <section className="grid gap-6 lg:grid-cols-3">
+        <section className="grid gap-6 lg:grid min-w-0-cols-3">
           <div className="lg:col-span-2 rounded-2xl border border-slate-800 bg-[#111922] p-6 space-y-3">
             <h2 className="text-lg font-semibold text-white">الجلسات الأخيرة</h2>
             {sessions.length === 0 ? (
@@ -607,7 +607,7 @@ async function handleSaveTranscript() {
                 return (
                   <div
                     key={s.id}
-                    className="rounded-xl border border-slate-800 bg-[#0b1116] p-4 flex flex-wrap items-center justify-between gap-3"
+                    className="rounded-xl border border-slate-800 bg-[#0b1116] p-4 flex flex min-w-0-wrap items-center justify-between gap-3"
                   >
                     <div>
                       <div className="font-semibold text-white">{s.title}</div>
@@ -621,7 +621,7 @@ async function handleSaveTranscript() {
                         {s.isOpen && !expired ? "مفتوحة" : "مغلقة/منتهية"}
                       </div>
                     </div>
-                    <div className="flex flex-wrap gap-2 text-xs">
+                    <div className="flex flex min-w-0-wrap gap-2 text-xs">
                       <button
                         type="button"
                         onClick={() => void loadRoster(s.id)}
@@ -665,7 +665,7 @@ async function handleSaveTranscript() {
           </div>
 
           <div className="rounded-2xl border border-slate-800 bg-[#111922] p-6 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold text-white">كشف الحضور ونشاط الطلاب</h2>{selectedId ? (<a href={`/admin/attendance/${selectedId}/report`} className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500">فتح كشف الحضور الكامل</a>) : null}</div>
+            <div className="flex flex min-w-0-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold text-white">كشف الحضور ونشاط الطلاب</h2>{selectedId ? (<a href={`/admin/attendance/${selectedId}/report`} className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500">فتح كشف الحضور الكامل</a>) : null}</div>
             {!selectedId ? (
               <p className="text-sm text-slate-400">اختر جلسة لعرض الطلاب الموثّقين.</p>
             ) : records.length === 0 ? (
@@ -674,7 +674,7 @@ async function handleSaveTranscript() {
               <ul className="space-y-2 text-sm">
                 {records.map((r) => (
                   <li key={r.id} className="rounded-lg border border-slate-800 bg-[#0b1116] p-3 space-y-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex min-w-0-wrap items-center justify-between gap-2">
                       <span className="font-medium text-white">
                         {r.student.fullName ?? r.student.email ?? r.student.id}
                       </span>

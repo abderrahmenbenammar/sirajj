@@ -50,7 +50,7 @@ export default function AdminCertificatesPage() {
       />
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 dark:border-gray-800 pb-3">
+      <div className="flex flex min-w-0-wrap items-center gap-2 border-b border-gray-200 dark:border-gray-800 pb-3">
         <button
           type="button"
           onClick={() => setActiveTab("preview")}
@@ -115,7 +115,7 @@ export default function AdminCertificatesPage() {
           ) : certificates.length > 0 ? (
             <div className="space-y-2">
               {certificates.map((cert) => (
-                <div key={cert.id} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800 text-sm">
+                <div key={cert.id} className="flex min-w-0 items-center justify-between gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800 text-sm">
                   <div className="min-w-0">
                     <span className="block text-gray-900 dark:text-white truncate">
                       {cert.student.fullName} · {cert.course.titleAr}

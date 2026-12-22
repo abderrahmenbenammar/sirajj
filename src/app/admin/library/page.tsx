@@ -165,11 +165,11 @@ export default function AdminLibraryPage() {
         <div className="space-y-2">
           <p className="text-sm font-medium text-gray-900 dark:text-white">{t("رفع صورة الغلاف", "Upload cover image")}</p>
           {libraryCoverPreview ? (
-            <div className="flex items-start gap-3">
+            <div className="flex min-w-0 items-start gap-3">
               <div className="relative w-20 aspect-[3/4] rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700 shrink-0">
                 <Image src={libraryCoverPreview} alt={t("معاينة الغلاف", "Cover preview")} fill unoptimized sizes="80px" className="object-cover" />
               </div>
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex min-w-0-col gap-1.5">
                 <label className="text-sm px-2.5 py-1.5 rounded-lg cursor-pointer bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 w-fit">
                   {t("استبدال الصورة", "Replace image")}
                   <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => pickLibraryCover(e.target.files?.[0] ?? null)} />
@@ -208,7 +208,7 @@ export default function AdminLibraryPage() {
             </button>
           </div>
         ) : libraryItems.length > 0 ? (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid sm:grid-cols-2 lg:grid min-w-0-cols-4 gap-3">
             {libraryItems.map((item) => (
               <div key={item.id} className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800">
                 {editingLibraryId === item.id ? (
@@ -221,17 +221,17 @@ export default function AdminLibraryPage() {
                       <option value="research">بحث</option>
                       <option value="lecture">محاضرة</option>
                     </select>
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
                       {editCover.preview || (libraryDraft.coverImageUrl && !editCover.removeCover) ? (
                         <div className="relative w-14 aspect-[3/4] rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700 shrink-0">
                           <Image src={editCover.preview ?? libraryDraft.coverImageUrl ?? ""} alt={t("الغلاف الحالي", "Current cover")} fill unoptimized sizes="56px" className="object-cover" />
                         </div>
                       ) : (
-                        <div className="w-14 aspect-[3/4] rounded-lg bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-gray-400 shrink-0">
+                        <div className="w-14 aspect-[3/4] rounded-lg bg-gray-100 dark:bg-gray-700 flex min-w-0 items-center justify-center text-gray-400 shrink-0">
                           <ImagePlus size={16} />
                         </div>
                       )}
-                      <div className="flex flex-col gap-1">
+                      <div className="flex flex min-w-0-col gap-1">
                         <label className="text-sm px-2 py-1 rounded-lg cursor-pointer bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 w-fit">
                           {t(editCover.preview ? "استبدال الصورة" : "اختر صورة", editCover.preview ? "Replace image" : "Choose image")}
                           <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => pickEditCover(e.target.files?.[0] ?? null)} />
@@ -247,7 +247,7 @@ export default function AdminLibraryPage() {
                         )}
                       </div>
                     </div>
-                    <div className="flex gap-1">
+                    <div className="flex min-w-0 gap-1">
                       <button type="button" onClick={() => void saveLibraryEdit(item.id)} className="text-sm px-2 py-1 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30">
                         {t("حفظ", "Save")}
                       </button>
@@ -262,7 +262,7 @@ export default function AdminLibraryPage() {
                     <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
                       {item.type} {item.authorName ? `· ${item.authorName}` : ""}
                     </p>
-                    <div className="flex gap-1 mt-2">
+                    <div className="flex min-w-0 gap-1 mt-2">
                       <button
                         type="button"
                         onClick={() => {

@@ -112,7 +112,7 @@ export default function AdminCategoriesPage() {
         ) : (
           <div className="space-y-2">
             {categories.map((category) => (
-              <div key={category.id} className="flex items-center gap-2 p-3 rounded-xl bg-gray-50 dark:bg-gray-800 text-sm">
+              <div key={category.id} className="flex min-w-0 items-center gap-2 p-3 rounded-xl bg-gray-50 dark:bg-gray-800 text-sm">
                 {editingCategoryId === category.id ? (
                   <>
                     <input value={categoryDraft.nameAr} onChange={(e) => setCategoryDraft({ nameAr: e.target.value })} className="admin-input flex-1" />

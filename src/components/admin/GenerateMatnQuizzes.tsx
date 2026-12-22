@@ -216,7 +216,7 @@ export default function GenerateMatnQuizzes({ matnId, initialText }: { matnId: s
               />
               {t("تحديد جميع الأنواع", "Select all types")}
             </label>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-2 sm:grid min-w-0-cols-2">
               {TYPE_OPTIONS.map((option) => (
                 <label
                   key={option.value}
@@ -245,7 +245,7 @@ export default function GenerateMatnQuizzes({ matnId, initialText }: { matnId: s
             )}
           </fieldset>
 
-          <div className="mt-2 flex items-center gap-2">
+          <div className="mt-2 flex min-w-0 items-center gap-2">
             <label htmlFor={`ai-count-${matnId}`} className="text-sm font-medium text-gray-700 dark:text-gray-300">
               {t("عدد الأسئلة", "Question count")}
             </label>
@@ -267,7 +267,7 @@ export default function GenerateMatnQuizzes({ matnId, initialText }: { matnId: s
           {mode === "generate" && isPending && (
             <div
               role="status"
-              className="mt-3 flex items-center gap-2 rounded-xl border border-violet-200 bg-white p-3 dark:border-violet-800 dark:bg-gray-900"
+              className="mt-3 flex min-w-0 items-center gap-2 rounded-xl border border-violet-200 bg-white p-3 dark:border-violet-800 dark:bg-gray-900"
             >
               <Loader2 size={16} className="shrink-0 animate-spin text-violet-600 dark:text-violet-400" />
               <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -282,7 +282,7 @@ export default function GenerateMatnQuizzes({ matnId, initialText }: { matnId: s
           {mode === "save" && isPending && (
             <div
               role="status"
-              className="mt-3 flex items-center gap-2 rounded-xl border border-violet-200 bg-white p-3 dark:border-violet-800 dark:bg-gray-900"
+              className="mt-3 flex min-w-0 items-center gap-2 rounded-xl border border-violet-200 bg-white p-3 dark:border-violet-800 dark:bg-gray-900"
             >
               <Loader2 size={16} className="shrink-0 animate-spin text-violet-600 dark:text-violet-400" />
               <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -302,7 +302,7 @@ export default function GenerateMatnQuizzes({ matnId, initialText }: { matnId: s
                     key={draft.uid}
                     className="rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-900"
                   >
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
                       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-sm font-medium text-violet-700 dark:bg-violet-950 dark:text-violet-300">
                         {index + 1}
                       </span>
@@ -367,7 +367,7 @@ export default function GenerateMatnQuizzes({ matnId, initialText }: { matnId: s
             </div>
           )}
 
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-3 flex flex min-w-0-wrap gap-2">
             <button
               type="button"
               onClick={generate}

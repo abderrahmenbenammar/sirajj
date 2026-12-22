@@ -17,7 +17,7 @@ export default function StatCard({
   href?: string;
 }) {
   const body = (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex min-w-0 items-center justify-between gap-3">
       <div className="min-w-0">
         <p className="text-sm text-gray-500 dark:text-gray-400 truncate">{title}</p>
         <p className="mt-1 text-2xl font-bold text-gray-900 dark:text-white">{value}</p>

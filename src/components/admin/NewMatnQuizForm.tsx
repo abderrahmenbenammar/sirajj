@@ -106,7 +106,7 @@ export default function NewMatnQuizForm({ matnId }: { matnId: string }) {
             onOptionsTextChange={setOptionsText}
             disabled={isPending || isSubmitting}
           />
-          <div className="mt-2 flex gap-2">
+          <div className="mt-2 flex min-w-0 gap-2">
             <button type="submit" disabled={isPending || isSubmitting} className="admin-button w-auto px-5 disabled:opacity-50">
               {isPending || isSubmitting ? t("جارٍ الحفظ...", "Saving...") : t("حفظ السؤال", "Save question")}
             </button>

@@ -115,7 +115,7 @@ export default function AdminFaqsPage() {
                     <input value={faqDraft.questionAr} onChange={(e) => setFaqDraft({ ...faqDraft, questionAr: e.target.value })} className="admin-input" />
                     <textarea value={faqDraft.answerAr} onChange={(e) => setFaqDraft({ ...faqDraft, answerAr: e.target.value })} className="admin-input" />
                     <input type="number" min="0" value={faqDraft.orderIndex} onChange={(e) => setFaqDraft({ ...faqDraft, orderIndex: e.target.value })} className="admin-input" />
-                    <div className="flex gap-1">
+                    <div className="flex min-w-0 gap-1">
                       <button disabled={saving} type="button" onClick={() => void saveFaqEdit(faq.id)} className="text-sm px-2 py-1 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 disabled:opacity-60">
                         {t("حفظ", "Save")}
                       </button>
@@ -125,7 +125,7 @@ export default function AdminFaqsPage() {
                     </div>
                   </div>
                 ) : (
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center justify-between gap-2">
                     <span className="text-gray-900 dark:text-white truncate">{t(faq.questionAr, faq.questionEn)}</span>
                     <span className="flex gap-1 shrink-0">
                       <button

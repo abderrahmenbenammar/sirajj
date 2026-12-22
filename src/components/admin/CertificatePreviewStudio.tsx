@@ -382,7 +382,7 @@ export default function CertificatePreviewStudio({ notify }: CertificatePreviewS
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/20 bg-emerald-50/60 dark:bg-emerald-950/20 px-4 py-3 text-sm text-emerald-900 dark:text-emerald-200">
+      <div className="flex flex min-w-0-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/20 bg-emerald-50/60 dark:bg-emerald-950/20 px-4 py-3 text-sm text-emerald-900 dark:text-emerald-200">
         <div className="flex items-center gap-2 min-w-0">
           <ShieldCheck size={16} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
           <span className="font-normal">
@@ -392,7 +392,7 @@ export default function CertificatePreviewStudio({ notify }: CertificatePreviewS
             )}
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0 text-[13px] text-emerald-700 dark:text-emerald-300">
+        <div className="flex flex min-w-0-wrap items-center gap-2 shrink-0 text-[13px] text-emerald-700 dark:text-emerald-300">
           <span className="rounded-full border border-emerald-500/30 bg-white/70 dark:bg-gray-900/60 px-2.5 py-0.5 font-medium">
             {CERT_WIDTH} × {CERT_HEIGHT} px
           </span>
@@ -404,11 +404,11 @@ export default function CertificatePreviewStudio({ notify }: CertificatePreviewS
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid min-w-0-cols-12 gap-4 items-start">
         {/* Controls Column */}
         <div className="lg:col-span-4 space-y-4 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-gray-100 dark:border-gray-800">
-            <div className="flex items-center gap-2 text-gray-900 dark:text-white">
+          <div className="flex min-w-0 items-center justify-between gap-2 pb-3 border-b border-gray-100 dark:border-gray-800">
+            <div className="flex min-w-0 items-center gap-2 text-gray-900 dark:text-white">
               <SlidersHorizontal size={16} className="text-emerald-600 dark:text-emerald-400" />
               <span className="text-base font-medium">{t("بيانات الاختبار", "Sample Inputs")}</span>
             </div>
@@ -424,11 +424,11 @@ export default function CertificatePreviewStudio({ notify }: CertificatePreviewS
 
           {/* Stress-test Presets */}
           <div>
-            <div className="flex items-center gap-1.5 text-[13px] font-medium text-gray-600 dark:text-gray-400 mb-2">
+            <div className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-gray-600 dark:text-gray-400 mb-2">
               <Sparkles size={13} className="text-cyan-500" />
               {t("قوالب اختبار سريعة للحالات الحرجة", "Quick Stress-Test Presets")}
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex min-w-0-wrap gap-1.5">
               {PRESETS.map((preset) => (
                 <button
                   key={preset.key}
@@ -463,7 +463,7 @@ export default function CertificatePreviewStudio({ notify }: CertificatePreviewS
 
           {/* Student Name */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex min-w-0 items-center justify-between mb-1.5">
               <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                 {t("اسم الطالب", "Student Name")}
               </label>
@@ -481,7 +481,7 @@ export default function CertificatePreviewStudio({ notify }: CertificatePreviewS
 
           {/* Course Title */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex min-w-0 items-center justify-between mb-1.5">
               <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                 {t("عنوان الدورة", "Course Title")}
               </label>
@@ -502,7 +502,7 @@ export default function CertificatePreviewStudio({ notify }: CertificatePreviewS
 
           {/* Score + Auto Grade */}
           <div>
-            <div className="flex items-center justify-between gap-2 mb-1.5">
+            <div className="flex min-w-0 items-center justify-between gap-2 mb-1.5">
               <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                 {t("الدرجة والتقييم التلقائي", "Score & Auto Grade")}
               </label>
@@ -510,7 +510,7 @@ export default function CertificatePreviewStudio({ notify }: CertificatePreviewS
                 {liveScoreText} · {liveGrade}
               </span>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <input
                 type="range"
                 min={0}
@@ -551,7 +551,7 @@ export default function CertificatePreviewStudio({ notify }: CertificatePreviewS
 
           {/* Duration */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex min-w-0 items-center justify-between mb-1.5">
               <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                 {t("مدة الدورة", "Course Duration")}
               </label>
@@ -567,7 +567,7 @@ export default function CertificatePreviewStudio({ notify }: CertificatePreviewS
                 {t("غير محددة", "Unset")}
               </label>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid min-w-0-cols-2 gap-2">
               <div>
                 <span className="block text-[12px] text-gray-500 dark:text-gray-400 mb-1">
                   {t("ساعات", "Hours")}
@@ -614,7 +614,7 @@ export default function CertificatePreviewStudio({ notify }: CertificatePreviewS
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
               {t("رمز الشهادة (QR)", "Certificate Code (QR)")}
             </label>
-            <div className="flex gap-2">
+            <div className="flex min-w-0 gap-2">
               <input
                 type="text"
                 dir="ltr"
@@ -666,9 +666,9 @@ export default function CertificatePreviewStudio({ notify }: CertificatePreviewS
         {/* Live Stage Column */}
         <div className="lg:col-span-8 space-y-3 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 sm:p-5">
           {/* Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-gray-100 dark:border-gray-800">
+          <div className="flex flex min-w-0-wrap items-center justify-between gap-3 pb-3 border-b border-gray-100 dark:border-gray-800">
             {/* Format Switch */}
-            <div className="inline-flex rounded-xl bg-gray-100 dark:bg-gray-800 p-1 gap-1">
+            <div className="inline-flex min-w-0 rounded-xl bg-gray-100 dark:bg-gray-800 p-1 gap-1">
               <button
                 type="button"
                 onClick={() => setFormat("png")}
@@ -696,7 +696,7 @@ export default function CertificatePreviewStudio({ notify }: CertificatePreviewS
             </div>
 
             {/* Overlay & Zoom Controls */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex min-w-0-wrap items-center gap-2">
               {format === "png" && (
                 <>
                   <button
@@ -723,7 +723,7 @@ export default function CertificatePreviewStudio({ notify }: CertificatePreviewS
                     <Eye size={13} />
                     {t("وسم معاينة", "Watermark")}
                   </button>
-                  <div className="inline-flex items-center rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+                  <div className="inline-flex min-w-0 items-center rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
                     <button
                       type="button"
                       onClick={() => stepZoom(-1)}
@@ -765,9 +765,9 @@ export default function CertificatePreviewStudio({ notify }: CertificatePreviewS
           </div>
 
           {/* Viewport */}
-          <div className="relative rounded-xl border border-gray-200/80 dark:border-gray-800 bg-gray-100/80 dark:bg-gray-950/80 p-3 sm:p-4 overflow-auto min-h-[340px] flex items-center justify-center">
+          <div className="relative rounded-xl border border-gray-200/80 dark:border-gray-800 bg-gray-100/80 dark:bg-gray-950/80 p-3 sm:p-4 overflow-auto min-h-[340px] flex min-w-0 items-center justify-center">
             {rendering && (
-              <div className="absolute top-3 start-3 z-20 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-gray-950/85 px-3 py-1 text-[12px] text-emerald-300 backdrop-blur-sm">
+              <div className="absolute top-3 start-3 z-20 inline-flex min-w-0 items-center gap-2 rounded-full border border-emerald-500/30 bg-gray-950/85 px-3 py-1 text-[12px] text-emerald-300 backdrop-blur-sm">
                 <RefreshCw size={12} className="animate-spin" />
                 {t("جارٍ التحديث...", "Updating...")}
               </div>
@@ -828,7 +828,7 @@ export default function CertificatePreviewStudio({ notify }: CertificatePreviewS
                 )}
 
                 {showWatermark && (
-                  <div className="absolute inset-0 pointer-events-none select-none flex items-center justify-center overflow-hidden">
+                  <div className="absolute inset-0 pointer-events-none select-none flex min-w-0 items-center justify-center overflow-hidden">
                     <span className="-rotate-12 rounded-2xl border-2 border-amber-500/70 bg-amber-950/35 px-6 py-2 text-lg sm:text-2xl font-medium tracking-wide text-amber-200/90 backdrop-blur-[1px]">
                       {t("نسخة معاينة — غير رسمية", "PREVIEW — UNOFFICIAL")}
                     </span>
@@ -846,14 +846,14 @@ export default function CertificatePreviewStudio({ notify }: CertificatePreviewS
           </div>
 
           {/* Download Action Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
+          <div className="flex flex min-w-0-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
             <span className="text-[12px] text-gray-500 dark:text-gray-400">
               {t(
                 "الملفات المحمَّلة نظيفة تماماً دون وسم أو حدود (مطابقة للنسخة التي تصل للطالب).",
                 "Downloaded files are completely clean (no watermark or guides), identical to student output.",
               )}
             </span>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex min-w-0-wrap items-center gap-2">
               <a
                 href={pngDownloadUrl}
                 download

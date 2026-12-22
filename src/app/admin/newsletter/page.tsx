@@ -55,7 +55,7 @@ export default function AdminNewsletterPage() {
         ) : newsletterSubs.length > 0 ? (
           <div className="space-y-2">
             {newsletterSubs.map((sub) => (
-              <div key={sub.id} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800 text-sm">
+              <div key={sub.id} className="flex min-w-0 items-center justify-between gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800 text-sm">
                 <span className="text-gray-900 dark:text-white truncate" dir="ltr">
                   {sub.email}
                 </span>

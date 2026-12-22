@@ -211,14 +211,14 @@ export default function AdminMatnCard({ matn }: { matn: AdminMatn }) {
 
   return (
     <section className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex flex min-w-0-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-base font-bold text-gray-900 dark:text-white">{matn.title}</h2>
           {matn.description && (
             <p className="mt-1 line-clamp-3 break-words text-sm text-gray-500 dark:text-gray-400">{matn.description}</p>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex min-w-0 shrink-0 items-center gap-1">
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-sm font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
             <HelpCircle size={13} />
             {matn.quizCount} {matn.quizCount === 1 ? "سؤال" : "أسئلة"}
@@ -287,7 +287,7 @@ export default function AdminMatnCard({ matn }: { matn: AdminMatn }) {
             )}
             className="admin-input"
           />
-          <div className="mt-2 flex gap-2">
+          <div className="mt-2 flex min-w-0 gap-2">
             <button
               type="submit"
               disabled={matnPending}
@@ -311,11 +311,11 @@ export default function AdminMatnCard({ matn }: { matn: AdminMatn }) {
         <ul className="mt-3 space-y-2">
           {matn.quizzes.map((quiz, index) => (
             <li key={quiz.id} className="rounded-xl bg-gray-50 p-3 text-sm dark:bg-gray-800">
-              <div className="flex items-start justify-between gap-2">
+              <div className="flex min-w-0 items-start justify-between gap-2">
                 <p className="min-w-0 font-bold text-gray-900 dark:text-white">
                   <span className="ms-1 text-gray-400">{index + 1}.</span> {quiz.question}
                 </p>
-                <div className="flex shrink-0 items-center gap-0.5">
+                <div className="flex min-w-0 shrink-0 items-center gap-0.5">
                   <SirajTooltip label={t("تعديل السؤال", "Edit question")} side="top">
                     <button
                       type="button"
@@ -387,7 +387,7 @@ export default function AdminMatnCard({ matn }: { matn: AdminMatn }) {
                     onOptionsTextChange={setQuizOptionsText}
                     disabled={quizPending}
                   />
-                  <div className="mt-2 flex gap-2">
+                  <div className="mt-2 flex min-w-0 gap-2">
                     <button
                       type="submit"
                       disabled={quizPending}

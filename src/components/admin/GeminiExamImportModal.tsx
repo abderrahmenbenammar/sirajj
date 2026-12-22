@@ -178,11 +178,11 @@ export default function GeminiExamImportModal({
   const missingCount = drafts ? drafts.filter((d) => d.options.filter((o) => o.isCorrect).length !== 1).length : 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm p-4" role="dialog" aria-modal="true">
-      <div className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex min-w-0 items-center justify-center bg-black/55 backdrop-blur-sm p-4" role="dialog" aria-modal="true">
+      <div className="w-full max-w-3xl max-h-[90vh] flex flex min-w-0-col rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-gray-200 dark:border-gray-800">
-          <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 items-center justify-between gap-3 px-5 py-4 border-b border-gray-200 dark:border-gray-800">
+          <div className="flex min-w-0 items-center gap-2.5">
             <span className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400">
               <Link2 size={18} />
             </span>
@@ -207,10 +207,10 @@ export default function GeminiExamImportModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div className="flex min-w-0-1 overflow-y-auto p-5 space-y-4">
           {!drafts ? (
             <>
-              <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-gray-100 dark:bg-gray-800">
+              <div className="grid grid min-w-0-cols-2 gap-2 p-1 rounded-xl bg-gray-100 dark:bg-gray-800">
                 <button
                   type="button"
                   onClick={() => { setTab("link"); setError(""); }}
@@ -273,7 +273,7 @@ export default function GeminiExamImportModal({
               )}
 
               {error && (
-                <div className="flex items-start gap-2 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 p-3 text-sm text-red-700 dark:text-red-300">
+                <div className="flex min-w-0 items-start gap-2 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 p-3 text-sm text-red-700 dark:text-red-300">
                   <AlertTriangle size={16} className="shrink-0 mt-0.5" />
                   <span>{error}</span>
                 </div>
@@ -281,8 +281,8 @@ export default function GeminiExamImportModal({
             </>
           ) : (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900 px-4 py-3">
-                <div className="flex items-center gap-2 text-sm text-emerald-800 dark:text-emerald-300 font-medium">
+              <div className="flex flex min-w-0-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900 px-4 py-3">
+                <div className="flex min-w-0 items-center gap-2 text-sm text-emerald-800 dark:text-emerald-300 font-medium">
                   <CheckCircle2 size={17} />
                   <span>
                     {t(`تم استخراج ${drafts.length} سؤال`, `Extracted ${drafts.length} questions`)}
@@ -299,7 +299,7 @@ export default function GeminiExamImportModal({
               {warnings.length > 0 && (
                 <div className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 p-3 space-y-1 text-xs text-amber-800 dark:text-amber-300">
                   {warnings.map((w, idx) => (
-                    <div key={idx} className="flex items-start gap-1.5">
+                    <div key={idx} className="flex min-w-0 items-start gap-1.5">
                       <AlertTriangle size={14} className="shrink-0 mt-0.5" />
                       <span>{w}</span>
                     </div>
@@ -308,7 +308,7 @@ export default function GeminiExamImportModal({
               )}
 
               {hasExistingQuestions && (
-                <div className="flex flex-wrap items-center gap-4 text-sm text-gray-700 dark:text-gray-300 px-1">
+                <div className="flex flex min-w-0-wrap items-center gap-4 text-sm text-gray-700 dark:text-gray-300 px-1">
                   <span className="font-medium">{t("طريقة الإضافة:", "Insert mode:")}</span>
                   <label className="inline-flex items-center gap-1.5 cursor-pointer">
                     <input
@@ -343,7 +343,7 @@ export default function GeminiExamImportModal({
                           : "border-amber-400 dark:border-amber-600 bg-amber-50/40 dark:bg-amber-950/20"
                       }`}
                     >
-                      <div className="flex items-start gap-2">
+                      <div className="flex min-w-0 items-start gap-2">
                         <span className="shrink-0 inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold mt-1">
                           {qIdx + 1}
                         </span>
@@ -353,7 +353,7 @@ export default function GeminiExamImportModal({
                           onChange={(e) => updateDraft(q.id, { questionTextAr: e.target.value })}
                           className="admin-input flex-1 text-sm"
                         />
-                        <div className="flex flex-col items-end gap-1.5 shrink-0">
+                        <div className="flex flex min-w-0-col items-end gap-1.5 shrink-0">
                           <label className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
                             {t("الدرجة", "Pts")}
                             <input
@@ -376,7 +376,7 @@ export default function GeminiExamImportModal({
                         </div>
                       </div>
 
-                      <div className="grid sm:grid-cols-2 gap-2 ps-8">
+                      <div className="grid sm:grid min-w-0-cols-2 gap-2 ps-8">
                         {q.options.map((opt, optIdx) => (
                           <div
                             key={optIdx}
@@ -412,7 +412,7 @@ export default function GeminiExamImportModal({
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-t border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900">
+        <div className="flex flex min-w-0-wrap items-center justify-between gap-2 px-5 py-3.5 border-t border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900">
           {!drafts ? (
             <>
               <button

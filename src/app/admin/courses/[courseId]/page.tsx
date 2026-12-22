@@ -239,7 +239,7 @@ export default function AdminCourseEditorPage() {
         <p className="text-sm text-gray-600 dark:text-gray-300 mb-3">
           {loadError ? t("تعذر تحميل الدورة.", "Could not load the course.") : t("الدورة غير موجودة.", "Course not found.")}
         </p>
-        <div className="flex justify-center gap-2">
+        <div className="flex min-w-0 justify-center gap-2">
           {loadError && (
             <button type="button" onClick={() => void loadAll()} className="admin-button w-auto px-6">
               {t("إعادة المحاولة", "Retry")}
@@ -277,7 +277,7 @@ export default function AdminCourseEditorPage() {
         }
       />
 
-      <div className="flex gap-1.5 mb-6 overflow-x-auto pb-1" role="tablist" aria-label={t("أقسام الدورة", "Course sections")}>
+      <div className="flex min-w-0 gap-1.5 mb-6 overflow-x-auto pb-1" role="tablist" aria-label={t("أقسام الدورة", "Course sections")}>
         {TABS.map((item) => (
           <button
             key={item.key}
@@ -304,7 +304,7 @@ export default function AdminCourseEditorPage() {
             <BookPlus size={18} />
             {t("معلومات الدورة", "Course info")}
           </h2>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
+          <div className="flex flex min-w-0-wrap items-center gap-2 text-sm">
             <span className="text-gray-600 dark:text-gray-300">
               {t("المدة الحالية", "Current duration")}: <strong>{formatDurationDetailed(course.durationSeconds ?? null)}</strong>
             </span>
@@ -324,7 +324,7 @@ export default function AdminCourseEditorPage() {
           />
           <input required placeholder={t("عنوان الدورة", "Course title")} value={editForm.titleAr} onChange={(e) => setEditForm({ ...editForm, titleAr: e.target.value })} className="admin-input" />
           <textarea placeholder={t("وصف الدورة", "Course description")} value={editForm.shortDescriptionAr} onChange={(e) => setEditForm({ ...editForm, shortDescriptionAr: e.target.value })} className="admin-input min-h-20" />
-          <div className="grid sm:grid-cols-2 gap-3">
+          <div className="grid sm:grid min-w-0-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t("المسار", "Path")}</label>
               <select required value={editForm.path} onChange={(e) => setEditForm({ ...editForm, path: e.target.value })} className="admin-input">
@@ -401,7 +401,7 @@ export default function AdminCourseEditorPage() {
 
       {tab === "exams" && (
         <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex min-w-0 items-center justify-between mb-4">
             <h2 className="font-bold text-gray-900 dark:text-white flex items-center gap-2">
               <GraduationCap size={18} />
               {t("اختبارات الدورة", "Course exams")} ({courseExams.length})
@@ -416,7 +416,7 @@ export default function AdminCourseEditorPage() {
           {courseExams.length > 0 ? (
             <div className="space-y-2">
               {courseExams.map((exam, index) => (
-                <div key={exam.id} className="flex items-center gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800">
+                <div key={exam.id} className="flex min-w-0 items-center gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800">
                   <span className="shrink-0 w-7 h-7 flex items-center justify-center rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 text-sm font-bold">
                     {String(index + 1).padStart(2, "0")}
                   </span>
@@ -442,7 +442,7 @@ export default function AdminCourseEditorPage() {
             <Users size={18} />
             {t("طلاب الدورة", "Course students")}
           </h2>
-          <div className="grid sm:grid-cols-2 gap-3 mb-4">
+          <div className="grid sm:grid min-w-0-cols-2 gap-3 mb-4">
             <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800">
               <p className="text-sm text-gray-500 dark:text-gray-400">{t("شهادات صادرة لهذه الدورة", "Certificates issued for this course")}</p>
               <p className="mt-1 text-2xl font-bold text-gray-900 dark:text-white">{courseCerts.length}</p>
@@ -455,7 +455,7 @@ export default function AdminCourseEditorPage() {
           {courseCerts.length > 0 ? (
             <div className="space-y-2">
               {courseCerts.map((cert) => (
-                <div key={cert.id} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800 text-sm">
+                <div key={cert.id} className="flex min-w-0 items-center justify-between gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800 text-sm">
                   <div className="min-w-0">
                     <span className="block text-gray-900 dark:text-white truncate">{cert.student.fullName}</span>
                     <span className="text-sm text-gray-500 dark:text-gray-400">{cert.certificateCode} · {formatDate(cert.issueDate)}</span>
@@ -473,7 +473,7 @@ export default function AdminCourseEditorPage() {
       {tab === "settings" && (
         <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 space-y-4">
           <h2 className="font-bold text-gray-900 dark:text-white">{t("إعدادات الدورة", "Course settings")}</h2>
-          <div className="grid sm:grid-cols-3 gap-3 text-sm">
+          <div className="grid sm:grid min-w-0-cols-3 gap-3 text-sm">
             <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800">
               <span className="block text-sm text-gray-500 mb-1">{t("المسار", "Path")}</span>
               <span className="text-gray-900 dark:text-white">{t(COURSE_PATH_LABELS[course.path as keyof typeof COURSE_PATH_LABELS]?.ar ?? course.path, COURSE_PATH_LABELS[course.path as keyof typeof COURSE_PATH_LABELS]?.en ?? course.path)}</span>

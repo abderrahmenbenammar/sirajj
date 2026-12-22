@@ -155,7 +155,7 @@ export default function CourseLessonsManager({
 
   return (
     <div className="mt-4 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/40 p-4">
-      <div className="flex items-center justify-between gap-3 mb-3">
+      <div className="flex min-w-0 items-center justify-between gap-3 mb-3">
         <h4 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
           <Film size={16} className="text-emerald-600 dark:text-emerald-400" />
           {t("دروس الدورة", "Course lessons")}
@@ -207,7 +207,7 @@ export default function CourseLessonsManager({
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{lesson.titleAr}</p>
                     {lesson.titleEn && <p className="text-sm text-gray-500 dark:text-gray-400 truncate" dir="ltr">{lesson.titleEn}</p>}
-                    <div className="flex flex-wrap items-center gap-2 mt-1">
+                    <div className="flex flex min-w-0-wrap items-center gap-2 mt-1">
                       <span className="inline-flex items-center gap-1 text-sm px-2 py-0.5 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
                         <Film size={11} />
                         {videoLabel(lesson.videoUrl, t)}

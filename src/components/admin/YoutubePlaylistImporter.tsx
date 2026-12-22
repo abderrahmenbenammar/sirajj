@@ -361,7 +361,7 @@ export default function YoutubePlaylistImporter({
 
       {open && (
         <div className="px-4 pb-4 pt-2 border-t border-emerald-200/60 dark:border-emerald-900/40 space-y-3 bg-white dark:bg-gray-900">
-          <div className="flex flex-col sm:flex-row sm:items-stretch gap-2">
+          <div className="flex flex-col sm:flex min-w-0-row sm:items-stretch gap-2">
             <div className="relative flex-1 min-w-0" dir="ltr">
               <Link2 size={15} className="absolute top-1/2 -translate-y-1/2 left-3 text-gray-400 pointer-events-none" />
               <input
@@ -393,7 +393,7 @@ export default function YoutubePlaylistImporter({
           </div>
 
           {error && (
-            <div className="flex items-start gap-2 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 px-3 py-2 text-sm text-red-700 dark:text-red-300">
+            <div className="flex min-w-0 items-start gap-2 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 px-3 py-2 text-sm text-red-700 dark:text-red-300">
               <AlertTriangle size={15} className="shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
@@ -401,7 +401,7 @@ export default function YoutubePlaylistImporter({
 
           {preview && (
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-gray-50 dark:bg-gray-800/80 p-3">
+              <div className="flex flex min-w-0-wrap items-center justify-between gap-3 rounded-xl bg-gray-50 dark:bg-gray-800/80 p-3">
                 <div className="flex items-center gap-3 min-w-0">
                   {preview.thumbnailUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -424,7 +424,7 @@ export default function YoutubePlaylistImporter({
                     </p>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 text-xs">
+                <div className="flex flex min-w-0-wrap items-center gap-2 text-xs">
                   <button
                     type="button"
                     onClick={selectAllAvailable}
@@ -456,7 +456,7 @@ export default function YoutubePlaylistImporter({
                 preview.skippedDuplicateCount > 0 ||
                 preview.existingCount > 0 ||
                 preview.truncated) && (
-                <div className="flex flex-wrap gap-2 text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-xl px-3 py-2">
+                <div className="flex flex min-w-0-wrap gap-2 text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-xl px-3 py-2">
                   {preview.existingCount > 0 && (
                     <span>{t(`مضاف مسبقًا: ${preview.existingCount}`, `Already in course: ${preview.existingCount}`)}</span>
                   )}
@@ -516,7 +516,7 @@ export default function YoutubePlaylistImporter({
                 })}
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-gray-600 dark:text-gray-300">
+              <div className="flex flex min-w-0-wrap items-center gap-x-5 gap-y-2 text-xs text-gray-600 dark:text-gray-300">
                 <label className="inline-flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
@@ -550,7 +550,7 @@ export default function YoutubePlaylistImporter({
 
               {importing && (
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs text-gray-600 dark:text-gray-300">
+                  <div className="flex min-w-0 items-center justify-between text-xs text-gray-600 dark:text-gray-300">
                     <span className="inline-flex items-center gap-1.5">
                       <Loader2 size={13} className="animate-spin text-emerald-600" />
                       {t("جارٍ إضافة الدروس...", "Importing lessons...")}
@@ -569,7 +569,7 @@ export default function YoutubePlaylistImporter({
               )}
 
               {mode === "course-editor" ? (
-                <div className="flex items-center justify-end">
+                <div className="flex min-w-0 items-center justify-end">
                   <button
                     type="button"
                     disabled={importing || selectedIds.length === 0}

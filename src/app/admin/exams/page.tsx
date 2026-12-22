@@ -311,7 +311,7 @@ export default function AdminExamsPage() {
       ) : (
         <>
           <form onSubmit={(e) => void submitExam(e)} className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 sm:p-6 space-y-6">
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <span className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
                 <GraduationCap size={20} />
               </span>
@@ -326,7 +326,7 @@ export default function AdminExamsPage() {
                 <span className="flex items-center justify-center w-5 h-5 rounded-full bg-emerald-600 text-white text-sm">1</span>
                 {t("بيانات الاختبار", "Exam details")}
               </h3>
-              <div className="grid sm:grid-cols-2 gap-3">
+              <div className="grid sm:grid min-w-0-cols-2 gap-3">
                 <select required value={examForm.courseId} onChange={(e) => setExamForm({ ...examForm, courseId: e.target.value, lessonId: "" })} className="admin-input">
                   <option value="">{t("اختر الدورة", "Select course")}</option>
                   {courses.map((course) => (
@@ -347,7 +347,7 @@ export default function AdminExamsPage() {
             </div>
 
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex min-w-0-wrap items-center justify-between gap-2">
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
                   <span className="flex items-center justify-center w-5 h-5 rounded-full bg-emerald-600 text-white text-sm">2</span>
                   {t("الأسئلة والخيارات", "Questions and options")}
@@ -384,14 +384,14 @@ export default function AdminExamsPage() {
                 <span className="flex items-center justify-center w-5 h-5 rounded-full bg-emerald-600 text-white text-sm">3</span>
                 {t("الملخص والحفظ", "Summary and save")}
               </h3>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 px-4 py-3">
+              <div className="flex flex min-w-0-wrap items-center justify-between gap-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 px-4 py-3">
                 <span className="text-sm text-gray-700 dark:text-gray-300">
                   {builderQuestions.length} {t("سؤال", "questions")} · {t("العلامة الكاملة", "Total mark")}
                 </span>
                 <span className="text-xl font-bold text-emerald-700 dark:text-emerald-400">{builderTotalPoints}</span>
               </div>
               {builderError && <p className="p-3 rounded-xl bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400 text-sm">{builderError}</p>}
-              <div className="flex gap-2">
+              <div className="flex min-w-0 gap-2">
                 <button className="admin-button sm:w-auto sm:px-8">
                   <ListPlus size={16} />
                   {t("حفظ الاختبار", "Save exam")}
@@ -404,7 +404,7 @@ export default function AdminExamsPage() {
           </form>
 
           <div className="mt-6 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5">
-            <div className="flex flex-col sm:flex-row gap-2 mb-4">
+            <div className="flex flex-col sm:flex min-w-0-row gap-2 mb-4">
               <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("بحث...", "Search...")} className="admin-input sm:flex-1" />
               <select value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)} className="admin-input sm:w-56">
                 <option value="ALL">{t("كل الدورات", "All courses")}</option>
@@ -418,7 +418,7 @@ export default function AdminExamsPage() {
             {visibleExams.length > 0 ? (
               <div className="space-y-2">
                 {visibleExams.map((exam) => (
-                  <div key={exam.id} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800">
+                  <div key={exam.id} className="flex min-w-0 items-center justify-between gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800">
                     <button type="button" onClick={() => void loadExamDetail(exam.id)} className="min-w-0 text-start flex-1">
                       <span className="block text-sm font-medium text-gray-900 dark:text-white truncate">{exam.titleAr}</span>
                       <span className="block text-sm text-gray-500 dark:text-gray-400 truncate">
@@ -452,7 +452,7 @@ export default function AdminExamsPage() {
 
             {selectedExam && (
               <div className="mt-4 rounded-2xl border border-emerald-200 dark:border-emerald-900/60 p-5">
-                <div className="flex items-start justify-between gap-4 mb-4">
+                <div className="flex min-w-0 items-start justify-between gap-4 mb-4">
                   <div>
                     <h3 className="font-bold text-gray-900 dark:text-white">{selectedExam.titleAr}</h3>
                     <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
@@ -499,7 +499,7 @@ export default function AdminExamsPage() {
                         <div className="space-y-2">
                           <input value={questionDraft.questionTextAr} onChange={(e) => setQuestionDraft({ ...questionDraft, questionTextAr: e.target.value })} className="admin-input" />
                           <input type="number" min="1" value={questionDraft.points} onChange={(e) => setQuestionDraft({ ...questionDraft, points: e.target.value })} className="admin-input" />
-                          <div className="flex gap-1">
+                          <div className="flex min-w-0 gap-1">
                             <button type="button" onClick={() => void saveQuestionEdit(question.id)} className="text-sm px-2 py-1 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30">
                               {t("حفظ", "Save")}
                             </button>
@@ -509,7 +509,7 @@ export default function AdminExamsPage() {
                           </div>
                         </div>
                       ) : (
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center justify-between gap-2">
                           <span className="text-sm text-gray-900 dark:text-white truncate">{t(question.questionTextAr, question.questionTextEn)}</span>
                           <span className="flex gap-1 shrink-0">
                             <button
@@ -530,7 +530,7 @@ export default function AdminExamsPage() {
                       )}
                       <div className="mt-2 space-y-1.5">
                         {question.options.map((option) => (
-                          <div key={option.id} className="flex items-center gap-2 text-sm">
+                          <div key={option.id} className="flex min-w-0 items-center gap-2 text-sm">
                             {editingOptionId === option.id ? (
                               <>
                                 <input value={optionDraft} onChange={(e) => setOptionDraft(e.target.value)} className="admin-input flex-1 py-1" />

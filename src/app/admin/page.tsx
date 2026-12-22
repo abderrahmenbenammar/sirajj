@@ -116,7 +116,7 @@ export default function AdminDashboardPage() {
       />
 
       {loading ? (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid sm:grid-cols-2 lg:grid min-w-0-cols-3 gap-4">
           {Array.from({ length: 6 }).map((_, i) => (
             <CardSkeleton key={i} lines={3} />
           ))}
@@ -130,7 +130,7 @@ export default function AdminDashboardPage() {
         </div>
       ) : (
         <>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid sm:grid-cols-2 lg:grid min-w-0-cols-3 gap-4">
             <StatCard title={t("الطلاب", "Students")} value={students.length} icon={Users} href="/admin/users" />
             <StatCard title={t("الدورات", "Courses")} value={courses.length} icon={BookOpen} href="/admin/courses" />
             <StatCard title={t("الدروس", "Lessons")} value={lessonsCount} icon={Film} href="/admin/courses" />
@@ -147,7 +147,7 @@ export default function AdminDashboardPage() {
 
           <div className="mt-6 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5">
             <h2 className="font-bold text-gray-900 dark:text-white mb-4">{t("إجراءات سريعة", "Quick actions")}</h2>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex min-w-0-wrap gap-2">
               <Link href="/admin/courses" className="admin-button w-auto px-5">
                 <Plus size={16} />
                 {t("إضافة دورة", "Add course")}
@@ -171,9 +171,9 @@ export default function AdminDashboardPage() {
 
           <TranslationBackfillCard />
 
-          <div className="mt-6 grid lg:grid-cols-2 gap-4">
+          <div className="mt-6 grid lg:grid min-w-0-cols-2 gap-4">
             <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5">
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex min-w-0 items-center justify-between mb-4">
                 <h2 className="font-bold text-gray-900 dark:text-white">{t("آخر الدورات", "Latest courses")}</h2>
                 <Link href="/admin/courses" className="text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:underline">
                   {t("عرض الكل", "View all")}

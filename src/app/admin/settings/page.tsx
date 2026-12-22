@@ -64,7 +64,7 @@ export default function AdminSettingsPage() {
         ) : (
           <div className="space-y-2">
             {COURSE_PATHS.map((key) => (
-              <div key={key} className="flex items-center justify-between gap-2 p-3 rounded-xl bg-gray-50 dark:bg-gray-800 text-sm">
+              <div key={key} className="flex min-w-0 items-center justify-between gap-2 p-3 rounded-xl bg-gray-50 dark:bg-gray-800 text-sm">
                 <span className="flex-1 text-gray-900 dark:text-white">
                   {t(COURSE_PATH_LABELS[key].ar, COURSE_PATH_LABELS[key].en)} <span className="text-sm text-gray-400" dir="ltr">{key}</span>
                 </span>

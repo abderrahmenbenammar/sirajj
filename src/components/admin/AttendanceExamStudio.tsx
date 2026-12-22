@@ -360,7 +360,7 @@ export default function AttendanceExamStudio({
     <div dir="rtl" className="space-y-5">
       {/* بطاقة إعدادات وتوليد الاختبار المضمّنة */}
       <div className="rounded-2xl border border-emerald-500/30 bg-[#0b1116] overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
+        <div className="flex flex min-w-0-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
           <div>
             <div className="text-sm font-bold text-emerald-300">
               قائمة توليد اختبارات الدروس الحضورية
@@ -369,7 +369,7 @@ export default function AttendanceExamStudio({
               ضبط الصيغة، الخيارات، الصعوبة، التشكيل، والدرجات ثم التوليد والعرض في نفس الصفحة.
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex min-w-0-wrap items-center gap-2">
             <button
               type="button"
               disabled={generating}
@@ -391,7 +391,7 @@ export default function AttendanceExamStudio({
         {studioOpen ? (
           <div className="p-5 space-y-4">
                       <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex min-w-0-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-emerald-300">تفريغ الحصة الحضورية</span>
               {onSaveTranscript ? (
                 <button
@@ -415,7 +415,7 @@ export default function AttendanceExamStudio({
               className="w-full rounded-xl border border-slate-700 bg-[#111922] p-3.5 text-sm text-white outline-none focus:border-emerald-400"
             />
           </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid min-w-0-cols-6">
               <label className="space-y-1 text-xs text-slate-300">
                 <span>عدد الأسئلة</span>
                 <input
@@ -499,8 +499,8 @@ export default function AttendanceExamStudio({
               </label>
             </div>
 
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-2 text-xs text-slate-400">
+            <div className="flex flex-col gap-3 sm:flex min-w-0-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-center gap-2 text-xs text-slate-400">
                 <span>اختصارات العدد:</span>
                 {[5, 10, 15, 20].map((n) => (
                   <button
@@ -545,7 +545,7 @@ export default function AttendanceExamStudio({
       {/* عرض الأسئلة المولّدة وإعدادات الاختبار مباشرة في الصفحة */}
       {examId && (loadingExam || questions.length > 0) ? (
         <section className="rounded-2xl border border-emerald-500/30 bg-[#111922] p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+          <div className="flex flex min-w-0-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
             <div>
               <h3 className="text-lg font-bold text-white">
                 {examData?.titleAr ?? "اختبار الحصة الحضورية"}
@@ -579,7 +579,7 @@ export default function AttendanceExamStudio({
                     key={q.id ?? idx}
                     className="rounded-2xl border border-emerald-500/25 bg-[#0b1116] p-5 space-y-3"
                   >
-                    <div className="flex items-center justify-between gap-3 text-xs text-emerald-300">
+                    <div className="flex min-w-0 items-center justify-between gap-3 text-xs text-emerald-300">
                       <span className="font-bold">السؤال {idx + 1}</span>
                       <span className="rounded-lg border border-slate-700 bg-[#111922] px-2.5 py-1 text-slate-200">
                         الدرجة: {q.points ?? defaultPoints}
@@ -626,7 +626,7 @@ export default function AttendanceExamStudio({
           )}
 
           {questions.length > 0 ? (<div className="rounded-2xl border border-slate-800 bg-[#0b1116] p-5 space-y-4"><div className="text-sm font-bold text-emerald-300">إعدادات الاختبار</div>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid min-w-0-cols-3">
               <label className="space-y-1 text-xs text-slate-300">
                 <span>عنوان الاختبار</span>
                 <input
@@ -659,7 +659,7 @@ export default function AttendanceExamStudio({
                 />
               </label>
             </div>
-            <div className="flex justify-end">
+            <div className="flex min-w-0 justify-end">
               <button
                 type="button"
                 disabled={savingSettings}
@@ -673,7 +673,7 @@ export default function AttendanceExamStudio({
         </section>
       ) : null}
       {savePopup ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div className="fixed inset-0 z-50 flex min-w-0 items-center justify-center bg-black/50 p-4">
           <div
             className={`w-full max-w-sm rounded-2xl border p-6 text-center shadow-2xl ${
               savePopup.type === "success"

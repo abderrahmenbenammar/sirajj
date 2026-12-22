@@ -1121,7 +1121,7 @@ export default function AiLessonExamGenerator({
       {open && (
         <div className="px-4 pb-5 pt-4 border-t border-emerald-200/60 dark:border-emerald-900/40 space-y-5 bg-white dark:bg-gray-900">
           {/* 1. Target course / lesson / save mode */}
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="grid sm:grid-cols-2 lg:grid min-w-0-cols-3 gap-3">
             {!lockedCourse && (
               <div>
                 <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
@@ -1219,7 +1219,7 @@ export default function AiLessonExamGenerator({
           )}
 
           {loadingSavedSource && (
-            <div className="flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-400">
+            <div className="flex min-w-0 items-center gap-2 text-xs text-emerald-700 dark:text-emerald-400">
               <Loader2 size={14} className="animate-spin" />
               {t("جارٍ تحميل النص المفرغ والملفات المحفوظة...", "Loading saved transcript and files...")}
             </div>
@@ -1233,12 +1233,12 @@ export default function AiLessonExamGenerator({
 
           {/* 2. Source mode + Persistent files & transcript */}
           <div className="rounded-xl border border-gray-200 dark:border-gray-800 p-3.5 space-y-3 bg-gray-50/60 dark:bg-gray-800/30">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex min-w-0-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold text-gray-800 dark:text-gray-200 inline-flex items-center gap-1.5">
                 <FileText size={14} className="text-emerald-600 dark:text-emerald-400" />
                 {t("مصدر الأسئلة (النص المفرغ والملفات)", "Question source (transcript & files)")}
               </span>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex min-w-0-wrap gap-1.5">
                 {(
                   [
                     { id: "topic", ar: "من عنوان الدرس فقط", en: "From title" },
@@ -1287,7 +1287,7 @@ export default function AiLessonExamGenerator({
 
             {!geminiOpen && sourceMode === "text" && (
               <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex min-w-0-wrap items-center justify-between gap-2">
                   <span className="text-xs text-gray-600 dark:text-gray-400">
                     {sourceText.length > MAX_EXAM_SOURCE_CHARS
                       ? t(
@@ -1339,8 +1339,8 @@ export default function AiLessonExamGenerator({
 
             {geminiOpen && (
               <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20 p-3.5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="inline-flex gap-1 p-0.5 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
+                <div className="flex flex min-w-0-wrap items-center justify-between gap-2">
+                  <div className="inline-flex min-w-0 gap-1 p-0.5 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
                     <button
                       type="button"
                       onClick={() => { setGeminiTab("link"); setGeminiError(""); }}
@@ -1408,7 +1408,7 @@ export default function AiLessonExamGenerator({
                   />
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-gray-700 dark:text-gray-300">
+                <div className="flex flex min-w-0-wrap items-center justify-between gap-3 text-xs text-gray-700 dark:text-gray-300">
                   <label className="inline-flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
@@ -1424,7 +1424,7 @@ export default function AiLessonExamGenerator({
                   </label>
 
                   {questions.length > 0 && (
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
                       <label className="inline-flex items-center gap-1.5 cursor-pointer">
                         <input
                           type="radio"
@@ -1450,13 +1450,13 @@ export default function AiLessonExamGenerator({
                 </div>
 
                 {geminiError && (
-                  <div className="flex items-start gap-2 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 px-3 py-2 text-xs text-red-700 dark:text-red-300">
+                  <div className="flex min-w-0 items-start gap-2 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 px-3 py-2 text-xs text-red-700 dark:text-red-300">
                     <AlertTriangle size={14} className="shrink-0 mt-0.5" />
                     <span>{geminiError}</span>
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex min-w-0-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => void runGeminiImport()}
@@ -1488,8 +1488,8 @@ export default function AiLessonExamGenerator({
 
             {/* File uploader & attached/pending files list */}
             <div className="pt-2 border-t border-gray-200/70 dark:border-gray-700/60 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex flex min-w-0-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 flex min-w-0-wrap">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -1521,7 +1521,7 @@ export default function AiLessonExamGenerator({
                   {pendingFiles.map((file, idx) => (
                     <div
                       key={`${file.name}_${file.size}_${idx}`}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-900/50 px-3 py-1.5 text-xs"
+                      className="flex flex min-w-0-wrap items-center justify-between gap-2 rounded-lg bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-900/50 px-3 py-1.5 text-xs"
                     >
                       <span className="inline-flex items-center gap-1.5 min-w-0">
                         <Paperclip size={13} className="text-amber-600 dark:text-amber-400 shrink-0" />
@@ -1560,7 +1560,7 @@ export default function AiLessonExamGenerator({
                   {savedFiles.map((file) => (
                     <div
                       key={file.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 px-3 py-1.5 text-xs"
+                      className="flex flex min-w-0-wrap items-center justify-between gap-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 px-3 py-1.5 text-xs"
                     >
                       <span className="inline-flex items-center gap-1.5 min-w-0">
                         <FileText size={13} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -1620,7 +1620,7 @@ export default function AiLessonExamGenerator({
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex flex min-w-0-wrap items-center justify-between gap-2 pt-1">
               <label className="inline-flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300 cursor-pointer">
                 <input
                   type="checkbox"
@@ -1653,17 +1653,17 @@ export default function AiLessonExamGenerator({
 
           {/* 3. Generation settings */}
           <div className="rounded-xl border border-gray-200 dark:border-gray-800 p-3.5 space-y-4">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-gray-800 dark:text-gray-200">
+            <div className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-gray-800 dark:text-gray-200">
               <SlidersHorizontal size={14} className="text-emerald-600 dark:text-emerald-400" />
               {t("إعدادات التوليد", "Generation settings")}
             </div>
 
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid sm:grid-cols-2 lg:grid min-w-0-cols-4 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">
                   {t(`عدد الأسئلة: ${questionCount}`, `Questions: ${questionCount}`)}
                 </label>
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 items-center gap-2">
                   <input
                     type="range"
                     min={1}
@@ -1684,7 +1684,7 @@ export default function AiLessonExamGenerator({
                     disabled={busy}
                   />
                 </div>
-                <div className="flex gap-1 mt-1.5">
+                <div className="flex min-w-0 gap-1 mt-1.5">
                   {[5, 10, 15, 20].map((preset) => (
                     <button
                       key={preset}
@@ -1806,7 +1806,7 @@ export default function AiLessonExamGenerator({
               <p className="text-xs font-semibold text-gray-600 dark:text-gray-300 mb-2">
                 {t("المهارات والأنماط المعرفية المستهدفة", "Target cognitive styles")}
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex min-w-0-wrap gap-2">
                 {STYLE_OPTIONS.map((style) => {
                   const active = questionStyles.includes(style.value);
                   return (
@@ -1829,7 +1829,7 @@ export default function AiLessonExamGenerator({
             </div>
 
             {/* Toggle flags */}
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs text-gray-700 dark:text-gray-300 pt-1">
+            <div className="grid sm:grid-cols-2 lg:grid min-w-0-cols-3 gap-2.5 text-xs text-gray-700 dark:text-gray-300 pt-1">
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
@@ -1910,14 +1910,14 @@ export default function AiLessonExamGenerator({
           </div>
 
           {error && (
-            <div className="flex items-start gap-2 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 px-3 py-2 text-xs text-red-700 dark:text-red-300 whitespace-pre-wrap">
+            <div className="flex min-w-0 items-start gap-2 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 px-3 py-2 text-xs text-red-700 dark:text-red-300 whitespace-pre-wrap">
               <AlertTriangle size={15} className="shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
           {/* Action buttons */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex min-w-0-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => void runGenerate(false)}
@@ -1948,8 +1948,8 @@ export default function AiLessonExamGenerator({
           {/* 4. Preview & inline editor */}
           {questions.length > 0 && (
             <div ref={previewRef} className="space-y-4 pt-2 border-t border-gray-200 dark:border-gray-800 scroll-mt-24">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-gray-50 dark:bg-gray-800/70 px-3.5 py-2.5">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-700 dark:text-gray-200">
+              <div className="flex flex min-w-0-wrap items-center justify-between gap-3 rounded-xl bg-gray-50 dark:bg-gray-800/70 px-3.5 py-2.5">
+                <div className="flex flex min-w-0-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-700 dark:text-gray-200">
                   <span className="font-bold inline-flex items-center gap-1.5">
                     <GraduationCap size={15} className="text-emerald-600 dark:text-emerald-400" />
                     {t(
@@ -1978,7 +1978,7 @@ export default function AiLessonExamGenerator({
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <div className="flex flex min-w-0-wrap items-center gap-1.5 text-xs">
                   <button
                     type="button"
                     onClick={() => setSelectedIds(questions.map((q) => q.id))}
@@ -2045,7 +2045,7 @@ export default function AiLessonExamGenerator({
               {geminiWarnings.length > 0 && (
                 <div className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 p-3 space-y-1 text-xs text-amber-800 dark:text-amber-200">
                   {geminiWarnings.map((w, idx) => (
-                    <div key={idx} className="flex items-start gap-1.5">
+                    <div key={idx} className="flex min-w-0 items-start gap-1.5">
                       <AlertTriangle size={14} className="shrink-0 mt-0.5" />
                       <span>{w}</span>
                     </div>
@@ -2069,8 +2069,8 @@ export default function AiLessonExamGenerator({
                             : "border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900/50 opacity-70"
                       }`}
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex flex min-w-0-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 flex min-w-0-wrap">
                           <input
                             type="checkbox"
                             checked={isChecked}
@@ -2115,7 +2115,7 @@ export default function AiLessonExamGenerator({
                           )}
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
                           <label className="inline-flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
                             <span>{t("الدرجة", "Pts")}</span>
                             <input
@@ -2170,7 +2170,7 @@ export default function AiLessonExamGenerator({
 
                       <div className="space-y-1.5">
                         {q.options.map((opt) => (
-                          <div key={opt.id} className="flex items-center gap-2">
+                          <div key={opt.id} className="flex min-w-0 items-center gap-2">
                             <input
                               type="radio"
                               name={`correct_${q.id}`}
@@ -2231,7 +2231,7 @@ export default function AiLessonExamGenerator({
               {/* Save box */}
               <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 p-3.5 space-y-3">
                 {effectiveSaveMode === "new" && (
-                  <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="grid sm:grid-cols-2 lg:grid min-w-0-cols-4 gap-3">
                     <div className="sm:col-span-2">
                       <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                         {t("عنوان الاختبار (بالعربية)", "Exam title (Arabic)")}
@@ -2299,7 +2299,7 @@ export default function AiLessonExamGenerator({
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex min-w-0-wrap items-center justify-between gap-3">
                   <p className="text-xs text-gray-600 dark:text-gray-300">
                     {effectiveSaveMode === "append"
                       ? t(

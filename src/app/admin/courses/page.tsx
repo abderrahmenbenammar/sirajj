@@ -170,7 +170,7 @@ export default function AdminCoursesPage() {
         }
       />
 
-      <div className="flex flex-col sm:flex-row gap-2 mb-4">
+      <div className="flex flex-col sm:flex min-w-0-row gap-2 mb-4">
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -201,7 +201,7 @@ export default function AdminCoursesPage() {
           {visible.length > 0 ? (
             <div className="space-y-2">
               {visible.map((course) => (
-                <div key={course.id} className="flex items-center gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800">
+                <div key={course.id} className="flex min-w-0 items-center gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800">
                   {course.coverImageUrl ? (
                     <Image src={course.coverImageUrl} alt="" width={48} height={64} unoptimized className="w-12 h-16 rounded-lg object-cover shrink-0 border border-gray-200 dark:border-gray-700" />
                   ) : (
@@ -217,7 +217,7 @@ export default function AdminCoursesPage() {
                       {course.lessons.length} {t("دروس", "lessons")} · {t("المدة", "Duration")}: {formatDurationShort(course.durationSeconds, t)}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex min-w-0 items-center gap-1.5 shrink-0">
                     <SirajTooltip label={t("فتح بيانات الدورة لتعديلها", "Open the course data for editing")} side="top">
                       <Link
                         href={`/admin/courses/${course.id}`}
@@ -318,7 +318,7 @@ export default function AdminCoursesPage() {
           </SirajTooltip>
           {importProgress && (
             <div className="sm:col-span-2 space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-gray-600 dark:text-gray-300">
+              <div className="flex min-w-0 items-center justify-between text-xs text-gray-600 dark:text-gray-300">
                 <span>{t("جارٍ استيراد دروس قائمة التشغيل...", "Importing playlist lessons...")}</span>
                 <span dir="ltr">{importProgress.done} / {importProgress.total}</span>
               </div>

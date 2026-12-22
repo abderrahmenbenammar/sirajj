@@ -234,7 +234,7 @@ export default function ExamSourcesManager({
 
       {open && (
         <div className="px-4 pb-4 pt-3 border-t border-gray-200 dark:border-gray-700/60 space-y-3 bg-white dark:bg-gray-900">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex min-w-0-wrap items-center justify-between gap-2">
             <span className="text-xs text-gray-500 dark:text-gray-400">
               {updatedAt
                 ? t(
@@ -265,7 +265,7 @@ export default function ExamSourcesManager({
             className="admin-input resize-y text-xs"
           />
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex min-w-0-wrap items-center justify-between gap-2">
             <span className="text-xs text-gray-500 dark:text-gray-400" dir="ltr">
               {transcriptText.length.toLocaleString("en-US")} / {MAX_TRANSCRIPT_SAVE_CHARS.toLocaleString("en-US")}
             </span>
@@ -295,7 +295,7 @@ export default function ExamSourcesManager({
           </div>
 
           <div className="pt-2 border-t border-gray-100 dark:border-gray-800 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex min-w-0-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-gray-800 dark:text-gray-200">
                 <Paperclip size={13} className="text-emerald-600 dark:text-emerald-400" />
                 {t(`الملفات المرفوعة (${files.length})`, `Uploaded files (${files.length})`)}
@@ -328,7 +328,7 @@ export default function ExamSourcesManager({
                 {files.map((file) => (
                   <div
                     key={file.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-gray-50 dark:bg-gray-800 px-3 py-2 text-xs"
+                    className="flex flex min-w-0-wrap items-center justify-between gap-2 rounded-xl bg-gray-50 dark:bg-gray-800 px-3 py-2 text-xs"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <FileText size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -339,7 +339,7 @@ export default function ExamSourcesManager({
                         {formatFileSize(file.sizeBytes)}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex min-w-0 items-center gap-1.5 shrink-0">
                       {isTextSourceFile(file.fileName, file.mimeType) && (
                         <button
                           type="button"

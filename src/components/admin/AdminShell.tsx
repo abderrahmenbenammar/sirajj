@@ -138,7 +138,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
   if (status === "loading") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950">
+      <div className="min-h-screen flex min-w-0 items-center justify-center bg-gray-50 dark:bg-gray-950">
         <SirajLoading />
       </div>
     );
@@ -149,7 +149,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const adminInitial = (adminName.trim().charAt(0) || "م").toUpperCase();
 
   const sidebarBody = (
-    <div className="flex flex-col h-full">
+    <div className="flex flex min-w-0-col h-full">
       <div className={`flex items-center gap-2.5 px-4 pt-5 pb-4 ${collapsed ? "lg:justify-center lg:px-2" : ""}`}>
         <Link href="/admin" className="flex items-center gap-2.5 min-w-0" aria-label={t("لوحة الإدارة", "Admin")}>
           <span className="shrink-0 w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg font-bold">
@@ -229,7 +229,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label={t("قائمة الإدارة", "Admin menu")}>
           <div className="absolute inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
           <aside className="absolute inset-y-0 start-0 w-72 max-w-[85vw] bg-white dark:bg-gray-900 border-e border-gray-200 dark:border-gray-800 shadow-xl">
-            <div className="flex justify-end p-2">
+            <div className="flex min-w-0 justify-end p-2">
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
@@ -246,7 +246,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
       <div className={`transition-[margin] duration-200 ${collapsed ? "lg:ms-20" : "lg:ms-64"}`}>
         <header className="sticky top-0 z-30 bg-white/85 dark:bg-gray-950/85 backdrop-blur border-b border-gray-200 dark:border-gray-800">
-          <div className="flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 h-16">
+          <div className="flex min-w-0 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 h-16">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
@@ -260,7 +260,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                 {pageTitle(pathname, t)}
               </h1>
             </div>
-            <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex min-w-0 items-center gap-2.5 shrink-0">
               <span className="hidden sm:block text-sm font-medium text-gray-700 dark:text-gray-300 max-w-40 truncate">
                 {adminName}
               </span>

@@ -62,7 +62,7 @@ export default function AdminContactPage() {
           <div className="space-y-2">
             {contactMessages.map((item) => (
               <div key={item.id} className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800 text-sm">
-                <div className="flex items-center justify-between gap-2 mb-1">
+                <div className="flex min-w-0 items-center justify-between gap-2 mb-1">
                   <span className="font-medium text-gray-900 dark:text-white truncate">
                     {item.subject} · {item.name}
                   </span>
@@ -70,7 +70,7 @@ export default function AdminContactPage() {
                 </div>
                 <p className="text-sm text-gray-500 dark:text-gray-400 truncate">{item.email}</p>
                 <p className="text-sm text-gray-600 dark:text-gray-300 mt-1 line-clamp-2">{item.message}</p>
-                <div className="flex gap-1 mt-2">
+                <div className="flex min-w-0 gap-1 mt-2">
                   {(["new", "read", "replied"] as const).map((status) => (
                     <SirajTooltip
                       key={status}

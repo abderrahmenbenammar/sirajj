@@ -23,7 +23,7 @@ export default function DurationEditor({
   return (
     <div className="rounded-xl border border-gray-200 dark:border-gray-800 p-3 space-y-2">
       <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t("مدة الدورة", "Course duration")}</h3>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex min-w-0-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
           <input
             type="number"

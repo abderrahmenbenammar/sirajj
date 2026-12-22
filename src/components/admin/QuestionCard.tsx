@@ -30,12 +30,12 @@ export default function QuestionCard({
 
   return (
     <div className={`rounded-2xl border ${borderClass} bg-gray-50/60 dark:bg-gray-800/40 p-4 space-y-3`}>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center justify-between gap-3">
         <span className="inline-flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
           <GraduationCap size={16} className="text-emerald-600 dark:text-emerald-400" />
           {t("السؤال", "Question")} {index + 1}
         </span>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <label className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400">
             {t("الدرجة", "Mark")}
             <input
@@ -65,7 +65,7 @@ export default function QuestionCard({
 
       <div className="space-y-2">
         {question.options.map((option, optionIndex) => (
-          <div key={optionIndex} className="flex items-center gap-2">
+          <div key={optionIndex} className="flex min-w-0 items-center gap-2">
             <SirajTooltip label={t("تحديد كإجابة صحيحة", "Mark as the correct answer")} side="top">
               <button
                 type="button"

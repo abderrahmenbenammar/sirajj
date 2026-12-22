@@ -80,7 +80,7 @@ export default function AdminUsersPage() {
         </div>
       ) : (
         <>
-          <div className="grid sm:grid-cols-3 gap-4 mb-6">
+          <div className="grid sm:grid min-w-0-cols-3 gap-4 mb-6">
             <StatCard title={t("إجمالي المستخدمين", "Total users")} value={subscribers.length} icon={Users} />
             <StatCard title={t("طلاب", "Students")} value={students} icon={Users} />
             <StatCard title={t("مشرفون", "Admins")} value={admins} icon={Users} />
@@ -149,7 +149,7 @@ export default function AdminUsersPage() {
                           </span>
                         </td>
                         <td className="p-3">
-                          <div className="flex items-center gap-1">
+                          <div className="flex min-w-0 items-center gap-1">
                             {subscriber.role === "ADMIN" ? (
                               <SirajTooltip label={t("تحويل المشترك إلى دور طالب", "Convert the subscriber to a student role")} side="top">
                                 <button type="button" onClick={() => void updateSubscriber(subscriber.id, { role: "STUDENT" }, t("تحويل لطالب؟", "Convert to Student?"))} className="px-2 py-1 text-sm rounded-lg text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800">
@@ -190,7 +190,7 @@ export default function AdminUsersPage() {
 
           {selectedSubscriber && (
             <div className="mt-6 bg-white dark:bg-gray-900 border border-emerald-200 dark:border-emerald-900/60 rounded-2xl p-5 sm:p-6">
-              <div className="flex items-start justify-between gap-4 mb-5">
+              <div className="flex min-w-0 items-start justify-between gap-4 mb-5">
                 <div>
                   <h2 className="font-bold text-lg text-gray-900 dark:text-white">{t("ملف المشترك", "Subscriber profile")}</h2>
                   <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
@@ -201,7 +201,7 @@ export default function AdminUsersPage() {
                   <X size={18} />
                 </button>
               </div>
-              <div className="grid sm:grid-cols-3 gap-3 mb-6 text-sm">
+              <div className="grid sm:grid min-w-0-cols-3 gap-3 mb-6 text-sm">
                 <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800">
                   <span className="block text-sm text-gray-500 mb-1">{t("تاريخ التسجيل", "Joined")}</span>
                   {formatDate(selectedSubscriber.createdAt)}
@@ -219,7 +219,7 @@ export default function AdminUsersPage() {
               {selectedSubscriber.courseProgress.length > 0 ? (
                 <div className="space-y-2 mb-6">
                   {selectedSubscriber.courseProgress.map((entry) => (
-                    <div key={entry.course.id} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800 text-sm">
+                    <div key={entry.course.id} className="flex min-w-0 items-center justify-between gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800 text-sm">
                       <span className="text-gray-900 dark:text-white">{entry.course.titleAr}</span>
                       <span className="text-sm text-gray-500 dark:text-gray-400">
                         {entry.status} · {String(entry.completionPercentage)}%
@@ -234,7 +234,7 @@ export default function AdminUsersPage() {
               {selectedSubscriber.lessonCompletions.length > 0 ? (
                 <div className="space-y-2">
                   {selectedSubscriber.lessonCompletions.map((item, index) => (
-                    <div key={`${item.lesson.course.titleAr}-${item.lesson.orderIndex}-${index}`} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800 text-sm">
+                    <div key={`${item.lesson.course.titleAr}-${item.lesson.orderIndex}-${index}`} className="flex min-w-0 items-center justify-between gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800 text-sm">
                       <span className="text-gray-700 dark:text-gray-300">
                         {item.lesson.course.titleAr}: {item.lesson.titleAr}
                       </span>
