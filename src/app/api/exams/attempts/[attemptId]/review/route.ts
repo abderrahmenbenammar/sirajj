@@ -42,15 +42,34 @@ export async function GET(
     }
 
     const { attemptId } = await context.params;
-    const p = prisma as any;
-
-    const attempt = await p.examAttempt?.findUnique?.({
+    const attempt = await prisma.examAttempt.findUnique({
       where: { id: attemptId },
       include: {
         exam: {
-          select: { id: true, titleAr: true, titleEn: true, totalPoints: true, passingScore: true },
+          select: {
+            id: true,
+            titleAr: true,
+            titleEn: true,
+            passingScorePercentage: true,
+            questions: {
+              orderBy: { orderIndex: "asc" },
+              select: {
+                id: true,
+                points: true,
+              },
+            },
+          },
         },
-        answers: { orderBy: { questionOrder: "asc" } },
+        answers: {
+          include: {
+            question: {
+              include: {
+                options: true,
+              },
+            },
+            selectedOption: true,
+          },
+        },
       },
     });
 
@@ -58,9 +77,36 @@ export async function GET(
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
-    if (attempt.userId !== user.id && user.role !== "ADMIN") {
+    const isAdmin = String(user.role || "").toUpperCase() === "ADMIN";
+    if (attempt.studentId !== user.id && !isAdmin) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+
+    const totalPoints =
+      attempt.exam?.questions?.reduce((acc, q) => acc + (q.points ?? 0), 0) ?? 0;
+
+    const sortedAnswers = [...attempt.answers].sort(
+      (a, b) => (a.question?.orderIndex ?? 0) - (b.question?.orderIndex ?? 0)
+    );
+
+    const review = sortedAnswers.map((ans) => {
+      const correctOpt = ans.question?.options?.find((o) => o.isCorrect);
+      return {
+        questionId: ans.questionId,
+        questionOrder: ans.question?.orderIndex ?? 0,
+        questionTextAr: ans.question?.questionTextAr ?? "",
+        questionTextEn: ans.question?.questionTextEn ?? "",
+        selectedText: ans.selectedOption?.optionTextAr ?? null,
+        correctText: correctOpt?.optionTextAr ?? null,
+        isCorrect: ans.isCorrect,
+        pointsEarned: ans.isCorrect ? (ans.question?.points ?? 1) : 0,
+        maxPoints: ans.question?.points ?? 1,
+      };
+    });
+
+    const scoreNum = Number(attempt.score ?? 0);
+    const pctNum = Number(attempt.scorePercentage ?? 0);
+    const passed = pctNum >= (attempt.exam?.passingScorePercentage ?? 60);
 
     return NextResponse.json({
       attemptId: attempt.id,
@@ -68,12 +114,12 @@ export async function GET(
       examTitleAr: attempt.exam?.titleAr ?? "",
       examTitleEn: attempt.exam?.titleEn ?? "",
       attemptNumber: attempt.attemptNumber,
-      score: attempt.score,
-      totalPoints: attempt.totalPoints ?? attempt.exam?.totalPoints ?? 0,
-      scorePercentage: attempt.scorePercentage,
-      passed: attempt.passed,
+      score: scoreNum,
+      totalPoints,
+      scorePercentage: pctNum,
+      passed,
       submittedAt: attempt.submittedAt ?? attempt.createdAt,
-      review: Array.isArray(attempt.answers) ? attempt.answers : [],
+      review,
     });
   } catch (err) {
     console.error("GET attempt review error:", err);
