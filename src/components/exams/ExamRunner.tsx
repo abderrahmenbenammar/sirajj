@@ -47,6 +47,7 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
   const { t, lang } = useLang();
   const [phase, setPhase] = useState<Phase>(initialDetail ? "detail" : "loading");
   const [showAnswerDetails, setShowAnswerDetails] = useState(false);
+  const [showHistoryDetails, setShowHistoryDetails] = useState(false);
   const [detail, setDetail] = useState<ExamDetail | null>(initialDetail ?? null);
   const [questions, setQuestions] = useState<TakeQuestion[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -209,6 +210,40 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
             )}
             {review.length > 0 && (
               <div className="text-start space-y-2 mb-8">
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <Link
+                href="/"
+                className="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl transition-colors"
+              >
+                {t("الصفحة الرئيسية", "Home")}
+              </Link>
+              <button
+                type="button"
+                onClick={() => setShowHistoryDetails((prev) => !prev)}
+                className="px-6 py-3 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 font-semibold rounded-xl border border-gray-200 dark:border-gray-800 hover:border-gray-300 transition-colors"
+              >
+                {t("تفاصيل الإجابات", "Answer details")}
+              </button>
+            </div>
+            {showHistoryDetails && (
+              <div className="mt-5 space-y-3 text-right">
+                {(((detail as any)?.questions ?? (result as any)?.answers ?? []) as any[]).map((item: any, idx: number) => (
+                  <div
+                    key={item?.id ?? item?.questionId ?? idx}
+                    className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/80 p-4 space-y-2"
+                  >
+                    <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                      {idx + 1}. {item?.questionText ?? item?.prompt ?? ""}
+                    </p>
+                    {item?.correctAnswer ? (
+                      <div className="text-xs text-emerald-600 dark:text-emerald-400">
+                        {t("الإجابة الصحيحة:", "Correct answer:")} <span className="font-semibold">{item.correctAnswer}</span>
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            )}
                 {review.map((item) => (
                   <div key={item.questionId} className="flex items-center gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50 text-base">
                     {item.isCorrect ? (
