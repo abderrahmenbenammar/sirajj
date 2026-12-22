@@ -80,7 +80,8 @@ export default function AdminAttendancePage() {
   const [courseId, setCourseId] = useState("");
   const [examId, setExamId] = useState("");
   const [title, setTitle] = useState("");
-  const [durationMinutes, setDurationMinutes] = useState(20);
+  
+  const [seriesName, setSeriesName] = useState("");const [durationMinutes, setDurationMinutes] = useState(20);
   const [transcriptText, setTranscriptText] = useState("");
   const [questionCount, setQuestionCount] = useState(8);
   const [aiStudioOpen, setAiStudioOpen] = useState(true);
@@ -195,6 +196,7 @@ export default function AdminAttendancePage() {
           examId: examId.trim() || null,
           transcriptText: transcriptText.trim() || null,
           title: title.trim(),
+          seriesName: seriesName.trim() || null,
           durationMinutes,
         }),
       });
@@ -204,6 +206,7 @@ export default function AdminAttendancePage() {
         return;
       }
       setLatestCode(data.code ?? null);
+      if (data?.session?.id && seriesName.trim()) { try { localStorage.setItem("siraj_session_series_" + data.session.id, seriesName.trim()); } catch {} }
       setTitle("");
       setMessage("تم إنشاء الجلسة وتوليد الرمز بنجاح.");
       await loadSessions();
