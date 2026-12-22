@@ -214,65 +214,91 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
-      {/* Desktop sidebar (inline-start = right in RTL) */}
+    <div dir={t("rtl", "ltr")} className="min-h-dvh w-full max-w-full overflow-x-clip bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
+      {/* Desktop Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col fixed inset-y-0 start-0 z-40 bg-white dark:bg-gray-900 border-e border-gray-200 dark:border-gray-800 transition-[width] duration-200 ${
-          collapsed ? "w-20" : "w-64"
+        className={`hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 lg:start-0 z-30 bg-white dark:bg-gray-900 border-e border-gray-200 dark:border-gray-800 transition-[width] duration-200 overflow-x-clip ${
+          collapsed ? "lg:w-20" : "lg:w-64"
         }`}
       >
-        {sidebarBody}
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          {sidebarBody}
+        </div>
       </aside>
 
-      {/* Mobile drawer */}
+      {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label={t("قائمة الإدارة", "Admin menu")}>
-          <div className="absolute inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 start-0 w-72 max-w-[85vw] overflow-y-auto overflow-x-clip bg-white dark:bg-gray-900 border-e border-gray-200 dark:border-gray-800 shadow-xl">
-            <div className="flex min-w-0 justify-end p-2">
+        <div
+          className="fixed inset-0 z-50 lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("قائمة الإدارة", "Admin menu")}
+        >
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-[1px]"
+            onClick={() => setMobileOpen(false)}
+          />
+          <aside className="relative z-10 flex flex-col h-full w-[min(19rem,86vw)] max-w-[86vw] bg-white dark:bg-gray-900 border-e border-gray-200 dark:border-gray-800 shadow-2xl overflow-x-clip">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-800 shrink-0">
+              <span className="text-sm font-bold text-gray-900 dark:text-gray-100 truncate">
+                {t("قائمة الإدارة", "Admin Menu")}
+              </span>
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
-                className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
-                aria-label={t("إغلاق", "Close")}
+                aria-label={t("إغلاق القائمة", "Close menu")}
+                className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
               >
-                <X size={18} />
+                <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="h-[calc(100%-3rem)]">{sidebarBody}</div>
+            <div className="flex-1 min-h-0 overflow-y-auto pb-6">
+              {sidebarBody}
+            </div>
           </aside>
         </div>
       )}
 
-      <div className={`transition-[margin] duration-200 ${collapsed ? "lg:ms-20" : "lg:ms-64"}`}>
-        <header className="sticky top-0 z-30 bg-white/85 dark:bg-gray-950/85 backdrop-blur border-b border-gray-200 dark:border-gray-800">
-          <div className="flex min-w-0 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 h-16">
-            <div className="flex items-center gap-3 min-w-0">
+      {/* Main Column */}
+      <div
+        className={`min-w-0 w-full max-w-full overflow-x-clip transition-[margin] duration-200 ${
+          collapsed ? "lg:ms-20" : "lg:ms-64"
+        }`}
+      >
+        <header className="sticky top-0 z-30 h-16 bg-white/90 dark:bg-gray-950/90 backdrop-blur border-b border-gray-200 dark:border-gray-800">
+          <div className="flex items-center justify-between gap-2 sm:gap-3 h-full px-3 sm:px-6 lg:px-8 min-w-0">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
-                className="lg:hidden p-2 -ms-2 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
                 aria-label={t("فتح القائمة", "Open menu")}
+                className="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 shrink-0 transition-colors"
               >
-                <Menu size={20} />
+                <Menu className="w-5 h-5" />
               </button>
-              <h1 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white truncate">
+              <h1 className="text-base sm:text-lg font-bold text-gray-900 dark:text-gray-100 truncate min-w-0">
                 {pageTitle(pathname, t)}
               </h1>
             </div>
-            <div className="flex min-w-0 items-center gap-2.5 shrink-0">
-              <span className="hidden sm:block text-sm font-medium text-gray-700 dark:text-gray-300 max-w-40 truncate">
+
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="hidden sm:inline-block text-sm font-medium text-gray-700 dark:text-gray-300 max-w-44 truncate">
                 {adminName}
               </span>
-              <span className="w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center text-sm font-bold" aria-hidden="true">
+              <span
+                aria-hidden="true"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-emerald-600 text-white text-sm font-bold shrink-0"
+              >
                 {adminInitial}
               </span>
             </div>
           </div>
         </header>
 
-        <main className="px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-          <div className="max-w-6xl mx-auto">{children}</div>
+        <main className="min-w-0 w-full max-w-full overflow-x-clip px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
+          <div className="mx-auto w-full max-w-7xl min-w-0">
+            {children}
+          </div>
         </main>
       </div>
     </div>
