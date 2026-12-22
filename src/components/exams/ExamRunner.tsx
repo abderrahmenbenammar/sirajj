@@ -282,13 +282,7 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
               >
                 {t("الصفحة الرئيسية", "Home")}
               </Link>
-              <button
-                type="button"
-                onClick={() => setShowAnswerDetails((prev) => !prev)}
-                className="px-6 py-3 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 font-semibold rounded-xl border border-gray-200 dark:border-gray-800 hover:border-gray-300 transition-colors"
-              >
-                {t("تفاصيل الإجابات", "Answer details")}
-              </button>
+              <Link href={`/exams/attempts/${attemptId || (result as any)?.attemptId || detail?.history?.[0]?.attemptId || ""}/review`} className="px-6 py-3 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 font-semibold rounded-xl border border-gray-200 dark:border-gray-800 hover:border-gray-300 transition-colors">{t("تفاصيل الإجابات", "Answer details")}</Link>
             </div>
             <p className="mt-6 text-base text-gray-500 dark:text-gray-400">{t("عدد الإجابات المحفوظة", "Saved answers")}: {answered}</p>
             {showAnswerDetails && (
@@ -445,7 +439,7 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
                     </span>
                     <span className={item.passed ? "text-emerald-600 font-medium" : "text-amber-600 font-medium"}>
                       {item.scorePercentage}% · {item.passed ? t("ناجح", "Passed") : t("راسب", "Failed")}
-                    </span>
+                    </span><Link href={`/exams/attempts/${item.attemptId}/review`} className="ms-3 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">{t("تفاصيل الإجابات", "Details")}</Link>
                   </div>
                 ))}
               </div>
