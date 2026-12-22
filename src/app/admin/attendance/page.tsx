@@ -200,7 +200,7 @@ const [transcriptText, setTranscriptText] = useState("");
           courseId: (courseId || courses[0]?.id || "").trim(),
           examId: examId.trim() || null,
           transcriptText: transcriptText.trim() || null,
-          title: [courseSeries.trim(), sessionNumber.trim() ? "المجلس $(sessionNumber.trim())" : "", sessionDate].filter(Boolean).join(" — ") || title.trim(),
+          title: [courseSeries.trim(), sessionNumber.trim() ? "المجلس " + sessionNumber.trim() : "", sessionDate].filter(Boolean).join(" — ") || title.trim(),
           durationMinutes,
         }),
       });
