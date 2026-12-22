@@ -523,23 +523,51 @@ async function handleSaveTranscript() {
         <section className="rounded-2xl border border-emerald-500/20 bg-[#111922] p-6">
           <h2 className="mb-4 text-lg font-semibold text-emerald-300">إنشاء جلسة حضور جديدة</h2>
           <form onSubmit={handleCreate} className="grid gap-4 md:grid-cols-2">
-            <input
-              type="text"
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="عنوان المجلس أو الدرس الحضوري"
-              className="rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-2.5 text-sm outline-none focus:border-emerald-400"
-            />
-            <input
-              type="number"
-              min={2}
-              max={180}
-              value={durationMinutes}
-              onChange={(e) => setDurationMinutes(Number(e.target.value) || 20)}
-              placeholder="مدة الصلاحية بالدقائق"
-              className="rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-2.5 text-sm outline-none focus:border-emerald-400"
-            />
+            <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full">
+              <div className="space-y-1">
+                <label className="block text-xs text-slate-400">1. اسم الدورة الحضورية</label>
+                <input
+                  type="text"
+                  required
+                  value={courseSeries}
+                  onChange={(e) => setCourseSeries(e.target.value)}
+                  placeholder="مثال: شرح كتاب التوحيد"
+                  className="w-full rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-2.5 text-sm outline-none focus:border-emerald-400"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs text-slate-400">2. رقم المجلس</label>
+                <input
+                  type="text"
+                  required
+                  value={sessionNumber}
+                  onChange={(e) => setSessionNumber(e.target.value)}
+                  placeholder="مثال: 1 أو الأول"
+                  className="w-full rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-2.5 text-sm outline-none focus:border-emerald-400"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs text-slate-400">3. تاريخ المجلس</label>
+                <input
+                  type="date"
+                  required
+                  value={sessionDate}
+                  onChange={(e) => setSessionDate(e.target.value)}
+                  className="w-full rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-2.5 text-sm outline-none focus:border-emerald-400 [color-scheme:dark]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs text-slate-400">4. مدة الجلسة (بالدقائق)</label>
+                <input
+                  type="number"
+                  min={2}
+                  max={180}
+                  value={durationMinutes}
+                  onChange={(e) => setDurationMinutes(Number(e.target.value) || 20)}
+                  className="w-full rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-2.5 text-sm outline-none focus:border-emerald-400 tabular-nums"
+                />
+              </div>
+            </div>
             <div className="md:col-span-2">
               <button
                 type="submit"
