@@ -81,8 +81,13 @@ export default function AdminAttendancePage() {
   const [examId, setExamId] = useState("");
   const [title, setTitle] = useState("");
   
-  const [seriesName, setSeriesName] = useState("");const [durationMinutes, setDurationMinutes] = useState(20);
-  const [transcriptText, setTranscriptText] = useState("");
+  
+  const [courseSeries, setCourseSeries] = useState("");
+  const [sessionNumber, setSessionNumber] = useState("1");
+  const [sessionDate, setSessionDate] = useState(() => new Date().toISOString().slice(0, 10));
+  
+  const [durationMinutes, setDurationMinutes] = useState(20);
+const [transcriptText, setTranscriptText] = useState("");
   const [questionCount, setQuestionCount] = useState(8);
   const [aiStudioOpen, setAiStudioOpen] = useState(true);
   const [questionFormat, setQuestionFormat] = useState<"mcq" | "mixed" | "true_false">("mixed");
@@ -195,8 +200,7 @@ export default function AdminAttendancePage() {
           courseId: (courseId || courses[0]?.id || "").trim(),
           examId: examId.trim() || null,
           transcriptText: transcriptText.trim() || null,
-          title: title.trim(),
-          seriesName: seriesName.trim() || null,
+          title: [courseSeries.trim(), sessionNumber.trim() ? "المجلس $(sessionNumber.trim())" : "", sessionDate].filter(Boolean).join(" — ") || title.trim(),
           durationMinutes,
         }),
       });
@@ -206,7 +210,6 @@ export default function AdminAttendancePage() {
         return;
       }
       setLatestCode(data.code ?? null);
-      if (data?.session?.id && seriesName.trim()) { try { localStorage.setItem("siraj_session_series_" + data.session.id, seriesName.trim()); } catch {} }
       setTitle("");
       setMessage("تم إنشاء الجلسة وتوليد الرمز بنجاح.");
       await loadSessions();
