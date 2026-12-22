@@ -71,7 +71,7 @@ export default function Navbar() {
 
   return (
     <>
-      <nav className="safe-top fixed top-0 inset-x-0 z-50 bg-white/80 dark:bg-gray-950/80 backdrop-blur-xl border-b border-gray-300/70 dark:border-gray-800/50">
+      <nav className="safe-top fixed top-0 inset-x-0 z-50 bg-white/80 dark:bg-gray-950/80 backdrop-blur-xl border-b border-gray-300/70 dark:border-gray-800/50 overflow-x-clip max-w-full">
         <div className="w-full max-w-[96rem] mx-auto px-4 lg:px-8">
           <div className="flex items-center justify-between h-16 lg:h-20">
             {/* Logo */}
@@ -187,7 +187,7 @@ export default function Navbar() {
                   {userMenuOpen && (
                     <div className="absolute top-full mt-2 end-0 w-52 bg-white dark:bg-gray-900 rounded-xl shadow-xl border border-gray-200 dark:border-gray-800 py-2 z-50">
                       {user?.role === "ADMIN" && (
-                        <Link href="/admin" className="flex items-center gap-2.5 px-4 py-2.5 text-base text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30" onClick={() => setUserMenuOpen(false)}>
+                        <Link href="/admin" className="flex items-center gap-1.5 sm:gap-2.5 px-4 py-2.5 text-base text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30" onClick={() => setUserMenuOpen(false)}>
                           <ShieldCheck size={15} />
                           {t("لوحة الإدارة", "Admin Panel")}
                         </Link>

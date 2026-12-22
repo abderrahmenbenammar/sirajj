@@ -262,3 +262,4 @@ h1, h2, .font-heading {
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+html, body { max-width: 100%; overflow-x: clip; }
