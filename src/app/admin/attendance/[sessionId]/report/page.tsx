@@ -75,7 +75,9 @@ export default function AttendanceSessionReportPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [draftCorrections, setDraftCorrections] = useState<Record<string, boolean>>({});
 
-  const loadReport = useCallback(async () => {
+  
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterMode, setFilterMode] = useState<"all" | "attempted" | "missing">("all");const loadReport = useCallback(async () => {
     if (!sessionId) return;
     setLoading(true);
     setError(null);
@@ -153,7 +155,7 @@ export default function AttendanceSessionReportPage() {
       ]),
     ];
 
-    const rows = data.records.map((r) => {
+    const rows = filteredRecords.map((r) => {
       const answersMap = new Map(
         (r.latestAttempt?.answers ?? []).map((a) => [a.questionId, a])
       );
@@ -199,6 +201,28 @@ export default function AttendanceSessionReportPage() {
     a.click();
     URL.revokeObjectURL(url);
   }
+  const attemptedRecords = data ? data.records.filter((r) => Boolean(r.latestAttempt)) : [];
+  const avgPercentage =
+    attemptedRecords.length > 0
+      ? Math.round(
+          (attemptedRecords.reduce((acc, r) => acc + (r.latestAttempt?.scorePercentage ?? 0), 0) /
+            attemptedRecords.length) *
+            100
+        ) / 100
+      : 0;
+
+  const filteredRecords = (data?.records ?? []).filter((r) => {
+    const q = searchQuery.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      (r.fullName ?? "").toLowerCase().includes(q) ||
+      (r.email ?? "").toLowerCase().includes(q);
+    if (!matchesQuery) return false;
+    if (filterMode === "attempted") return Boolean(r.latestAttempt);
+    if (filterMode === "missing") return !r.latestAttempt;
+    return true;
+  });
+
 
   return (
     <div dir="rtl" className="min-h-screen bg-[#070b10] text-slate-100 p-6 md:p-10">
@@ -274,6 +298,57 @@ export default function AttendanceSessionReportPage() {
                 {notice}
               </div>
             ) : null}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="rounded-xl border border-slate-800 bg-[#111922] p-4">
+                <div className="text-[11px] text-slate-400">الحضور المؤكد</div>
+                <div className="mt-1 text-lg font-bold text-emerald-300 tabular-nums">{data.records.length}</div>
+              </div>
+              <div className="rounded-xl border border-slate-800 bg-[#111922] p-4">
+                <div className="text-[11px] text-slate-400">أدّوا الاختبار</div>
+                <div className="mt-1 text-lg font-bold text-sky-300 tabular-nums">{attemptedRecords.length}</div>
+              </div>
+              <div className="rounded-xl border border-slate-800 bg-[#111922] p-4">
+                <div className="text-[11px] text-slate-400">لم يؤدّوا بعد</div>
+                <div className="mt-1 text-lg font-bold text-amber-300 tabular-nums">{data.records.length - attemptedRecords.length}</div>
+              </div>
+              <div className="rounded-xl border border-slate-800 bg-[#111922] p-4">
+                <div className="text-[11px] text-slate-400">متوسط الدرجات</div>
+                <div className="mt-1 text-lg font-bold text-white tabular-nums">{avgPercentage}%</div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="ابحث باسم الطالب أو البريد..."
+                className="w-full sm:w-72 rounded-xl border border-slate-700 bg-[#111922] px-3.5 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
+              />
+              <div className="flex items-center gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setFilterMode("all")}
+                  className={`rounded-xl px-3 py-1.5 font-semibold ${filterMode === "all" ? "bg-emerald-600 text-white" : "border border-slate-700 bg-slate-900 text-slate-300"}`}
+                >
+                  الكل
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterMode("attempted")}
+                  className={`rounded-xl px-3 py-1.5 font-semibold ${filterMode === "attempted" ? "bg-emerald-600 text-white" : "border border-slate-700 bg-slate-900 text-slate-300"}`}
+                >
+                  أدّوا الاختبار
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterMode("missing")}
+                  className={`rounded-xl px-3 py-1.5 font-semibold ${filterMode === "missing" ? "bg-emerald-600 text-white" : "border border-slate-700 bg-slate-900 text-slate-300"}`}
+                >
+                  لم يؤدّوا
+                </button>
+              </div>
+            </div>
 
             {data.records.length === 0 ? (
               <div className="rounded-2xl border border-slate-800 bg-[#111922] p-8 text-center text-sm text-slate-400">
@@ -281,7 +356,7 @@ export default function AttendanceSessionReportPage() {
               </div>
             ) : (
               <div className="space-y-4">
-                {data.records.map((r) => {
+                {filteredRecords.map((r) => {
                   const attempt = r.latestAttempt;
                   const answersMap = new Map(
                     (attempt?.answers ?? []).map((a) => [a.questionId, a])
@@ -297,7 +372,7 @@ export default function AttendanceSessionReportPage() {
                             {r.fullName ?? r.email ?? r.studentId}
                           </div>
                           <div className="text-xs text-slate-400">
-                            {r.email ?? ""} • {new Date(r.verifiedAt).toLocaleString("ar-DZ")} • طريقة التحقق: {r.method}
+                            {r.email ?? ""} • <bdi dir="ltr">{new Date(r.verifiedAt).toLocaleString("ar-DZ")}</bdi> • طريقة التحقق: {r.method}
                           </div>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
