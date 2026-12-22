@@ -75,7 +75,7 @@ export default function Navbar() {
         <div className="w-full max-w-[96rem] mx-auto px-4 lg:px-8">
           <div className="flex items-center justify-between h-16 lg:h-20">
             {/* Logo */}
-            <Link href="/" className="flex items-center gap-1 sm:gap-1.5 shrink-0" aria-label={t("سراج", "SIRAJ")}>
+            <Link href="/" className="flex items-center gap-0 sm:gap-0.5 shrink-0" aria-label={t("سراج", "SIRAJ")}>
               <Image
                 src="/siraj-logo.png"
                 alt={t("سراج", "SIRAJ")}
