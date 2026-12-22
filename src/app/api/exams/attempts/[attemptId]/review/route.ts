@@ -23,6 +23,11 @@ export async function GET(
             titleAr: true,
             titleEn: true,
             passingScorePercentage: true,
+            attendanceSession: {
+              select: {
+
+              },
+            },
             questions: {
               orderBy: { orderIndex: "asc" },
               select: {
@@ -86,6 +91,7 @@ export async function GET(
       examId: attempt.examId,
       examTitleAr: attempt.exam?.titleAr ?? "",
       examTitleEn: attempt.exam?.titleEn ?? "",
+      council: attempt.exam?.attendanceSession ?? null,
       attemptNumber: attempt.attemptNumber,
       score: scoreNum,
       totalPoints,

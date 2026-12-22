@@ -16,11 +16,28 @@ interface ReviewRow {
   maxPoints?: number;
 }
 
+interface CouncilInfo {
+  id?: string;
+  titleAr?: string;
+  titleEn?: string;
+  sheikhName?: string;
+  lecturerName?: string;
+  location?: string;
+  venue?: string;
+  notes?: string;
+  description?: string;
+  sessionDate?: string;
+  scheduledAt?: string;
+  date?: string;
+  [key: string]: unknown;
+}
+
 interface ReviewPayload {
   attemptId: string;
   examId: string;
   examTitleAr: string;
   examTitleEn?: string;
+  council?: CouncilInfo | null;
   attemptNumber: number;
   score: number;
   totalPoints: number;
@@ -60,6 +77,13 @@ export default function AttemptReviewPage() {
       active = false;
     };
   }, [attemptId]);
+
+  const council = data?.council ?? null;
+  const councilTitle = (council?.titleAr || council?.titleEn || "") as string;
+  const councilSpeaker = (council?.sheikhName || council?.lecturerName || "") as string;
+  const councilVenue = (council?.location || council?.venue || "") as string;
+  const councilNotes = (council?.notes || council?.description || "") as string;
+  const councilDateRaw = (council?.sessionDate || council?.scheduledAt || council?.date || "") as string;
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-8 text-right">
@@ -104,6 +128,28 @@ export default function AttemptReviewPage() {
               </span>
             </div>
           </section>
+
+          {council ? (
+            <section className="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-5 space-y-2">
+              <div className="text-sm font-bold text-emerald-400">معلومات المجلس</div>
+              {councilTitle ? (
+                <div className="text-sm text-gray-900 dark:text-gray-100">
+                  <span className="text-gray-500 dark:text-gray-400">العنوان: </span>
+                  <span className="font-semibold">{councilTitle}</span>
+                </div>
+              ) : null}
+              <div className="flex flex-wrap gap-4 text-xs text-gray-600 dark:text-gray-300">
+                {councilSpeaker ? <span>الشيخ / المحاضر: {councilSpeaker}</span> : null}
+                {councilVenue ? <span>المكان: {councilVenue}</span> : null}
+                {councilDateRaw ? <span>التاريخ: {new Date(councilDateRaw).toLocaleDateString("ar-DZ")}</span> : null}
+              </div>
+              {councilNotes ? (
+                <p className="text-xs leading-relaxed text-gray-600 dark:text-gray-300 whitespace-pre-line">
+                  {councilNotes}
+                </p>
+              ) : null}
+            </section>
+          ) : null}
 
           <section className="space-y-3">
             {data.review.map((row, idx) => (
