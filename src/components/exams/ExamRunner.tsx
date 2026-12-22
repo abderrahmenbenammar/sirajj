@@ -48,6 +48,8 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
   const [phase, setPhase] = useState<Phase>(initialDetail ? "detail" : "loading");
   const [showAnswerDetails, setShowAnswerDetails] = useState(false);
   const [showHistoryDetails, setShowHistoryDetails] = useState(false);
+  const [historyReview, setHistoryReview] = useState<ReviewItem[]>([]);
+  const [loadingHistoryReview, setLoadingHistoryReview] = useState(false);
   const [detail, setDetail] = useState<ExamDetail | null>(initialDetail ?? null);
   const [questions, setQuestions] = useState<TakeQuestion[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -457,7 +459,26 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
               </Link>
               <button
                 type="button"
-                onClick={() => setShowHistoryDetails((prev) => !prev)}
+                onClick={async () => {
+                  const next = !showHistoryDetails;
+                  setShowHistoryDetails(next);
+                  if (next && historyReview.length === 0 && review.length === 0 && detail?.history?.length) {
+                    const lastAttemptId = detail.history[0]?.attemptId;
+                    if (lastAttemptId) {
+                      setLoadingHistoryReview(true);
+                      try {
+                        const res = await fetch(`/api/exams/attempts/${encodeURIComponent(lastAttemptId)}/review`, { credentials: "include" });
+                        if (res.ok) {
+                          const data = await res.json();
+                          const items = Array.isArray(data?.review) ? data.review : Array.isArray(data?.items) ? data.items : [];
+                          setHistoryReview(items);
+                        }
+                      } finally {
+                        setLoadingHistoryReview(false);
+                      }
+                    }
+                  }
+                }}
                 className="px-6 py-3 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 font-semibold rounded-xl border border-gray-200 dark:border-gray-800 hover:border-gray-300 transition-colors"
               >
                 {t("تفاصيل الإجابات", "Answer details")}
@@ -465,21 +486,41 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
             </div>
             {showHistoryDetails && (
               <div className="mt-5 space-y-3 text-right">
-                {(((detail as any)?.review ?? (detail as any)?.questions ?? []) as any[]).map((item: any, idx: number) => (
-                  <div
-                    key={item?.questionId ?? item?.id ?? idx}
-                    className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/80 p-4 space-y-2"
-                  >
-                    <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                      {idx + 1}. {item?.questionText ?? item?.prompt ?? ""}
-                    </p>
-                    {item?.correctAnswer ? (
-                      <div className="text-xs text-emerald-600 dark:text-emerald-400">
-                        {t("الإجابة الصحيحة:", "Correct answer:")} <span className="font-semibold">{item.correctAnswer}</span>
+                {loadingHistoryReview ? (
+                  <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-3">
+                    {t("جاري تحميل تفاصيل الإجابات...", "Loading answer details...")}
+                  </p>
+                ) : (historyReview.length > 0 ? historyReview : review).length === 0 ? (
+                  <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-3">
+                    {t("لا توجد تفاصيل إجابات محفوظة لهذه المحاولة.", "No saved answer details for this attempt.")}
+                  </p>
+                ) : (
+                  (historyReview.length > 0 ? historyReview : review).map((item: any, idx: number) => (
+                    <div
+                      key={item?.questionId ?? idx}
+                      className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/80 p-4 space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                          {idx + 1}. {lang === "ar" ? (item?.questionTextAr ?? item?.questionText ?? "") : (item?.questionTextEn ?? item?.questionText ?? "")}
+                        </p>
+                        <span
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${item?.isCorrect ? "bg-emerald-500/15 text-emerald-400" : "bg-rose-500/15 text-rose-400"}`}
+                        >
+                          {item?.isCorrect ? t("صحيحة", "Correct") : t("خاطئة", "Incorrect")}
+                        </span>
                       </div>
-                    ) : null}
-                  </div>
-                ))}
+                      <div className="text-xs text-gray-600 dark:text-gray-400">
+                        {t("إجابتك:", "Your answer:")} <span className="font-medium text-gray-900 dark:text-gray-200">{item?.selectedOptionText ?? item?.userAnswer ?? "—"}</span>
+                      </div>
+                      {(item?.correctOptionText ?? item?.correctAnswer) ? (
+                        <div className="text-xs text-emerald-600 dark:text-emerald-400">
+                          {t("الإجابة الصحيحة:", "Correct answer:")} <span className="font-semibold">{item?.correctOptionText ?? item?.correctAnswer}</span>
+                        </div>
+                      ) : null}
+                    </div>
+                  ))
+                )}
               </div>
             )}
           </>
