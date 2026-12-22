@@ -23,9 +23,18 @@ export async function GET(
             titleAr: true,
             titleEn: true,
             passingScorePercentage: true,
+            attendanceSessionId: true,
             attendanceSession: {
               select: {
-
+                id: true,
+                title: true,
+                transcriptText: true,
+                isOpen: true,
+                expiresAt: true,
+                createdAt: true,
+                courseId: true,
+                lessonId: true,
+                standaloneExamId: true,
               },
             },
             questions: {
@@ -60,6 +69,25 @@ export async function GET(
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
+    let council = attempt.exam?.attendanceSession ?? null;
+    if (!council && attempt.examId) {
+      council = await prisma.attendanceSession.findFirst({
+        where: { standaloneExamId: attempt.examId },
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          title: true,
+          transcriptText: true,
+          isOpen: true,
+          expiresAt: true,
+          createdAt: true,
+          courseId: true,
+          lessonId: true,
+          standaloneExamId: true,
+        },
+      });
+    }
+
     const totalPoints =
       attempt.exam?.questions?.reduce((acc, q) => acc + (q.points ?? 0), 0) ?? 0;
 
@@ -91,7 +119,7 @@ export async function GET(
       examId: attempt.examId,
       examTitleAr: attempt.exam?.titleAr ?? "",
       examTitleEn: attempt.exam?.titleEn ?? "",
-      council: attempt.exam?.attendanceSession ?? null,
+      council,
       attemptNumber: attempt.attemptNumber,
       score: scoreNum,
       totalPoints,

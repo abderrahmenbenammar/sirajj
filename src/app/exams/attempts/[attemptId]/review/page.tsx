@@ -18,18 +18,11 @@ interface ReviewRow {
 
 interface CouncilInfo {
   id?: string;
-  titleAr?: string;
-  titleEn?: string;
-  sheikhName?: string;
-  lecturerName?: string;
-  location?: string;
-  venue?: string;
-  notes?: string;
-  description?: string;
-  sessionDate?: string;
-  scheduledAt?: string;
-  date?: string;
-  [key: string]: unknown;
+  title?: string;
+  transcriptText?: string | null;
+  isOpen?: boolean;
+  expiresAt?: string;
+  createdAt?: string;
 }
 
 interface ReviewPayload {
@@ -79,11 +72,6 @@ export default function AttemptReviewPage() {
   }, [attemptId]);
 
   const council = data?.council ?? null;
-  const councilTitle = (council?.titleAr || council?.titleEn || "") as string;
-  const councilSpeaker = (council?.sheikhName || council?.lecturerName || "") as string;
-  const councilVenue = (council?.location || council?.venue || "") as string;
-  const councilNotes = (council?.notes || council?.description || "") as string;
-  const councilDateRaw = (council?.sessionDate || council?.scheduledAt || council?.date || "") as string;
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-8 text-right">
@@ -132,21 +120,25 @@ export default function AttemptReviewPage() {
           {council ? (
             <section className="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-5 space-y-2">
               <div className="text-sm font-bold text-emerald-400">معلومات المجلس</div>
-              {councilTitle ? (
+              {council.title ? (
                 <div className="text-sm text-gray-900 dark:text-gray-100">
-                  <span className="text-gray-500 dark:text-gray-400">العنوان: </span>
-                  <span className="font-semibold">{councilTitle}</span>
+                  <span className="text-gray-500 dark:text-gray-400">عنوان المجلس: </span>
+                  <span className="font-semibold">{council.title}</span>
                 </div>
               ) : null}
               <div className="flex flex-wrap gap-4 text-xs text-gray-600 dark:text-gray-300">
-                {councilSpeaker ? <span>الشيخ / المحاضر: {councilSpeaker}</span> : null}
-                {councilVenue ? <span>المكان: {councilVenue}</span> : null}
-                {councilDateRaw ? <span>التاريخ: {new Date(councilDateRaw).toLocaleDateString("ar-DZ")}</span> : null}
+                {council.createdAt ? (
+                  <span>تاريخ المجلس: {new Date(council.createdAt).toLocaleDateString("ar-DZ")}</span>
+                ) : null}
+                <span>الحالة: {council.isOpen ? "مفتوح" : "مغلق"}</span>
               </div>
-              {councilNotes ? (
-                <p className="text-xs leading-relaxed text-gray-600 dark:text-gray-300 whitespace-pre-line">
-                  {councilNotes}
-                </p>
+              {council.transcriptText ? (
+                <div className="pt-1 space-y-1">
+                  <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">نص / تفاصيل المجلس:</div>
+                  <p className="text-xs leading-relaxed text-gray-700 dark:text-gray-200 whitespace-pre-line">
+                    {council.transcriptText}
+                  </p>
+                </div>
               ) : null}
             </section>
           ) : null}
