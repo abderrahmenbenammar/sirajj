@@ -254,6 +254,35 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
               </button>
             </div>
             <p className="mt-6 text-base text-gray-500 dark:text-gray-400">{t("عدد الإجابات المحفوظة", "Saved answers")}: {answered}</p>
+            {showAnswerDetails && (
+              <div data-answer-details-panel className="mt-6 space-y-3 text-right">
+                {(((result as any)?.answers ?? (result as any)?.details ?? []) as any[]).map((item: any, idx: number) => (
+                  <div
+                    key={item?.questionId ?? idx}
+                    className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/80 p-4 space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                        {idx + 1}. {item?.questionText ?? item?.prompt ?? ""}
+                      </p>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${item?.isCorrect ? "bg-emerald-500/15 text-emerald-400" : "bg-rose-500/15 text-rose-400"}`}
+                      >
+                        {item?.isCorrect ? t("صحيحة", "Correct") : t("خاطئة", "Incorrect")}
+                      </span>
+                    </div>
+                    <div className="text-xs text-gray-600 dark:text-gray-400">
+                      {t("إجابتك:", "Your answer:")} <span className="font-medium text-gray-900 dark:text-gray-200">{item?.userAnswer ?? item?.selectedAnswer ?? "—"}</span>
+                    </div>
+                    {item?.correctAnswer ? (
+                      <div className="text-xs text-emerald-600 dark:text-emerald-400">
+                        {t("الإجابة الصحيحة:", "Correct answer:")} <span className="font-semibold">{item.correctAnswer}</span>
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
