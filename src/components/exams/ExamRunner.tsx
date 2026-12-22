@@ -432,6 +432,7 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
             </button>
           )}
           {detail.history.length > 0 && (
+          <>
             <div className="mt-8 pt-6 border-t border-gray-100 dark:border-gray-800">
               <h2 className="font-bold text-gray-900 dark:text-white mb-3">{t("محاولاتك", "Your attempts")}</h2>
               <div className="space-y-2">
@@ -447,6 +448,41 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
                 ))}
               </div>
             </div>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <Link
+                href="/"
+                className="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl transition-colors"
+              >
+                {t("الصفحة الرئيسية", "Home")}
+              </Link>
+              <button
+                type="button"
+                onClick={() => setShowHistoryDetails((prev) => !prev)}
+                className="px-6 py-3 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 font-semibold rounded-xl border border-gray-200 dark:border-gray-800 hover:border-gray-300 transition-colors"
+              >
+                {t("تفاصيل الإجابات", "Answer details")}
+              </button>
+            </div>
+            {showHistoryDetails && (
+              <div className="mt-5 space-y-3 text-right">
+                {(((detail as any)?.review ?? (detail as any)?.questions ?? []) as any[]).map((item: any, idx: number) => (
+                  <div
+                    key={item?.questionId ?? item?.id ?? idx}
+                    className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/80 p-4 space-y-2"
+                  >
+                    <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                      {idx + 1}. {item?.questionText ?? item?.prompt ?? ""}
+                    </p>
+                    {item?.correctAnswer ? (
+                      <div className="text-xs text-emerald-600 dark:text-emerald-400">
+                        {t("الإجابة الصحيحة:", "Correct answer:")} <span className="font-semibold">{item.correctAnswer}</span>
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
           )}
         </div>
       </div>
