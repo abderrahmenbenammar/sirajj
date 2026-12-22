@@ -81,21 +81,21 @@ export default function Navbar() {
                 alt={t("سراج", "SIRAJ")}
                 width={1254}
                 height={1254}
-                className="h-7 sm:h-8 lg:h-8 w-auto object-contain shrink-0"
+                className="h-7 sm:h-8 lg:h-8 w-auto object-contain shrink-0 -mx-0.5"
               />
               <Image
                 src="/siraj-wordmark.png"
                 alt=""
                 width={2048}
                 height={2048}
-                className="h-9 sm:h-10 lg:h-10 aspect-[1284/742] w-auto object-cover object-center shrink-0"
+                className="h-9 sm:h-10 lg:h-10 aspect-[1284/742] w-auto object-cover object-center shrink-0 -mx-0.5"
               />
               <Image
                 src="/siraj-logo.png"
                 alt=""
                 width={1254}
                 height={1254}
-                className="h-7 sm:h-8 lg:h-8 w-auto object-contain shrink-0"
+                className="h-7 sm:h-8 lg:h-8 w-auto object-contain shrink-0 -mx-0.5"
               />
             </Link>
 
@@ -332,4 +332,5 @@ export default function Navbar() {
     </>
   );
 }
+
 
