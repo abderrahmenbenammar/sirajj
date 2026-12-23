@@ -9,8 +9,8 @@ import {
   BookOpen,
   ChevronsLeft,
   ChevronsRight,
-  GraduationCap,
   ClipboardCheck,
+  GraduationCap,
   HelpCircle,
   LayoutDashboard,
   LibraryBig,
@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { useLang } from "@/lib/lang-context";
 import SirajLoading from "@/components/ui/SirajLoading";
+import { AdminBottomNav } from "./AdminUI";
 
 type NavItem = { href: string; ar: string; en: string; icon: LucideIcon };
 type NavBlock = { labelAr: string | null; labelEn: string | null; items: NavItem[] };
@@ -73,6 +74,8 @@ function pageTitle(pathname: string, t: (ar: string, en: string) => string): str
   if (pathname === "/admin/courses") return t("الدورات", "Courses");
   if (pathname.startsWith("/admin/courses/")) return t("تعديل الدورة", "Edit course");
   if (pathname === "/admin/exams") return t("الاختبارات", "Exams");
+  if (pathname === "/admin/attendance") return t("الحضور", "Attendance");
+  if (pathname.startsWith("/admin/attendance/")) return t("تقرير الحضور", "Attendance report");
   if (pathname === "/admin/users") return t("المستخدمون", "Users");
   if (pathname === "/admin/certificates") return t("الشهادات", "Certificates");
   if (pathname === "/admin/library") return t("المكتبة", "Library");
@@ -121,7 +124,6 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     });
   };
 
-  // Same protection as before: ADMIN sees everything, anyone else is sent away.
   useEffect(() => {
     if (status === "loading") return;
     if (status === "unauthenticated") {
@@ -136,9 +138,23 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     return () => window.clearTimeout(timeoutId);
   }, [pathname]);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileOpen]);
+
   if (status === "loading") {
     return (
-      <div className="min-h-screen flex min-w-0 items-center justify-center bg-gray-50 dark:bg-gray-950">
+      <div className="min-h-dvh flex items-center justify-center bg-gray-50 dark:bg-gray-950">
         <SirajLoading />
       </div>
     );
@@ -148,82 +164,104 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const adminName = session.user.name ?? session.user.email ?? "";
   const adminInitial = (adminName.trim().charAt(0) || "م").toUpperCase();
 
-  const sidebarBody = (
-    <div className="flex flex-col min-w-0 h-full">
-      <div className={`flex items-center gap-2.5 px-4 pt-5 pb-4 ${collapsed ? "lg:justify-center lg:px-2" : ""}`}>
-        <Link href="/admin" className="flex items-center gap-2.5 min-w-0" aria-label={t("لوحة الإدارة", "Admin")}>
-          <span className="shrink-0 w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg font-bold">
-            س
-          </span>
-          {!collapsed && (
-            <span className="min-w-0">
-              <span className="block text-sm font-bold text-gray-900 dark:text-white leading-tight">{t("سراج", "Siraj")}</span>
-              <span className="block text-sm text-gray-500 dark:text-gray-400 leading-tight">{t("لوحة الإدارة", "Admin panel")}</span>
-            </span>
-          )}
-        </Link>
-      </div>
-
-      <nav className="flex-1 overflow-y-auto px-3 pb-4 space-y-4" aria-label={t("تنقل الإدارة", "Admin navigation")}>
-        {NAV.map((block, bi) => (
-          <div key={bi}>
-            {block.labelAr && !collapsed && (
-              <p className="px-3 mb-1.5 text-sm font-semibold text-gray-400 dark:text-gray-500">{t(block.labelAr, block.labelEn ?? "")}</p>
-            )}
-            <ul className="space-y-1">
-              {block.items.map((item) => {
-                const active = isActive(pathname, item.href);
-                const Icon = item.icon;
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      aria-current={active ? "page" : undefined}
-                      title={t(item.ar, item.en)}
-                      className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors duration-150 ${
-                        collapsed ? "lg:justify-center" : ""
-                      } ${
-                        active
-                          ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300"
-                          : "text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
-                      }`}
-                    >
-                      <Icon size={18} className="shrink-0" />
-                      {!collapsed && <span className="truncate">{t(item.ar, item.en)}</span>}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+  const renderSidebarBody = (isMobile: boolean) => {
+    const isCollapsed = !isMobile && collapsed;
+    return (
+      <div className="flex flex-col min-w-0 h-full">
+        {!isMobile && (
+          <div className={`flex items-center gap-2.5 px-4 pt-5 pb-4 shrink-0 ${isCollapsed ? "justify-center px-2" : ""}`}>
+            <Link href="/admin" className="flex items-center gap-2.5 min-w-0" aria-label={t("لوحة الإدارة", "Admin")}>
+              <span className="shrink-0 w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg font-bold shadow-sm">
+                س
+              </span>
+              {!isCollapsed && (
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-gray-900 dark:text-white leading-tight truncate">
+                    {t("سراج", "Siraj")}
+                  </span>
+                  <span className="block text-xs text-gray-500 dark:text-gray-400 leading-tight truncate">
+                    {t("لوحة الإدارة", "Admin panel")}
+                  </span>
+                </span>
+              )}
+            </Link>
           </div>
-        ))}
-      </nav>
+        )}
 
-      <div className="p-3 border-t border-gray-200 dark:border-gray-800">
-        <button
-          type="button"
-          onClick={toggleCollapsed}
-          className="hidden lg:flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors duration-150"
-          aria-label={t("طي القائمة", "Collapse menu")}
+        <nav
+          className={`flex-1 min-h-0 overflow-y-auto px-3 pb-4 space-y-4 ${isMobile ? "pt-3" : ""}`}
+          aria-label={t("تنقل الإدارة", "Admin navigation")}
         >
-          {collapsed ? <ChevronsRight size={16} className="rtl:rotate-180" /> : <ChevronsLeft size={16} className="rtl:rotate-180" />}
-          {!collapsed && <span>{t("تصغير", "Collapse")}</span>}
-        </button>
+          {NAV.map((block, bi) => (
+            <div key={bi}>
+              {block.labelAr && !isCollapsed && (
+                <p className="px-3 mb-1.5 text-xs font-semibold text-gray-400 dark:text-gray-500">
+                  {t(block.labelAr, block.labelEn ?? "")}
+                </p>
+              )}
+              <ul className="space-y-1">
+                {block.items.map((item) => {
+                  const active = isActive(pathname, item.href);
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        aria-current={active ? "page" : undefined}
+                        title={t(item.ar, item.en)}
+                        onClick={isMobile ? () => setMobileOpen(false) : undefined}
+                        className={`flex items-center gap-2.5 min-h-11 rounded-xl px-3 py-2 text-sm font-medium transition-colors duration-150 ${
+                          isCollapsed ? "justify-center px-0" : ""
+                        } ${
+                          active
+                            ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 ring-1 ring-inset ring-emerald-200/70 dark:ring-emerald-800/60"
+                            : "text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+                        }`}
+                      >
+                        <Icon size={18} className="shrink-0" />
+                        {!isCollapsed && <span className="truncate">{t(item.ar, item.en)}</span>}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </nav>
+
+        {!isMobile && (
+          <div className="p-3 border-t border-gray-200 dark:border-gray-800 shrink-0">
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              className="flex w-full items-center justify-center gap-2 min-h-10 rounded-xl px-3 py-2 text-sm font-medium text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors duration-150"
+              aria-label={t("طي القائمة", "Collapse menu")}
+            >
+              {isCollapsed ? (
+                <ChevronsRight size={16} className="rtl:rotate-180" />
+              ) : (
+                <ChevronsLeft size={16} className="rtl:rotate-180" />
+              )}
+              {!isCollapsed && <span>{t("تصغير", "Collapse")}</span>}
+            </button>
+          </div>
+        )}
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
-    <div dir={t("rtl", "ltr")} className="min-h-dvh w-full max-w-full overflow-x-clip bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
+    <div
+      dir={t("rtl", "ltr")}
+      className="siraj-admin-root min-h-dvh w-full overflow-x-clip bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100"
+    >
       {/* Desktop Sidebar */}
       <aside
         className={`hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 lg:start-0 z-30 bg-white dark:bg-gray-900 border-e border-gray-200 dark:border-gray-800 transition-[width] duration-200 overflow-x-clip ${
           collapsed ? "lg:w-20" : "lg:w-64"
         }`}
       >
-        <div className="flex-1 min-h-0 overflow-y-auto">
-          {sidebarBody}
-        </div>
+        {renderSidebarBody(false)}
       </aside>
 
       {/* Mobile Drawer */}
@@ -238,22 +276,27 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             className="fixed inset-0 bg-black/50 backdrop-blur-[1px]"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 flex flex-col h-full w-[min(19rem,86vw)] max-w-[86vw] bg-white dark:bg-gray-900 border-e border-gray-200 dark:border-gray-800 shadow-2xl overflow-x-clip">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-800 shrink-0">
-              <span className="text-sm font-bold text-gray-900 dark:text-gray-100 truncate">
-                {t("قائمة الإدارة", "Admin Menu")}
-              </span>
+          <aside className="fixed inset-y-0 start-0 z-10 flex flex-col w-[min(19rem,86vw)] max-w-[86vw] h-dvh bg-white dark:bg-gray-900 border-e border-gray-200 dark:border-gray-800 shadow-2xl overflow-x-clip pb-[env(safe-area-inset-bottom)]">
+            <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-gray-200 dark:border-gray-800 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="shrink-0 w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-base font-bold">
+                  س
+                </span>
+                <span className="text-sm font-bold text-gray-900 dark:text-gray-100 truncate">
+                  {t("سراج — الإدارة", "Siraj Admin")}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
                 aria-label={t("إغلاق القائمة", "Close menu")}
-                className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                className="inline-flex items-center justify-center w-10 h-10 rounded-xl text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 shrink-0 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="flex-1 min-h-0 overflow-y-auto pb-6">
-              {sidebarBody}
+            <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              {renderSidebarBody(true)}
             </div>
           </aside>
         </div>
@@ -261,13 +304,13 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
       {/* Main Column */}
       <div
-        className={`min-w-0 w-full max-w-full overflow-x-clip transition-[margin] duration-200 ${
-          collapsed ? "lg:ms-20" : "lg:ms-64"
+        className={`w-full min-w-0 transition-[padding] duration-200 ${
+          collapsed ? "lg:ps-20" : "lg:ps-64"
         }`}
       >
-        <header className="sticky top-0 z-30 h-16 bg-white/90 dark:bg-gray-950/90 backdrop-blur border-b border-gray-200 dark:border-gray-800">
+        <header className="sticky top-0 z-30 h-16 bg-white/95 dark:bg-gray-950/95 backdrop-blur border-b border-gray-200 dark:border-gray-800">
           <div className="flex items-center justify-between gap-2 sm:gap-3 h-full px-3 sm:px-6 lg:px-8 min-w-0">
-            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
@@ -281,8 +324,8 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
               </h1>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="hidden sm:inline-block text-sm font-medium text-gray-700 dark:text-gray-300 max-w-44 truncate">
+            <div className="flex items-center gap-2.5 shrink-0">
+              <span className="hidden sm:inline-block text-sm font-medium text-gray-700 dark:text-gray-300 max-w-48 truncate">
                 {adminName}
               </span>
               <span
@@ -295,12 +338,14 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           </div>
         </header>
 
-        <main className="min-w-0 w-full max-w-full overflow-x-clip px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
+        <main className="w-full min-w-0 overflow-x-clip px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-24 lg:pb-8">
           <div className="mx-auto w-full max-w-7xl min-w-0">
             {children}
           </div>
         </main>
       </div>
+
+      <AdminBottomNav t={t} onOpenMore={() => setMobileOpen(true)} />
     </div>
   );
 }

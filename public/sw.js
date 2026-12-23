@@ -1,8 +1,7 @@
 /* Siraj PWA Service Worker — App Router compatible, no external deps. */
 
-// v2: purge caches that may still hold HTML/CSS from before the digits-only
-// font face (siraj-digits.ttf) was introduced to fix Eastern Arabic numerals.
-const CACHE_VERSION = "siraj-v2";
+// v3: purge old caches and never intercept/cache authenticated /admin routes.
+const CACHE_VERSION = "siraj-v3";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const PAGES_CACHE = `${CACHE_VERSION}-pages`;
 
@@ -46,6 +45,10 @@ self.addEventListener("activate", (event) => {
 
 function isApiRequest(url) {
   return url.pathname.startsWith("/api/");
+}
+
+function isAdminRequest(url) {
+  return url.pathname === "/admin" || url.pathname.startsWith("/admin/");
 }
 
 function isStaticAsset(url) {
@@ -114,7 +117,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (isApiRequest(url)) return;
+  if (isApiRequest(url) || isAdminRequest(url)) return;
 
   // Navigations: network-first, fall back to cache, then offline page.
   if (request.mode === "navigate") {
@@ -122,8 +125,10 @@ self.addEventListener("fetch", (event) => {
       (async () => {
         try {
           const networkResponse = await fetch(request);
-          const cache = await caches.open(PAGES_CACHE);
-          cache.put(request, networkResponse.clone());
+          if (networkResponse.ok) {
+            const cache = await caches.open(PAGES_CACHE);
+            cache.put(request, networkResponse.clone());
+          }
           return networkResponse;
         } catch {
           const cached = await caches.match(request);

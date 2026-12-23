@@ -149,14 +149,14 @@ export default function TranslationBackfillCard() {
   const progressPct = runInitial > 0 ? Math.min(100, Math.round((runDone / runInitial) * 100)) : 0;
 
   return (
-    <div className="mt-6 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5">
-      <div className="flex flex min-w-0-wrap items-center justify-between gap-3" flex-wrap>
-        <div className="flex items-start gap-3 min-w-0" flex-wrap>
-          <span className="shrink-0 p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400">
+    <section className="mt-6 w-full min-w-0 overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-4 sm:p-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 min-w-0">
+        <div className="flex items-start gap-3 min-w-0">
+          <span className="shrink-0 p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400">
             <Languages size={18} />
           </span>
-          <div className="min-w-0">
-            <h2 className="font-bold text-gray-900 dark:text-white">
+          <div className="min-w-0 space-y-1">
+            <h2 className="text-base font-bold text-gray-900 dark:text-white leading-snug break-words">
               {t("الترجمة التلقائية للإنجليزية", "Automatic English translation")}
             </h2>
             {checking && !running ? (
@@ -164,74 +164,78 @@ export default function TranslationBackfillCard() {
                 {t("جارٍ فحص الحقول غير المترجمة...", "Checking untranslated fields...")}
               </p>
             ) : pending === 0 ? (
-              <p className="text-sm text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1.5">
-                <CheckCircle2 size={14} />
-                {t("جميع الحقول الحالية مترجمة إلى الإنجليزية.", "All current fields are translated to English.")}
+              <p className="text-sm text-emerald-700 dark:text-emerald-400 flex items-start gap-1.5 min-w-0">
+                <CheckCircle2 size={15} className="shrink-0 mt-0.5" />
+                <span className="min-w-0 break-words">
+                  {t("جميع الحقول الحالية مترجمة إلى الإنجليزية.", "All current fields are translated to English.")}
+                </span>
               </p>
             ) : (
-              <p className="text-sm text-gray-600 dark:text-gray-300">
+              <p className="text-sm text-gray-600 dark:text-gray-300 break-words">
                 {t(`يوجد ${pending} حقلًا بحاجة إلى ترجمة إنجليزية.`, `${pending} field(s) need English translation.`)}
               </p>
             )}
           </div>
         </div>
 
-        <div className="flex min-w-0 items-center gap-2 shrink-0" flex-wrap>
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0">
           <button
             type="button"
             disabled={checking || running}
             onClick={() => void fetchStatus()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-xl border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
+            className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 min-h-11 px-3.5 text-sm font-medium rounded-xl border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 transition-colors"
             aria-label={t("تحديث الحالة", "Refresh status")}
           >
-            <RefreshCw size={14} className={checking ? "animate-spin" : ""} />
-            {t("تحديث", "Refresh")}
+            <RefreshCw size={15} className={`shrink-0 ${checking ? "animate-spin" : ""}`} />
+            <span>{t("تحديث", "Refresh")}</span>
           </button>
 
           {running ? (
             <button
               type="button"
               onClick={() => { stopRef.current = true; }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-xl border border-red-200 dark:border-red-900 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
+              className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 min-h-11 px-4 text-sm font-semibold rounded-xl border border-red-200 dark:border-red-900 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
             >
-              <Square size={14} />
-              {t("إيقاف", "Stop")}
+              <Square size={14} className="shrink-0" />
+              <span>{t("إيقاف", "Stop")}</span>
             </button>
           ) : pending > 0 ? (
             <button
               type="button"
               disabled={checking}
               onClick={() => void runBackfill()}
-              className="admin-button w-auto px-5 disabled:opacity-60"
+              className="admin-button sm:w-auto sm:px-5 disabled:opacity-60"
             >
-              <Languages size={15} />
-              {t(`ترجمة المحتوى السابق (${pending})`, `Translate existing (${pending})`)}
+              <Languages size={15} className="shrink-0" />
+              <span className="truncate">
+                {t(`ترجمة المحتوى السابق (${pending})`, `Translate existing (${pending})`)}
+              </span>
             </button>
           ) : null}
         </div>
       </div>
 
       {breakdown.length > 0 && (
-        <div className="flex flex min-w-0-wrap gap-2 mt-3" flex-wrap>
+        <div className="flex flex-wrap gap-2 mt-4 min-w-0">
           {breakdown.map((item) => (
             <span
               key={item.key}
-              className="text-sm px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
+              className="text-xs sm:text-sm px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 max-w-full"
             >
-              {t(item.ar, item.en)}: <span dir="ltr">{counts[item.key]}</span>
+              {t(item.ar, item.en)}: <span dir="ltr" className="tabular-nums font-medium">{counts[item.key]}</span>
             </span>
           ))}
         </div>
       )}
 
       {running && (
-        <div className="mt-4 space-y-2">
-          <div className="flex min-w-0 items-center justify-between text-sm text-gray-600 dark:text-gray-300" flex-wrap>
-            <span className="inline-flex items-center gap-2">
-              <Loader2 size={14} className="animate-spin text-emerald-600 dark:text-emerald-400" />
-              {t("جارٍ ترجمة الدفعات...", "Translating batches...")}
+        <div className="mt-4 space-y-2 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-600 dark:text-gray-300">
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <Loader2 size={14} className="animate-spin text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>{t("جارٍ ترجمة الدفعات...", "Translating batches...")}</span>
             </span>
-            <span dir="ltr">{runDone} / {runInitial} ({progressPct}%)</span>
+            <span dir="ltr" className="tabular-nums font-medium">{runDone} / {runInitial} ({progressPct}%)</span>
           </div>
           <div className="h-2 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
             <div className="h-full bg-emerald-500 transition-all duration-300" style={{ width: `${progressPct}%` }} />
@@ -240,11 +244,11 @@ export default function TranslationBackfillCard() {
       )}
 
       {message && (
-        <p className="mt-3 text-sm text-emerald-700 dark:text-emerald-400">{message}</p>
+        <p className="mt-3 text-sm text-emerald-700 dark:text-emerald-400 break-words">{message}</p>
       )}
       {error && (
-        <p className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>
+        <p className="mt-3 text-sm text-red-600 dark:text-red-400 break-words">{error}</p>
       )}
-    </div>
+    </section>
   );
 }
