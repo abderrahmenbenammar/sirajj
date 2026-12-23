@@ -46,6 +46,12 @@ const nextConfig: NextConfig = {
   // Keys are route-path globs (brackets escaped for picomatch); values are
   // resolved from the project root.
   outputFileTracingIncludes: {
+    "/api/admin/attendance/sessions/\\[sessionId\\]/pdf": [
+      "./public/fonts/NotoNaskhArabic-Regular.ttf",
+      "./public/fonts/siraj-digits.ttf",
+      "./src/lib/certificates/fonts/NotoNaskhArabic-Bold.ttf",
+      "./node_modules/@sparticuz/chromium/bin/**",
+    ],
     "/api/exams/attempts/\\[attemptId\\]/pdf": [
       "./public/fonts/NotoNaskhArabic-Regular.ttf",
       "./public/fonts/siraj-digits.ttf",

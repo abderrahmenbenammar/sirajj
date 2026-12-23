@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Download, Loader2 } from "lucide-react";
 
 type ReportOption = { id: string; optionTextAr: string; isCorrect: boolean };
 type ReportQuestion = {
@@ -64,6 +65,19 @@ function escapeCsvCell(value: unknown): string {
   return `"${s.replace(/"/g, '""')}"`;
 }
 
+function renderWithLtrDates(text: string): ReactNode[] {
+  const parts = text.split(/(\d{4}[-/]\d{2}[-/]\d{2})/g);
+  return parts.map((part, i) =>
+    /^\d{4}[-/]\d{2}[-/]\d{2}$/.test(part) ? (
+      <bdi key={i} dir="ltr">
+        {part}
+      </bdi>
+    ) : (
+      part
+    )
+  );
+}
+
 export default function AttendanceSessionReportPage() {
   const params = useParams<{ sessionId: string }>();
   const sessionId = params?.sessionId ?? "";
@@ -72,12 +86,13 @@ export default function AttendanceSessionReportPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [pdfLoading, setPdfLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [draftCorrections, setDraftCorrections] = useState<Record<string, boolean>>({});
-
-  
   const [searchQuery, setSearchQuery] = useState("");
-  const [filterMode, setFilterMode] = useState<"all" | "attempted" | "missing">("all");const loadReport = useCallback(async () => {
+  const [filterMode, setFilterMode] = useState<"all" | "attempted" | "missing">("all");
+
+  const loadReport = useCallback(async () => {
     if (!sessionId) return;
     setLoading(true);
     setError(null);
@@ -202,6 +217,45 @@ export default function AttendanceSessionReportPage() {
     a.click();
     URL.revokeObjectURL(url);
   }
+
+  async function exportPdf() {
+    if (!data || !sessionId || pdfLoading) return;
+    setPdfLoading(true);
+    setError(null);
+    try {
+      const qs = new URLSearchParams();
+      if (filterMode !== "all") qs.set("filter", filterMode);
+      if (searchQuery.trim()) qs.set("q", searchQuery.trim());
+      const query = qs.toString();
+      const res = await fetch(
+        `/api/admin/attendance/sessions/${encodeURIComponent(sessionId)}/pdf${query ? `?${query}` : ""}`,
+        { cache: "no-store" }
+      );
+      if (!res.ok) {
+        const j = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(j.error ?? "تعذر إنشاء ملف PDF.");
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const safeTitle = data.session.title
+        .replace(/[\\/:*?"<>|\r\n]+/g, " ")
+        .replace(/\s+/g, "-")
+        .trim()
+        .slice(0, 60);
+      a.download = `كشف-الحضور-${safeTitle || data.session.id.slice(0, 8)}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر إنشاء ملف PDF.");
+    } finally {
+      setPdfLoading(false);
+    }
+  }
+
   const attemptedRecords = data ? data.records.filter((r) => Boolean(r.latestAttempt)) : [];
   const avgPercentage =
     attemptedRecords.length > 0
@@ -223,7 +277,6 @@ export default function AttendanceSessionReportPage() {
     if (filterMode === "missing") return !r.latestAttempt;
     return true;
   });
-
 
   return (
     <div dir="rtl" className="min-h-screen bg-[#070b10] text-slate-100 p-6 md:p-10">
@@ -254,11 +307,16 @@ export default function AttendanceSessionReportPage() {
             </button>
             <button
               type="button"
-              onClick={() => window.print()}
-              disabled={!data}
-              className="rounded-xl border border-slate-600 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-700 disabled:opacity-50"
+              onClick={() => void exportPdf()}
+              disabled={!data || pdfLoading}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-700 disabled:opacity-50 cursor-pointer"
             >
-              طباعة / PDF
+              {pdfLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
+              <span dir="ltr">{pdfLoading ? "..." : "PDF"}</span>
             </button>
           </div>
         </div>
@@ -278,7 +336,7 @@ export default function AttendanceSessionReportPage() {
                 {data.session.courseTitleAr}
               </div>
               <h1 className="text-2xl font-bold text-white">
-                كشف الحضور التفصيلي: {data.session.title}
+                كشف الحضور التفصيلي: {renderWithLtrDates(data.session.title)}
               </h1>
               <div className="flex flex min-w-0-wrap gap-4 text-xs text-slate-400">
                 <span>عدد الحاضرين: {data.records.length}</span>

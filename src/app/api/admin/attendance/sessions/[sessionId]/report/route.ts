@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/admin-auth";
+import { loadAttendanceReport } from "@/lib/attendance-report";
 
 type Context = { params: Promise<{ sessionId: string }> };
 
@@ -15,152 +16,12 @@ export async function GET(_request: Request, context: Context) {
     return NextResponse.json({ error: "معرّف الجلسة غير صالح." }, { status: 400 });
   }
 
-  const session = await prisma.attendanceSession.findUnique({
-    where: { id: sessionId },
-    include: {
-      course: { select: { id: true, titleAr: true } },
-      records: {
-        orderBy: { verifiedAt: "asc" },
-        include: {
-          student: { select: { id: true, fullName: true, email: true } },
-        },
-      },
-    },
-  });
-
-  if (!session) {
+  const report = await loadAttendanceReport(sessionId);
+  if (!report) {
     return NextResponse.json({ error: "الجلسة غير موجودة." }, { status: 404 });
   }
 
-  let exam: {
-    id: string;
-    titleAr: string;
-    passingScorePercentage: number;
-    maxAttempts: number;
-    questions: Array<{
-      id: string;
-      orderIndex: number;
-      questionTextAr: string;
-      points: number;
-      options: Array<{ id: string; optionTextAr: string; isCorrect: boolean }>;
-    }>;
-  } | null = null;
-
-  let attempts: Array<{
-    id: string;
-    studentId: string;
-    attemptNumber: number;
-    score: unknown;
-    scorePercentage: unknown;
-    status: string;
-    startedAt: Date;
-    submittedAt: Date | null;
-    answers: Array<{
-      id: string;
-      questionId: string;
-      selectedOptionId: string;
-      isCorrect: boolean;
-      selectedOption: { id: string; optionTextAr: string; isCorrect: boolean };
-    }>;
-  }> = [];
-
-  if (session.standaloneExamId) {
-    const foundExam = await prisma.exam.findUnique({
-      where: { id: session.standaloneExamId },
-      select: {
-        id: true,
-        titleAr: true,
-        passingScorePercentage: true,
-        maxAttempts: true,
-        questions: {
-          orderBy: { orderIndex: "asc" },
-          select: {
-            id: true,
-            orderIndex: true,
-            questionTextAr: true,
-            points: true,
-            options: {
-              select: { id: true, optionTextAr: true, isCorrect: true },
-            },
-          },
-        },
-      },
-    });
-
-    if (foundExam) {
-      exam = foundExam;
-      attempts = await prisma.examAttempt.findMany({
-        where: { examId: foundExam.id },
-        orderBy: [{ studentId: "asc" }, { attemptNumber: "desc" }],
-        include: {
-          answers: {
-            include: {
-              selectedOption: {
-                select: { id: true, optionTextAr: true, isCorrect: true },
-              },
-            },
-          },
-        },
-      });
-    }
-  }
-
-  const totalPoints = exam
-    ? exam.questions.reduce((acc, q) => acc + (q.points || 1), 0)
-    : 0;
-
-  return NextResponse.json({
-    session: {
-      id: session.id,
-      title: session.title,
-      courseTitleAr: session.course.titleAr,
-      createdAt: session.createdAt,
-      expiresAt: session.expiresAt,
-      isOpen: session.isOpen,
-      standaloneExamId: session.standaloneExamId,
-    },
-    exam: exam
-      ? {
-          id: exam.id,
-          titleAr: exam.titleAr,
-          passingScorePercentage: exam.passingScorePercentage,
-          maxAttempts: exam.maxAttempts,
-          totalPoints,
-          questions: exam.questions,
-        }
-      : null,
-    records: session.records.map((r) => {
-      const studentAttempts = attempts.filter((a) => a.studentId === r.studentId);
-      const latestAttempt = studentAttempts[0] ?? null;
-      return {
-        id: r.id,
-        studentId: r.studentId,
-        fullName: r.student.fullName,
-        email: r.student.email,
-        status: r.status,
-        method: r.method,
-        verifiedAt: r.verifiedAt,
-        latestAttempt: latestAttempt
-          ? {
-              id: latestAttempt.id,
-              attemptNumber: latestAttempt.attemptNumber,
-              score: Number(latestAttempt.score),
-              scorePercentage: Number(latestAttempt.scorePercentage),
-              status: latestAttempt.status,
-              startedAt: latestAttempt.startedAt,
-              submittedAt: latestAttempt.submittedAt,
-              answers: latestAttempt.answers.map((a) => ({
-                id: a.id,
-                questionId: a.questionId,
-                selectedOptionId: a.selectedOptionId,
-                selectedOptionTextAr: a.selectedOption.optionTextAr,
-                isCorrect: a.isCorrect,
-              })),
-            }
-          : null,
-      };
-    }),
-  });
+  return NextResponse.json(report);
 }
 
 export async function PATCH(request: Request, context: Context) {
