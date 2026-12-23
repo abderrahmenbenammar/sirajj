@@ -42,6 +42,7 @@ export async function POST(request: Request) {
     transcriptText?: string | null;
     title?: string;
     durationMinutes?: number;
+    expiresAt?: string | null;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -55,12 +56,28 @@ export async function POST(request: Request) {
     const fallbackCourse = await prisma.course.findFirst({ select: { id: true } });
     if (!fallbackCourse) return NextResponse.json({ error: "NO_COURSE_AVAILABLE" }, { status: 400 });
     courseId = fallbackCourse.id;
-  } if (!title) {
+  }
+  if (!title) {
     return NextResponse.json({ error: "MISSING_FIELDS" }, { status: 400 });
   }
 
-  const durationMinutes = Math.min(Math.max(Number(body.durationMinutes ?? 20) || 20, 2), 180);
-  const expiresAt = new Date(Date.now() + durationMinutes * 60_000);
+  let expiresAt: Date;
+  if (body.expiresAt && typeof body.expiresAt === "string") {
+    const parsed = new Date(body.expiresAt);
+    const now = Date.now();
+    const maxFuture = now + 30 * 24 * 60 * 60_000; // 30 days max
+    if (!Number.isFinite(parsed.getTime()) || parsed.getTime() <= now + 60_000) {
+      return NextResponse.json({ error: "موعد الانتهاء يجب أن يكون في المستقبل (دقيقة على الأقل)." }, { status: 400 });
+    }
+    if (parsed.getTime() > maxFuture) {
+      return NextResponse.json({ error: "موعد الانتهاء لا يمكن أن يتجاوز 30 يومًا من الآن." }, { status: 400 });
+    }
+    expiresAt = parsed;
+  } else {
+    const durationMinutes = Math.min(Math.max(Number(body.durationMinutes ?? 25) || 25, 2), 1440);
+    expiresAt = new Date(Date.now() + durationMinutes * 60_000);
+  }
+
   const rawCode = generateAttendanceCode(6);
   const codeHash = hashAttendanceCode(rawCode);
   const examId = body.examId && UUID_RE.test(body.examId.trim()) ? body.examId.trim() : null;
@@ -90,10 +107,6 @@ export async function POST(request: Request) {
       createdAt: true,
     },
   });
-
-  if (examId) {
-    // Linked via standaloneExamId on AttendanceSession
-  }
 
   return NextResponse.json({ session: created, code: rawCode }, { status: 201 });
 }
