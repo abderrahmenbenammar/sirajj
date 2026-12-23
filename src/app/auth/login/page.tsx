@@ -16,6 +16,7 @@ export default function LoginPage() {
   const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
 
@@ -25,7 +26,7 @@ export default function LoginPage() {
       setError(t("يرجى ملء جميع الحقول", "Please fill in all fields"));
       return;
     }
-    const success = await login(email, password);
+    const success = await login(email, password, rememberMe);
     if (success) {
       const rawCallback = searchParams.get("callbackUrl") ?? "";
       const safeCallback =
@@ -107,8 +108,13 @@ export default function LoginPage() {
               </button>
             </div>
             <div className="flex items-center justify-between text-sm">
-              <label className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
-                <input type="checkbox" className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-emerald-600 focus:ring-emerald-500" />
+              <label className="flex items-center gap-2 text-gray-600 dark:text-gray-400 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 accent-emerald-600 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                />
                 {t("تذكرني", "Remember me")}
               </label>
               <Link href="/auth/forgot-password" className="text-emerald-600 dark:text-emerald-400 hover:underline">
