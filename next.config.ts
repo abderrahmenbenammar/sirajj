@@ -40,7 +40,7 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["192.168.1.2"],
   // Native canvas rasterizer for certificate images: must stay external so
   // the bundler does not try to inline its platform binary.
-  serverExternalPackages: ["@napi-rs/canvas", "puppeteer-core", "@sparticuz/chromium"],
+  serverExternalPackages: ["@napi-rs/canvas", "puppeteer-core", "@sparticuz/chromium", "exceljs"],
   // The certificate PDF route reads its blank template and Arabic font from
   // disk at request time (fs), so tracing must ship them with the bundle.
   // Keys are route-path globs (brackets escaped for picomatch); values are

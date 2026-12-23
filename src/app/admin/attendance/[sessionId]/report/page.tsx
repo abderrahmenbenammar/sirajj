@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Download, Loader2 } from "lucide-react";
+import { Download, FileSpreadsheet, Loader2 } from "lucide-react";
 
 type ReportOption = { id: string; optionTextAr: string; isCorrect: boolean };
 type ReportQuestion = {
@@ -61,8 +61,25 @@ type ReportPayload = {
 };
 
 function escapeCsvCell(value: unknown): string {
-  const s = String(value ?? "");
+  const s = String(value ?? "").replace(/\r?\n/g, " ");
   return `"${s.replace(/"/g, '""')}"`;
+}
+
+function formatReportDateTime(iso: string): string {
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Algiers",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(d);
+  const pick = (t: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === t)?.value ?? "";
+  return `${pick("year")}/${pick("month")}/${pick("day")} ${pick("hour")}:${pick("minute")}`;
 }
 
 function renderWithLtrDates(text: string): ReactNode[] {
@@ -87,6 +104,7 @@ export default function AttendanceSessionReportPage() {
   const [error, setError] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [pdfLoading, setPdfLoading] = useState(false);
+  const [excelLoading, setExcelLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [draftCorrections, setDraftCorrections] = useState<Record<string, boolean>>({});
   const [searchQuery, setSearchQuery] = useState("");
@@ -164,6 +182,7 @@ export default function AttendanceSessionReportPage() {
       "طريقة التحقق",
       "وقت الحضور",
       "الدرجة",
+      "العلامة الكاملة",
       "النسبة المئوية",
       ...questions.flatMap((q, i) => [
         `س${i + 1}: ${q.questionTextAr}`,
@@ -178,10 +197,11 @@ export default function AttendanceSessionReportPage() {
       return [
         r.fullName ?? "",
         r.email ?? "",
-        r.status,
+        r.status === "verified" ? "حضور مؤكد" : r.status,
         r.method,
-        new Date(r.verifiedAt).toLocaleString("ar-DZ"),
-        r.latestAttempt ? `${r.latestAttempt.score}/${data.exam?.totalPoints ?? 0}` : "لم يؤد الاختبار",
+        formatReportDateTime(r.verifiedAt),
+        r.latestAttempt ? r.latestAttempt.score : "لم يؤد الاختبار",
+        data.exam ? data.exam.totalPoints : "",
         r.latestAttempt ? `${r.latestAttempt.scorePercentage}%` : "",
         ...questions.flatMap((q) => {
           const ans = answersMap.get(q.id);
@@ -194,15 +214,55 @@ export default function AttendanceSessionReportPage() {
 
     const csv =
       "\uFEFF" +
-      [header, ...rows].map((row) => row.map(escapeCsvCell).join(",")).join("\r\n");
+      [header, ...rows].map((row) => row.map(escapeCsvCell).join(";")).join("\r\n");
 
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
     a.download = `attendance-report-${data.session.id.slice(0, 8)}.csv`;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function exportExcel() {
+    if (!data || !sessionId || excelLoading) return;
+    setExcelLoading(true);
+    setError(null);
+    try {
+      const qs = new URLSearchParams();
+      if (filterMode !== "all") qs.set("filter", filterMode);
+      if (searchQuery.trim()) qs.set("q", searchQuery.trim());
+      const query = qs.toString();
+      const res = await fetch(
+        `/api/admin/attendance/sessions/${encodeURIComponent(sessionId)}/excel${query ? `?${query}` : ""}`,
+        { cache: "no-store" }
+      );
+      if (!res.ok) {
+        const j = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(j.error ?? "تعذر إنشاء ملف Excel.");
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const safeTitle = data.session.title
+        .replace(/[\\/:*?"<>|\r\n]+/g, " ")
+        .replace(/\s+/g, "-")
+        .trim()
+        .slice(0, 60);
+      a.download = `كشف-الحضور-${safeTitle || data.session.id.slice(0, 8)}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر إنشاء ملف Excel.");
+    } finally {
+      setExcelLoading(false);
+    }
   }
 
   function exportJson() {
@@ -291,11 +351,24 @@ export default function AttendanceSessionReportPage() {
           <div className="flex flex min-w-0-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => void exportExcel()}
+              disabled={!data || excelLoading}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+            >
+              {excelLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+              )}
+              <span>{excelLoading ? "جاري التصدير..." : "تصدير Excel"}</span>
+            </button>
+            <button
+              type="button"
               onClick={exportCsv}
               disabled={!data}
-              className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+              className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-50 cursor-pointer"
             >
-              تصدير Excel (CSV)
+              تصدير CSV
             </button>
             <button
               type="button"
