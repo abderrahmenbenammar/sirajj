@@ -72,8 +72,8 @@ export default function Navbar() {
   return (
     <>
       <nav className="safe-top fixed top-0 inset-x-0 z-50 bg-white/80 dark:bg-gray-950/80 backdrop-blur-xl border-b border-gray-300/70 dark:border-gray-800/50 overflow-x-clip max-w-full">
-        <div className="w-full max-w-[96rem] mx-auto px-4 lg:px-8">
-          <div className="flex items-center justify-between h-16 lg:h-20">
+        <div className="w-full max-w-[1536px] mx-auto px-[16px] lg:px-[24px]">
+          <div className="flex items-center justify-between gap-[12px] h-[64px] lg:h-[72px] min-w-0">
             {/* Logo */}
             <Link href="/" className="flex items-center shrink-0" aria-label={t("سراج", "SIRAJ")}>
               <Image
@@ -81,21 +81,20 @@ export default function Navbar() {
                 alt={t("سراج", "SIRAJ")}
                 width={1200}
                 height={560}
-                className="h-9 sm:h-10 lg:h-11 w-auto object-contain shrink-0"
+                className="h-[36px] sm:h-[40px] lg:h-[44px] w-auto object-contain shrink-0"
               />
             </Link>
 
-            {/* Desktop Nav — the 7 page links, enlarged for readability, single
-                row at xl+ (root 24px needs ~1216px; below xl the hamburger
-                drawer carries these links) */}
-            <div className="hidden xl:flex items-center gap-1.5 xl:gap-2 whitespace-nowrap">
+            {/* Desktop Nav — explicit px sizes keep the 8 links compact and
+                prevent the 24px public root font-size from pushing left controls out */}
+            <div className="hidden xl:flex items-center gap-[2px] 2xl:gap-[6px] min-w-0 whitespace-nowrap">
               {navLinks.map((link) => {
                 const isActive = link.matchPrefix ? pathname.startsWith(link.href) : pathname === link.href;
                 return (
                   <Link
                     key={link.href}
                     href={link.href}
-                    className={`px-3 py-1.5 rounded-lg text-base font-medium whitespace-nowrap transition-all duration-200 ${
+                    className={`inline-flex items-center px-[8px] 2xl:px-[12px] py-[6px] rounded-[8px] text-[14px] 2xl:text-[15px] font-medium leading-normal whitespace-nowrap transition-all duration-200 ${
                       isActive
                         ? "text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50"
                         : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800/50"
@@ -103,7 +102,7 @@ export default function Navbar() {
                   >
                     {link.label}
                     {link.href === "/attendance" && (
-                      <span className="mr-1.5 inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      <span className="ms-[6px] inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-[8px] py-[2px] text-[11px] font-semibold leading-none text-emerald-700 dark:text-emerald-300">
                         {t("خاص", "Special")}
                       </span>
                     )}
@@ -112,14 +111,13 @@ export default function Navbar() {
               })}
             </div>
 
-            {/* Left Actions — utility controls stay compact (explicit px sizes
-                so the 24px root doesn't bloat them) */}
-            <div className="flex items-center gap-1 shrink-0">
+            {/* Left Actions — utility controls stay compact with explicit px sizes */}
+            <div className="flex items-center gap-[4px] shrink-0">
               {/* Search */}
               <SirajTooltip label={t("البحث في الدورات والمكتبة", "Search courses and library")} side="bottom">
                 <button
                   onClick={() => window.dispatchEvent(new Event("siraj:open-search"))}
-                  className="p-1.5 rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                  className="p-[6px] rounded-[8px] text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                   aria-label={t("بحث", "Search")}
                 >
                   <Search size={18} />
@@ -130,7 +128,7 @@ export default function Navbar() {
               <SirajTooltip label={t("تبديل لغة الواجهة", "Switch interface language")} side="bottom">
                 <button
                   onClick={toggleLang}
-                  className="px-2 py-1 rounded-lg text-[14px] font-medium leading-normal text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors border border-gray-200 dark:border-gray-700"
+                  className="px-[8px] py-[4px] rounded-[8px] text-[13px] font-medium leading-normal text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors border border-gray-200 dark:border-gray-700"
                 >
                   {lang === "ar" ? "EN" : "عر"}
                 </button>
@@ -140,7 +138,7 @@ export default function Navbar() {
               <SirajTooltip label={t("التبديل بين الوضع الفاتح والداكن", "Switch between light and dark mode")} side="bottom">
                 <button
                   onClick={toggleTheme}
-                  className="p-1.5 rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                  className="p-[6px] rounded-[8px] text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                   aria-label={t("تغيير السمة", "Toggle theme")}
                 >
                   {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
@@ -160,46 +158,46 @@ export default function Navbar() {
                   <SirajTooltip label={t("قائمة الحساب", "Account menu")} side="bottom">
                     <button
                       onClick={() => setUserMenuOpen(!userMenuOpen)}
-                      className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                      className="flex items-center gap-[6px] px-[6px] py-[4px] rounded-[8px] hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                     >
-                      <div className="w-[32px] h-[32px] rounded-full bg-emerald-100 dark:bg-emerald-900 flex items-center justify-center">
+                      <div className="w-[32px] h-[32px] rounded-full bg-emerald-100 dark:bg-emerald-900 flex items-center justify-center shrink-0">
                         <User size={15} className="text-emerald-700 dark:text-emerald-400" />
                       </div>
-                      <span className="hidden sm:block text-[15px] font-medium leading-normal whitespace-nowrap text-gray-700 dark:text-gray-300">
+                      <span className="hidden sm:block xl:hidden 2xl:block max-w-[140px] truncate text-[14px] font-medium leading-normal whitespace-nowrap text-gray-700 dark:text-gray-300">
                         {user?.name?.split(" ").slice(0, 2).join(" ")}
                       </span>
                     </button>
                   </SirajTooltip>
                   {userMenuOpen && (
-                    <div className="absolute top-full mt-2 end-0 w-52 bg-white dark:bg-gray-900 rounded-xl shadow-xl border border-gray-200 dark:border-gray-800 py-2 z-50">
+                    <div className="absolute top-full mt-[8px] end-0 w-[224px] bg-white dark:bg-gray-900 rounded-[12px] shadow-xl border border-gray-200 dark:border-gray-800 py-[8px] z-50">
                       {user?.role === "ADMIN" && (
-                        <Link href="/admin" className="flex items-center gap-1.5 sm:gap-2.5 px-4 py-2.5 text-base text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30" onClick={() => setUserMenuOpen(false)}>
-                          <ShieldCheck size={15} />
+                        <Link href="/admin" className="flex items-center gap-[10px] px-[14px] py-[9px] text-[15px] leading-normal text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30" onClick={() => setUserMenuOpen(false)}>
+                          <ShieldCheck size={15} className="shrink-0" />
                           {t("لوحة الإدارة", "Admin Panel")}
                         </Link>
                       )}
-                      <Link href="/dashboard" className="flex items-center gap-2.5 px-4 py-2.5 text-base text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800" onClick={() => setUserMenuOpen(false)}>
-                        <User size={15} />
+                      <Link href="/dashboard" className="flex items-center gap-[10px] px-[14px] py-[9px] text-[15px] leading-normal text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800" onClick={() => setUserMenuOpen(false)}>
+                        <User size={15} className="shrink-0" />
                         {t("لوحة التحكم", "Dashboard")}
                       </Link>
-                      <Link href="/dashboard/mutoon" className="flex items-center gap-2.5 px-4 py-2.5 text-base text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800" onClick={() => setUserMenuOpen(false)}>
-                        <Brain size={15} />
+                      <Link href="/dashboard/mutoon" className="flex items-center gap-[10px] px-[14px] py-[9px] text-[15px] leading-normal text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800" onClick={() => setUserMenuOpen(false)}>
+                        <Brain size={15} className="shrink-0" />
                         {t("الحفظ والتسميع", "Memorization")}
                       </Link>
-                      <Link href="/dashboard/profile" className="flex items-center gap-2.5 px-4 py-2.5 text-base text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800" onClick={() => setUserMenuOpen(false)}>
-                        <User size={15} />
+                      <Link href="/dashboard/profile" className="flex items-center gap-[10px] px-[14px] py-[9px] text-[15px] leading-normal text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800" onClick={() => setUserMenuOpen(false)}>
+                        <User size={15} className="shrink-0" />
                         {t("الملف الشخصي", "Profile")}
                       </Link>
-                      <Link href="/dashboard/settings" className="flex items-center gap-2.5 px-4 py-2.5 text-base text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800" onClick={() => setUserMenuOpen(false)}>
-                        <User size={15} />
+                      <Link href="/dashboard/settings" className="flex items-center gap-[10px] px-[14px] py-[9px] text-[15px] leading-normal text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800" onClick={() => setUserMenuOpen(false)}>
+                        <User size={15} className="shrink-0" />
                         {t("الإعدادات", "Settings")}
                       </Link>
-                      <hr className="my-1 border-gray-200 dark:border-gray-700" />
+                      <hr className="my-[6px] border-gray-200 dark:border-gray-700" />
                       <button
                         onClick={() => { logout(); setUserMenuOpen(false); }}
-                        className="flex items-center gap-2.5 w-full px-4 py-2.5 text-base text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
+                        className="flex items-center gap-[10px] w-full px-[14px] py-[9px] text-[15px] leading-normal text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
                       >
-                        <LogOut size={15} />
+                        <LogOut size={15} className="shrink-0" />
                         {t("تسجيل الخروج", "Logout")}
                       </button>
                     </div>
@@ -208,7 +206,7 @@ export default function Navbar() {
               ) : (
                 <Link
                   href="/auth/login"
-                  className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-[15px] font-medium leading-normal whitespace-nowrap rounded-lg transition-colors shadow-lg shadow-emerald-500/20"
+                  className="hidden sm:flex items-center gap-[8px] px-[14px] py-[6px] bg-emerald-700 hover:bg-emerald-800 text-white text-[14px] font-medium leading-normal whitespace-nowrap rounded-[8px] transition-colors shadow-lg shadow-emerald-500/20"
                 >
                   {t("ابدأ رحلة التعلم", "Start Learning")}
                 </Link>
@@ -218,7 +216,7 @@ export default function Navbar() {
               <SirajTooltip label={t("فتح/إغلاق القائمة", "Open or close the menu")} side="bottom">
                 <button
                   onClick={() => setMobileOpen(!mobileOpen)}
-                  className="xl:hidden p-2 rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                  className="xl:hidden p-[8px] rounded-[8px] text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                   aria-label={t("القائمة", "Menu")}
                 >
                   {mobileOpen ? <X size={20} /> : <Menu size={20} />}
@@ -231,7 +229,7 @@ export default function Navbar() {
         {/* Mobile Menu */}
         {mobileOpen && (
           <div className="xl:hidden border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950">
-            <div className="px-4 py-3 space-y-1">
+            <div className="px-[16px] py-[12px] space-y-[4px]">
               {navLinks.map((link) => {
                 const isActive = link.matchPrefix ? pathname.startsWith(link.href) : pathname === link.href;
                 return (
@@ -239,7 +237,7 @@ export default function Navbar() {
                     key={link.href}
                     href={link.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`block px-4 py-2.5 rounded-lg text-base font-medium whitespace-nowrap transition-colors ${
+                    className={`flex items-center px-[16px] py-[10px] rounded-[8px] text-[15px] font-medium leading-normal whitespace-nowrap transition-colors ${
                       isActive
                         ? "text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50"
                         : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
@@ -247,7 +245,7 @@ export default function Navbar() {
                   >
                     {link.label}
                     {link.href === "/attendance" && (
-                      <span className="mr-1.5 inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      <span className="ms-[6px] inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-[8px] py-[2px] text-[11px] font-semibold leading-none text-emerald-700 dark:text-emerald-300">
                         {t("خاص", "Special")}
                       </span>
                     )}
@@ -258,7 +256,7 @@ export default function Navbar() {
                 <Link
                   href="/auth/login"
                   onClick={() => setMobileOpen(false)}
-                  className="block px-4 py-2.5 rounded-lg text-base font-medium whitespace-nowrap text-center bg-emerald-700 text-white mt-2"
+                  className="block px-[16px] py-[10px] rounded-[8px] text-[15px] font-medium leading-normal whitespace-nowrap text-center bg-emerald-700 text-white mt-[8px]"
                 >
                   {t("ابدأ رحلة التعلم", "Start Learning")}
                 </Link>
@@ -318,6 +316,3 @@ export default function Navbar() {
     </>
   );
 }
-
-
-
