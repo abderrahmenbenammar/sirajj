@@ -4,15 +4,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLang } from "@/lib/lang-context";
 import {
-  fetchExamDetail,
-  startAttempt,
   saveAnswer,
   submitAttempt,
   type ExamDetail,
   type SubmitResponse,
   type TakeQuestion,
 } from "@/lib/exams-api";
-import { CheckCircle2, XCircle, ArrowLeft, ArrowRight } from "lucide-react";
+import { CheckCircle2, XCircle, ArrowLeft, ArrowRight, Clock, AlertTriangle } from "lucide-react";
 import SirajLoading from "@/components/ui/SirajLoading";
 
 interface ReviewItem {
@@ -27,6 +25,145 @@ interface GateLockInfo {
   courseId: string;
   requiredLesson: { id: string; titleAr: string; titleEn: string } | null;
   requiredExam: { id: string; titleAr: string; titleEn: string } | null;
+}
+
+interface AttendanceTimerInfo {
+  sessionId: string;
+  title: string;
+  expiresAt: string;
+  isOpen: boolean;
+  serverTime: string;
+}
+
+interface SyncedAttendanceTimer extends AttendanceTimerInfo {
+  offsetMs: number;
+}
+
+function toSyncedTimer(info: AttendanceTimerInfo | null | undefined): SyncedAttendanceTimer | null {
+  if (!info || !info.expiresAt) return null;
+  const serverMs = Date.parse(info.serverTime);
+  const offsetMs = Number.isFinite(serverMs) ? serverMs - Date.now() : 0;
+  return { ...info, offsetMs };
+}
+
+function formatCountdown(remainingMs: number): string {
+  const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const mm = String(minutes).padStart(2, "0");
+  const ss = String(seconds).padStart(2, "0");
+  if (hours > 0) {
+    return `${String(hours).padStart(2, "0")}:${mm}:${ss}`;
+  }
+  return `${mm}:${ss}`;
+}
+
+function AttendanceTimerBar({
+  timer,
+  embedded,
+  answeredCount,
+  totalQuestions,
+}: {
+  timer: SyncedAttendanceTimer;
+  embedded: boolean;
+  answeredCount?: number;
+  totalQuestions?: number;
+}) {
+  const { t } = useLang();
+  const [remainingMs, setRemainingMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    const expiresMs = Date.parse(timer.expiresAt);
+    if (!Number.isFinite(expiresMs)) return;
+
+    const update = () => {
+      setRemainingMs(expiresMs - (Date.now() + timer.offsetMs));
+    };
+
+    const initialId = window.setTimeout(update, 0);
+    const intervalId = window.setInterval(update, 1000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") update();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      window.clearTimeout(initialId);
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [timer.expiresAt, timer.offsetMs]);
+
+  const isClosed = !timer.isOpen;
+  const isExpired = remainingMs !== null && remainingMs <= 0;
+  const isCritical = !isClosed && !isExpired && remainingMs !== null && remainingMs <= 60_000;
+  const isWarning = !isClosed && !isExpired && !isCritical && remainingMs !== null && remainingMs <= 300_000;
+
+  const toneClass =
+    isClosed || isExpired || isCritical
+      ? "bg-red-50/95 dark:bg-red-950/90 border-red-200 dark:border-red-800/70 text-red-700 dark:text-red-300"
+      : isWarning
+        ? "bg-amber-50/95 dark:bg-amber-950/90 border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-300"
+        : "bg-emerald-50/95 dark:bg-emerald-950/90 border-emerald-200 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-300";
+
+  const statusLabel = isClosed
+    ? t("تم إغلاق الجلسة الحضورية", "Attendance session closed")
+    : isExpired
+      ? t("انتهت مهلة الجلسة الحضورية", "Attendance session ended")
+      : t("الوقت المتبقي للجلسة الحضورية", "Attendance session time left");
+
+  const showProgress = typeof answeredCount === "number" && typeof totalQuestions === "number";
+
+  return (
+    <div
+      className={`${showProgress ? (embedded ? "sticky top-[72px] lg:top-[80px] z-20" : "sticky top-[72px] lg:top-[80px] z-30") : ""} mb-[16px] rounded-[14px] border px-[14px] py-[10px] backdrop-blur-md shadow-sm transition-colors ${toneClass}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-[12px] gap-y-[6px] min-w-0">
+        <div className="flex items-center gap-[10px] min-w-0">
+          {isClosed || isExpired || isCritical ? (
+            <AlertTriangle size={18} className="shrink-0" />
+          ) : (
+            <Clock size={18} className="shrink-0" />
+          )}
+          <div className="min-w-0">
+            <p aria-live="polite" className="text-[13px] font-semibold leading-snug">{statusLabel}</p>
+            {timer.title ? (
+              <p className="text-[12px] opacity-80 truncate max-w-[260px] sm:max-w-[420px]">
+                {timer.title}
+              </p>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-[10px] shrink-0">
+          {showProgress ? (
+            <span className="text-[12px] font-medium opacity-85 whitespace-nowrap">
+              {t("أجبت", "Answered")}: <span dir="ltr" className="tabular-nums font-semibold">{answeredCount}/{totalQuestions}</span>
+            </span>
+          ) : null}
+          {!isClosed && (
+            <span
+              role="timer"
+              dir="ltr"
+              className="inline-flex items-center justify-center rounded-[10px] bg-white/80 dark:bg-gray-900/70 border border-black/10 dark:border-white/15 px-[10px] py-[5px] font-mono text-[16px] font-bold tabular-nums leading-none"
+            >
+              {remainingMs === null ? "--:--" : formatCountdown(remainingMs)}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {(isClosed || isExpired) && showProgress && (
+        <p className="mt-[6px] text-[12px] leading-snug opacity-90">
+          {t(
+            "يمكنك مراجعة إجاباتك وإرسال المحاولة الآن.",
+            "You can review your answers and submit your attempt now."
+          )}
+        </p>
+      )}
+    </div>
+  );
 }
 
 type Phase = "loading" | "detail" | "taking" | "result" | "error" | "locked";
@@ -48,6 +185,7 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
   const [phase, setPhase] = useState<Phase>(initialDetail ? "detail" : "loading");
   const [showAnswerDetails, setShowAnswerDetails] = useState(false);
   const [detail, setDetail] = useState<ExamDetail | null>(initialDetail ?? null);
+  const [attendanceTimer, setAttendanceTimer] = useState<SyncedAttendanceTimer | null>(null);
   const [questions, setQuestions] = useState<TakeQuestion[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [attemptId, setAttemptId] = useState("");
@@ -58,6 +196,14 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
   const [error, setError] = useState("");
   const [lockInfo, setLockInfo] = useState<GateLockInfo | null>(null);
   const answerSeqRef = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    if (!initialDetail) return;
+    const raw = (initialDetail as ExamDetail & { attendanceSession?: AttendanceTimerInfo | null }).attendanceSession;
+    if (!raw) return;
+    const id = window.setTimeout(() => setAttendanceTimer(toSyncedTimer(raw)), 0);
+    return () => window.clearTimeout(id);
+  }, [initialDetail]);
 
   const loadDetail = useCallback(async () => {
     try {
@@ -73,10 +219,11 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
       if (!res.ok) {
         throw new Error(`exam-detail-${res.status}`);
       }
-      const data = (await res.json()) as ExamDetail;
+      const data = (await res.json()) as ExamDetail & { attendanceSession?: AttendanceTimerInfo | null };
       setDetail(data);
+      setAttendanceTimer(toSyncedTimer(data.attendanceSession));
       setPhase("detail");
-    } catch (err: unknown) {
+    } catch {
       setError(t("الاختبار غير موجود", "Exam not found"));
       setPhase("error");
     }
@@ -92,10 +239,27 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
     setBusy(true);
     setError("");
     try {
-      const started = await startAttempt(examId);
+      const res = await fetch(`/api/exams/${examId}/start`, {
+        method: "POST",
+        cache: "no-store",
+      });
+      const started = (await res.json().catch(() => null)) as {
+        attempt?: { id: string };
+        questions?: TakeQuestion[];
+        answers?: Record<string, string>;
+        attendanceSession?: AttendanceTimerInfo | null;
+        error?: string;
+        message?: string;
+      } | null;
+      if (!res.ok || !started?.attempt) {
+        throw new Error(started?.message || started?.error || t("تعذر بدء الاختبار", "Could not start the exam"));
+      }
       setAttemptId(started.attempt.id);
-      setQuestions(started.questions);
-      setAnswers(started.answers);
+      setQuestions(Array.isArray(started.questions) ? started.questions : []);
+      setAnswers(started.answers ?? {});
+      if (started.attendanceSession !== undefined) {
+        setAttendanceTimer(toSyncedTimer(started.attendanceSession));
+      }
       setPhase("taking");
     } catch (err) {
       setError(err instanceof Error ? err.message : t("تعذر بدء الاختبار", "Could not start the exam"));
@@ -291,9 +455,18 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
           <h1 className={`${embedded ? "text-xl" : "text-2xl sm:text-3xl"} font-bold text-gray-900 dark:text-white mb-2`}>
             {t(detail.titleAr, detail.titleEn)}
           </h1>
-          <p className="text-base text-gray-500 dark:text-gray-400 mb-8">
-            {t("أجبت عن", "Answered")} {answeredCount} / {questions.length}
-          </p>
+          {attendanceTimer ? (
+            <AttendanceTimerBar
+              timer={attendanceTimer}
+              embedded={embedded}
+              answeredCount={answeredCount}
+              totalQuestions={questions.length}
+            />
+          ) : (
+            <p className="text-base text-gray-500 dark:text-gray-400 mb-8">
+              {t("أجبت عن", "Answered")} {answeredCount} / {questions.length}
+            </p>
+          )}
           {error && <p className="mb-4 text-base text-red-600 dark:text-red-400">{error}</p>}
           <div className="space-y-6">
             {questions.map((question, index) => (
@@ -359,6 +532,9 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
           <h1 className={`${embedded ? "text-lg" : "text-2xl sm:text-3xl"} font-bold text-gray-900 dark:text-white mb-4`}>
             {t(detail.titleAr, detail.titleEn)}
           </h1>
+          {attendanceTimer && (
+            <AttendanceTimerBar timer={attendanceTimer} embedded={embedded} />
+          )}
           <div className="flex flex-wrap gap-4 text-sm text-gray-500 dark:text-gray-400 mb-6">
             <span>{t("الأسئلة", "Questions")}: {detail.questionCount}</span>
             <span>{t("العلامة الكاملة", "Total mark")}: {detail.totalPoints}</span>
@@ -435,5 +611,3 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
     </div>
   );
 }
-
-

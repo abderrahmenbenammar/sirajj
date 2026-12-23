@@ -127,3 +127,42 @@ export async function verifyStudentExamAttendance(
     recordId: record.id,
   };
 }
+
+export type AttendanceTimerInfo = {
+  sessionId: string;
+  title: string;
+  expiresAt: string;
+  isOpen: boolean;
+  serverTime: string;
+};
+
+export async function getExamAttendanceTimer(examId: string): Promise<AttendanceTimerInfo | null> {
+  const exam = await prisma.exam.findUnique({
+    where: { id: examId },
+    select: {
+      id: true,
+      attendanceSession: {
+        select: { id: true, title: true, expiresAt: true, isOpen: true },
+      },
+    },
+  });
+  if (!exam) return null;
+
+  const session =
+    exam.attendanceSession ??
+    (await prisma.attendanceSession.findFirst({
+      where: { standaloneExamId: exam.id },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, title: true, expiresAt: true, isOpen: true },
+    }));
+
+  if (!session) return null;
+
+  return {
+    sessionId: session.id,
+    title: session.title,
+    expiresAt: session.expiresAt.toISOString(),
+    isOpen: session.isOpen,
+    serverTime: new Date().toISOString(),
+  };
+}

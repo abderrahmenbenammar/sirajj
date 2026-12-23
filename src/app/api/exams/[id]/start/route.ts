@@ -3,7 +3,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { examValidity, myExamStats, safeQuestions, myAnswersMap } from "@/lib/exams-server";
 import { loadCourseExamGate } from "@/lib/lesson-gate";
-import { verifyStudentExamAttendance } from "@/lib/attendance";
+import { getExamAttendanceTimer, verifyStudentExamAttendance } from "@/lib/attendance";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -54,6 +54,7 @@ export async function POST(_request: Request, { params }: Context) {
   }
 
   const stats = await myExamStats(exam.id, studentId, exam.maxAttempts);
+  const attendanceSession = await getExamAttendanceTimer(exam.id);
 
   // Idempotent resume: one in-progress attempt at a time, never duplicated.
   if (stats.inProgressAttemptId) {
@@ -71,6 +72,7 @@ export async function POST(_request: Request, { params }: Context) {
         answers: await myAnswersMap(attempt.id),
         attemptsUsed: stats.attemptsUsed,
         attemptsLeft: stats.attemptsLeft,
+        attendanceSession,
       });
     }
   }
@@ -98,6 +100,7 @@ export async function POST(_request: Request, { params }: Context) {
       answers: {},
       attemptsUsed: stats.attemptsUsed,
       attemptsLeft: stats.attemptsLeft,
+      attendanceSession,
     },
     { status: 201 }
   );

@@ -3,7 +3,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { buildExamDetail } from "@/lib/exams-server";
 import { loadCourseExamGate } from "@/lib/lesson-gate";
-import { verifyStudentExamAttendance } from "@/lib/attendance";
+import { getExamAttendanceTimer, verifyStudentExamAttendance } from "@/lib/attendance";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -54,5 +54,6 @@ export async function GET(_request: Request, { params }: Context) {
   const detail = await buildExamDetail(id, studentId);
   if (!detail) return NextResponse.json({ error: "الاختبار غير موجود" }, { status: 404 });
 
-  return NextResponse.json(detail);
+  const attendanceSession = await getExamAttendanceTimer(exam.id);
+  return NextResponse.json({ ...detail, attendanceSession });
 }
