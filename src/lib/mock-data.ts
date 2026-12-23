@@ -1343,7 +1343,7 @@ export const faqData = [
   {
     question: "كيف أتواصل مع الدعم الفني?",
     questionEn: "How do I contact technical support?",
-    answer: "يمكنك التواصل معنا من خلال صفحة اتصل بنا أو عبر البريد الإلكتروني support@siraj.edu",
-    answerEn: "You can contact us through the contact page or via email at support@siraj.edu",
+    answer: "يمكنك التواصل معنا من خلال صفحة اتصل بنا أو عبر البريد الإلكتروني syraj.me@gmail.com",
+    answerEn: "You can contact us through the contact page or via email at syraj.me@gmail.com",
   },
 ];

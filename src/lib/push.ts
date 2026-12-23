@@ -17,7 +17,7 @@ function ensureVapid(): boolean {
     console.warn("[push] VAPID keys missing (NEXT_PUBLIC_VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY) — skipping web push");
     return false;
   }
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT || "mailto:noreply@siraj.app", publicKey, privateKey);
+  webpush.setVapidDetails(process.env.VAPID_SUBJECT || "mailto:syraj.me@gmail.com", publicKey, privateKey);
   vapidConfigured = true;
   return true;
 }
