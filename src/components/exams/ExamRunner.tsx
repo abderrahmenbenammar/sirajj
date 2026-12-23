@@ -409,38 +409,52 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
               >
                 {t("الصفحة الرئيسية", "Home")}
               </Link>
-              <Link href={`/exams/attempts/${attemptId || (result as any)?.attemptId || detail?.history?.[0]?.attemptId || ""}/review`} className="px-6 py-3 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 font-semibold rounded-xl border border-gray-200 dark:border-gray-800 hover:border-gray-300 transition-colors">{t("تفاصيل الإجابات", "Answer details")}</Link>
+              <Link href={`/exams/attempts/${attemptId || (result as unknown as { attemptId?: string })?.attemptId || detail?.history?.[0]?.attemptId || ""}/review`} className="px-6 py-3 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 font-semibold rounded-xl border border-gray-200 dark:border-gray-800 hover:border-gray-300 transition-colors">{t("تفاصيل الإجابات", "Answer details")}</Link>
             </div>
             <p className="mt-6 text-base text-gray-500 dark:text-gray-400">{t("عدد الإجابات المحفوظة", "Saved answers")}: {answered}</p>
             {showAnswerDetails && (
-              <div data-answer-details-panel className="mt-6 space-y-3 text-right">
-                {(((result as any)?.answers ?? (result as any)?.details ?? []) as any[]).map((item: any, idx: number) => (
-                  <div
-                    key={item?.questionId ?? idx}
-                    className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/80 p-4 space-y-2"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                        {idx + 1}. {item?.questionText ?? item?.prompt ?? ""}
-                      </p>
-                      <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${item?.isCorrect ? "bg-emerald-500/15 text-emerald-400" : "bg-rose-500/15 text-rose-400"}`}
-                      >
-                        {item?.isCorrect ? t("صحيحة", "Correct") : t("خاطئة", "Incorrect")}
-                      </span>
-                    </div>
-                    <div className="text-xs text-gray-600 dark:text-gray-400">
-                      {t("إجابتك:", "Your answer:")} <span className="font-medium text-gray-900 dark:text-gray-200">{item?.userAnswer ?? item?.selectedAnswer ?? "—"}</span>
-                    </div>
-                    {item?.correctAnswer ? (
-                      <div className="text-xs text-emerald-600 dark:text-emerald-400">
-                        {t("الإجابة الصحيحة:", "Correct answer:")} <span className="font-semibold">{item.correctAnswer}</span>
-                      </div>
-                    ) : null}
-                  </div>
-                ))}
+    <div data-answer-details-panel className="mt-6 space-y-3 text-right">
+      {(() => {
+        const resObj = result as unknown as {
+          answers?: Array<Record<string, unknown>>;
+          details?: Array<Record<string, unknown>>;
+        };
+        const items = resObj?.answers ?? resObj?.details ?? [];
+        return items.map((item, idx) => {
+          const qText = String(item.questionText ?? item.prompt ?? "");
+          const isCorrect = Boolean(item.isCorrect);
+          const userAns = String(item.userAnswer ?? item.selectedAnswer ?? "—");
+          const correctAns = typeof item.correctAnswer === "string" ? item.correctAnswer : "";
+          const keyVal = typeof item.questionId === "string" ? item.questionId : String(idx);
+          return (
+            <div
+              key={keyVal}
+              className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/80 p-4 space-y-2"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                  {idx + 1}. {qText}
+                </p>
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${isCorrect ? "bg-emerald-500/15 text-emerald-400" : "bg-rose-500/15 text-rose-400"}`}
+                >
+                  {isCorrect ? t("صحيحة", "Correct") : t("خاطئة", "Incorrect")}
+                </span>
               </div>
-            )}
+              <div className="text-xs text-gray-600 dark:text-gray-400">
+                {t("إجابتك:", "Your answer:")} <span className="font-medium text-gray-900 dark:text-gray-200">{userAns}</span>
+              </div>
+              {correctAns ? (
+                <div className="text-xs text-emerald-600 dark:text-emerald-400">
+                  {t("الإجابة الصحيحة:", "Correct answer:")} <span className="font-semibold">{correctAns}</span>
+                </div>
+              ) : null}
+            </div>
+          );
+        });
+      })()}
+    </div>
+  )}
           </div>
         </div>
       </div>

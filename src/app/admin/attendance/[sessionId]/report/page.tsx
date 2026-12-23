@@ -106,7 +106,8 @@ export default function AttendanceSessionReportPage() {
   }, [sessionId]);
 
   useEffect(() => {
-    void loadReport();
+    const id = window.setTimeout(() => { void loadReport(); }, 0);
+    return () => window.clearTimeout(id);
   }, [loadReport]);
 
   async function handleSaveStudentAnswers(record: ReportRecord) {

@@ -62,8 +62,8 @@ export default function SmartSearchModal() {
     if (!open) return;
     const trimmed = query.trim();
     if (trimmed.length < 2) {
-      setResults([]);
-      return;
+      const clearId = window.setTimeout(() => setResults([]), 0);
+      return () => window.clearTimeout(clearId);
     }
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {

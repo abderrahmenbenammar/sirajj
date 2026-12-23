@@ -264,8 +264,9 @@ export default function AiLessonExamGenerator({
   // Apply external jump preset (from exams list / exam detail panel)
   useEffect(() => {
     if (!presetTarget) return;
-    loadedExamRef.current = "";
-    setOpen(true);
+    const id = window.setTimeout(() => {
+      loadedExamRef.current = "";
+      setOpen(true);
     if (!lockedCourse) setSelectedCourseId(presetTarget.courseId);
     setSelectedLessonId(presetTarget.lessonId ?? "");
     setSaveMode("append");
@@ -274,15 +275,20 @@ export default function AiLessonExamGenerator({
     window.setTimeout(() => {
       rootRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 60);
+  
+    }, 0);
+    return () => window.clearTimeout(id);
   }, [presetTarget, lockedCourse]);
 
   // Auto-load saved transcript & files whenever an existing exam is targeted
   useEffect(() => {
     if (!open || effectiveSaveMode !== "append" || !effectiveTargetExamId) {
       if (effectiveSaveMode !== "append") {
-        loadedExamRef.current = "";
-        setSavedFiles([]);
-        setLoadedSourceNotice("");
+        window.setTimeout(() => {
+          loadedExamRef.current = "";
+          setSavedFiles([]);
+          setLoadedSourceNotice("");
+        }, 0);
       }
       return;
     }

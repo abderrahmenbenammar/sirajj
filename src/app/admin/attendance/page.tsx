@@ -76,6 +76,7 @@ export default function AdminAttendancePage() {
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [records, setRecords] = useState<RosterRecord[]>([]);
+  const [nowMs, setNowMs] = useState<number>(() => 0);
 
   const [courseId, setCourseId] = useState("");
   const [examId, setExamId] = useState("");
@@ -183,7 +184,15 @@ const [transcriptText, setTranscriptText] = useState("");
   }
 
   useEffect(() => {
-    void Promise.all([loadOptions(), loadSessions()]);
+    const id = window.setTimeout(() => {
+      setNowMs(Date.now());
+      void Promise.all([loadOptions(), loadSessions()]);
+    }, 0);
+    const tick = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => {
+      window.clearTimeout(id);
+      window.clearInterval(tick);
+    };
   }, []);
 
   useEffect(() => {
@@ -562,16 +571,58 @@ async function handleSaveTranscript() {
                   className="w-full rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-2.5 text-sm outline-none focus:border-emerald-400 [color-scheme:dark]"
                 />
               </div>
-              <div className="space-y-1">
-                <label className="block text-xs text-slate-400">4. مدة الجلسة (بالدقائق)</label>
-                <input
-                  type="number"
-                  min={2}
-                  max={180}
-                  value={durationMinutes}
-                  onChange={(e) => setDurationMinutes(Number(e.target.value) || 20)}
-                  className="w-full rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-2.5 text-sm outline-none focus:border-emerald-400 tabular-nums"
-                />
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs text-slate-400">4. مدة الجلسة المجدولة</label>
+                  <div className="inline-flex rounded-lg border border-slate-700 bg-[#0b1116] p-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setScheduleMode("duration")}
+                      className={`rounded-md px-2 py-0.5 transition-colors ${scheduleMode === "duration" ? "bg-emerald-600 text-white" : "text-slate-400 hover:text-white"}`}
+                    >
+                      بالدقائق
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setScheduleMode("datetime")}
+                      className={`rounded-md px-2 py-0.5 transition-colors ${scheduleMode === "datetime" ? "bg-emerald-600 text-white" : "text-slate-400 hover:text-white"}`}
+                    >
+                      وقت انتهاء
+                    </button>
+                  </div>
+                </div>
+                {scheduleMode === "duration" ? (
+                  <div className="space-y-1.5">
+                    <input
+                      type="number"
+                      min={2}
+                      max={1440}
+                      value={durationMinutes}
+                      onChange={(e) => setDurationMinutes(Number(e.target.value) || 25)}
+                      className="w-full rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-2.5 text-sm outline-none focus:border-emerald-400 tabular-nums"
+                    />
+                    <div className="flex flex-wrap gap-1.5">
+                      {[15, 25, 45, 60].map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setDurationMinutes(m)}
+                          className={`rounded-lg border px-2 py-0.5 text-[11px] transition-colors ${durationMinutes === m ? "border-emerald-500 bg-emerald-500/20 text-emerald-300" : "border-slate-700 text-slate-400 hover:border-slate-500"}`}
+                        >
+                          {m} د
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <input
+                    type="datetime-local"
+                    required
+                    value={scheduledEndAt}
+                    onChange={(e) => setScheduledEndAt(e.target.value)}
+                    className="w-full rounded-xl border border-slate-700 bg-[#0b1116] px-3 py-2.5 text-sm outline-none focus:border-emerald-400 [color-scheme:dark] tabular-nums"
+                  />
+                )}
               </div>
             </div>
             <div className="md:col-span-2">
@@ -609,7 +660,7 @@ async function handleSaveTranscript() {
               <p className="text-sm text-slate-400">لا توجد جلسات حضور مسجلة بعد.</p>
             ) : (
               sessions.map((s) => {
-                const expired = new Date(s.expiresAt).getTime() <= Date.now();
+                const expired = nowMs > 0 && new Date(s.expiresAt).getTime() <= nowMs;
                 return (
                   <div
                     key={s.id}

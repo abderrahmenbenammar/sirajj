@@ -141,11 +141,13 @@ export default function AttendanceExamStudio({
   }
 
   useEffect(() => {
-    if (initialExamId && initialExamId !== examId) {
+    if (!initialExamId || initialExamId === examId) return;
+    const id = window.setTimeout(() => {
       setExamId(initialExamId);
       void fetchExamById(initialExamId);
-    }
-  }, [initialExamId]);
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [initialExamId, examId, fetchExamById]);
 
   async function handleGenerateExam() {
     setErrorBanner(null);

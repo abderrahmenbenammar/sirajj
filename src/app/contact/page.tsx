@@ -29,6 +29,7 @@ export default function ContactPage() {
         const body = await response.json().catch(() => null);
         throw new Error(body && typeof body.error === "string" ? body.error : "send-failed");
       }
+// eslint-disable-next-line @typescript-eslint/no-require-imports
       const { notify } = require("@/components/ui/SirajDialog").useSirajMessage
         ?.() ?? { notify: () => {} };
       notify(t("تم إرسال رسالتك بنجاح", "Your message has been sent successfully"), "success");

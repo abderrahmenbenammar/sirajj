@@ -70,12 +70,15 @@ export default function ExamSourcesManager({
   const [loadingFileId, setLoadingFileId] = useState("");
 
   useEffect(() => {
-    setSourceMode(normalizeMode(initialSource?.sourceMode));
-    setTranscriptText(initialSource?.transcriptText ?? "");
-    setFocusInstructions(initialSource?.focusInstructions ?? "");
-    setFiles(initialFiles ?? []);
-    setUpdatedAt(initialSource?.updatedAt ?? null);
-    setOpen(Boolean(initialSource?.transcriptText || (initialFiles && initialFiles.length > 0)));
+    const id = window.setTimeout(() => {
+      setSourceMode(normalizeMode(initialSource?.sourceMode));
+      setTranscriptText(initialSource?.transcriptText ?? "");
+      setFocusInstructions(initialSource?.focusInstructions ?? "");
+      setFiles(initialFiles ?? []);
+      setUpdatedAt(initialSource?.updatedAt ?? null);
+      setOpen(Boolean(initialSource?.transcriptText || (initialFiles && initialFiles.length > 0)));
+    }, 0);
+    return () => window.clearTimeout(id);
   }, [examId, initialSource, initialFiles]);
 
   const saveTranscript = async () => {

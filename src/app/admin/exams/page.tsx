@@ -90,7 +90,7 @@ export default function AdminExamsPage() {
       void loadAll();
       const paramExamId = new URLSearchParams(window.location.search).get("examId");
       if (paramExamId) {
-        void loadExamDetail(paramExamId);
+        void fetch(`/api/admin/exams/${paramExamId}`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) setSelectedExam(d); });
       }
     }, 0);
     return () => window.clearTimeout(timeoutId);
