@@ -70,6 +70,13 @@ type RosterRecord = {
   };
 };
 
+function parseLocalDateTime(value: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec((value || "").trim());
+  if (!m) return null;
+  const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), 0, 0);
+  return Number.isFinite(dt.getTime()) ? dt : null;
+}
+
 export default function AdminAttendancePage() {
   const [courses, setCourses] = useState<CourseOption[]>([]);
   const [exams, setExams] = useState<ExamOption[]>([]);
@@ -204,9 +211,26 @@ const [transcriptText, setTranscriptText] = useState("");
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
-    setLoading(true);
     setMessage(null);
     setLatestCode(null);
+
+    let schedulePayload: { scheduleMode: "datetime"; expiresAt: string } | { scheduleMode: "duration"; durationMinutes: number };
+    if (scheduleMode === "datetime") {
+      const parsedEnd = parseLocalDateTime(scheduledEndAt);
+      if (!parsedEnd || parsedEnd.getTime() <= Date.now() + 60_000) {
+        setMessage("اختر تاريخ ووقت انتهاء صالحًا في المستقبل (دقيقة على الأقل).");
+        return;
+      }
+      schedulePayload = { scheduleMode: "datetime", expiresAt: parsedEnd.toISOString() };
+    } else {
+      if (!Number.isFinite(durationMinutes) || durationMinutes < 2 || durationMinutes > 1440) {
+        setMessage("المدة بالدقائق يجب أن تكون بين 2 و1440 دقيقة.");
+        return;
+      }
+      schedulePayload = { scheduleMode: "duration", durationMinutes };
+    }
+
+    setLoading(true);
     try {
       const res = await fetch("/api/admin/attendance/sessions", {
         method: "POST",
@@ -216,7 +240,7 @@ const [transcriptText, setTranscriptText] = useState("");
           examId: examId.trim() || null,
           transcriptText: transcriptText.trim() || null,
           title: [courseSeries.trim(), sessionNumber.trim() ? "المجلس " + sessionNumber.trim() : "", sessionDate].filter(Boolean).join(" — ") || title.trim(),
-          ...(scheduleMode === "datetime" && scheduledEndAt ? { expiresAt: new Date(scheduledEndAt).toISOString() } : { durationMinutes }),
+          ...schedulePayload,
         }),
       });
       const data = (await res.json()) as { code?: string; error?: string; session?: SessionItem };
@@ -584,7 +608,15 @@ async function handleSaveTranscript() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setScheduleMode("datetime")}
+                      onClick={() => {
+                        setScheduleMode("datetime");
+                        const parsed = parseLocalDateTime(scheduledEndAt);
+                        if (!parsed || parsed.getTime() <= Date.now() + 60_000) {
+                          const d = new Date(Date.now() + Math.max(durationMinutes || 25, 10) * 60_000);
+                          const pad = (n: number) => String(n).padStart(2, "0");
+                          setScheduledEndAt(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`);
+                        }
+                      }}
                       className={`rounded-md px-2 py-0.5 transition-colors ${scheduleMode === "datetime" ? "bg-emerald-600 text-white" : "text-slate-400 hover:text-white"}`}
                     >
                       وقت انتهاء
@@ -597,8 +629,8 @@ async function handleSaveTranscript() {
                       type="number"
                       min={2}
                       max={1440}
-                      value={durationMinutes}
-                      onChange={(e) => setDurationMinutes(Number(e.target.value) || 25)}
+                      value={durationMinutes === 0 ? "" : durationMinutes}
+                      onChange={(e) => setDurationMinutes(e.target.value === "" ? 0 : Number(e.target.value))}
                       className="w-full rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-2.5 text-sm outline-none focus:border-emerald-400 tabular-nums"
                     />
                     <div className="flex flex-wrap gap-1.5">
@@ -615,13 +647,39 @@ async function handleSaveTranscript() {
                     </div>
                   </div>
                 ) : (
-                  <input
+                  <div className="space-y-1">
+                    <input
                     type="datetime-local"
                     required
                     value={scheduledEndAt}
                     onChange={(e) => setScheduledEndAt(e.target.value)}
                     className="w-full rounded-xl border border-slate-700 bg-[#0b1116] px-3 py-2.5 text-sm outline-none focus:border-emerald-400 [color-scheme:dark] tabular-nums"
                   />
+                    {(() => {
+                      const parsed = parseLocalDateTime(scheduledEndAt);
+                      if (!parsed || nowMs <= 0) return null;
+                      const diffMin = Math.round((parsed.getTime() - nowMs) / 60_000);
+                      if (diffMin <= 0) {
+                        return <p className="text-[11px] text-rose-400">هذا الموعد في الماضي — اختر وقتًا قادمًا.</p>;
+                      }
+                      const h = Math.floor(diffMin / 60);
+                      const m = diffMin % 60;
+                      const durLabel = h > 0 ? `${h} س ${m} د` : `${m} د`;
+                      const endLabel = parsed.toLocaleString("en-GB", {
+                        year: "numeric",
+                        month: "2-digit",
+                        day: "2-digit",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hourCycle: "h23",
+                      });
+                      return (
+                        <p className="text-[11px] text-emerald-300">
+                          ينتهي: <span dir="ltr" className="font-mono">{endLabel}</span> ({durLabel})
+                        </p>
+                      );
+                    })()}
+                  </div>
                 )}
               </div>
             </div>
@@ -675,7 +733,17 @@ async function handleSaveTranscript() {
                             اختبار مرتبط
                           </span>
                         ) : null} •{" "}
-                        {s.isOpen && !expired ? "مفتوحة" : "مغلقة/منتهية"}
+                        {s.isOpen && !expired ? "مفتوحة" : "مغلقة/منتهية"} • ينتهي:{" "}
+                        <span dir="ltr" className="font-mono text-slate-300">
+                          {new Date(s.expiresAt).toLocaleString("en-GB", {
+                            year: "numeric",
+                            month: "2-digit",
+                            day: "2-digit",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                            hourCycle: "h23",
+                          })}
+                        </span>
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-2 text-xs">

@@ -41,6 +41,7 @@ export async function POST(request: Request) {
     examId?: string | null;
     transcriptText?: string | null;
     title?: string;
+    scheduleMode?: "duration" | "datetime";
     durationMinutes?: number;
     expiresAt?: string | null;
   };
@@ -62,10 +63,15 @@ export async function POST(request: Request) {
   }
 
   let expiresAt: Date;
-  if (body.expiresAt && typeof body.expiresAt === "string") {
+  const wantsDateTime = body.scheduleMode === "datetime" || (body.expiresAt !== undefined && body.expiresAt !== null);
+
+  if (wantsDateTime) {
+    if (!body.expiresAt || typeof body.expiresAt !== "string") {
+      return NextResponse.json({ error: "يرجى تحديد تاريخ ووقت انتهاء صحيح." }, { status: 400 });
+    }
     const parsed = new Date(body.expiresAt);
     const now = Date.now();
-    const maxFuture = now + 30 * 24 * 60 * 60_000; // 30 days max
+    const maxFuture = now + 30 * 24 * 60 * 60_000;
     if (!Number.isFinite(parsed.getTime()) || parsed.getTime() <= now + 60_000) {
       return NextResponse.json({ error: "موعد الانتهاء يجب أن يكون في المستقبل (دقيقة على الأقل)." }, { status: 400 });
     }
@@ -74,8 +80,11 @@ export async function POST(request: Request) {
     }
     expiresAt = parsed;
   } else {
-    const durationMinutes = Math.min(Math.max(Number(body.durationMinutes ?? 25) || 25, 2), 1440);
-    expiresAt = new Date(Date.now() + durationMinutes * 60_000);
+    const mins = Number(body.durationMinutes);
+    if (!Number.isFinite(mins) || mins < 2 || mins > 1440) {
+      return NextResponse.json({ error: "المدة بالدقائق يجب أن تكون بين 2 و1440 دقيقة." }, { status: 400 });
+    }
+    expiresAt = new Date(Date.now() + mins * 60_000);
   }
 
   const rawCode = generateAttendanceCode(6);
