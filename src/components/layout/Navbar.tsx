@@ -87,22 +87,22 @@ export default function Navbar() {
 
             {/* Desktop Nav — explicit px sizes keep the 8 links compact and
                 prevent the 24px public root font-size from pushing left controls out */}
-            <div className="hidden xl:flex items-center gap-[2px] 2xl:gap-[6px] min-w-0 whitespace-nowrap">
+            <div className="hidden xl:flex items-center gap-[4px] min-[1400px]:gap-[6px] min-w-0 whitespace-nowrap">
               {navLinks.map((link) => {
                 const isActive = link.matchPrefix ? pathname.startsWith(link.href) : pathname === link.href;
                 return (
                   <Link
                     key={link.href}
                     href={link.href}
-                    className={`inline-flex items-center px-[8px] 2xl:px-[12px] py-[6px] rounded-[8px] text-[14px] 2xl:text-[15px] font-medium leading-normal whitespace-nowrap transition-all duration-200 ${
+                    className={`inline-flex items-center px-[10px] min-[1400px]:px-[12px] py-[7px] rounded-[8px] text-[16px] min-[1400px]:text-[18px] font-semibold leading-normal whitespace-nowrap transition-all duration-200 ${
                       isActive
-                        ? "text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50"
-                        : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800/50"
+                        ? "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70"
+                        : "text-gray-800 dark:text-gray-100 hover:text-emerald-700 dark:hover:text-emerald-300 hover:bg-gray-100 dark:hover:bg-gray-800/70"
                     }`}
                   >
                     {link.label}
                     {link.href === "/attendance" && (
-                      <span className="ms-[6px] inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-[8px] py-[2px] text-[11px] font-semibold leading-none text-emerald-700 dark:text-emerald-300">
+                      <span className="ms-[6px] inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-500/15 px-[8px] py-[3px] text-[12px] font-bold leading-none text-emerald-700 dark:text-emerald-300">
                         {t("خاص", "Special")}
                       </span>
                     )}
