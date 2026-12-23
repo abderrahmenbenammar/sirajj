@@ -68,7 +68,7 @@ function findLocalBrowserExecutable(): string | null {
   ];
 
   for (const candidate of candidates) {
-    if (candidate && fs.existsSync(candidate)) {
+    if (candidate && fs.existsSync(/*turbopackIgnore: true*/ candidate)) {
       return candidate;
     }
   }
