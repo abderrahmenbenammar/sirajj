@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { generateAttendanceCode, hashAttendanceCode } from "@/lib/attendance";
+import { findDuplicateAttendanceSession } from "@/lib/attendance-session-key";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NO_EXPIRY_ISO = "2099-12-31T23:59:59.000Z";
@@ -61,6 +62,21 @@ export async function POST(request: Request) {
   }
   if (!title) {
     return NextResponse.json({ error: "MISSING_FIELDS" }, { status: 400 });
+  }
+
+  const existingSessions = await prisma.attendanceSession.findMany({
+    select: { id: true, title: true },
+  });
+  const duplicate = findDuplicateAttendanceSession(existingSessions, title);
+  if (duplicate) {
+    return NextResponse.json(
+      {
+        error: `لا يمكن إنشاء المجلس: يوجد مجلس محفوظ بالفعل بنفس الاسم والرقم («${duplicate.title}»). غيّر اسم الدورة الحضورية أو رقم المجلس.`,
+        code: "DUPLICATE_SESSION",
+        existingSessionId: duplicate.id,
+      },
+      { status: 409 }
+    );
   }
 
   let expiresAt: Date;

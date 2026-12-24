@@ -1,4 +1,5 @@
 "use client";
+import { findDuplicateAttendanceSession } from "@/lib/attendance-session-key";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import AttendanceExamStudio from "@/components/admin/AttendanceExamStudio";
@@ -235,6 +236,19 @@ const [transcriptText, setTranscriptText] = useState("");
       schedulePayload = { scheduleMode: "duration", durationMinutes };
     }
 
+    const nextTitle =
+      [courseSeries.trim(), sessionNumber.trim() ? "المجلس " + sessionNumber.trim() : "", sessionDate]
+        .filter(Boolean)
+        .join(" — ") || title.trim();
+
+    const duplicateSession = findDuplicateAttendanceSession(sessions, nextTitle);
+    if (duplicateSession) {
+      setMessage(
+        `لا يمكن إنشاء المجلس: يوجد مجلس محفوظ بالفعل بنفس الاسم والرقم («${duplicateSession.title}»). غيّر اسم الدورة الحضورية أو رقم المجلس.`
+      );
+      return;
+    }
+
     setLoading(true);
     try {
       const res = await fetch("/api/admin/attendance/sessions", {
@@ -244,7 +258,7 @@ const [transcriptText, setTranscriptText] = useState("");
           courseId: (courseId || courses[0]?.id || "").trim(),
           examId: examId.trim() || null,
           transcriptText: transcriptText.trim() || null,
-          title: [courseSeries.trim(), sessionNumber.trim() ? "المجلس " + sessionNumber.trim() : "", sessionDate].filter(Boolean).join(" — ") || title.trim(),
+          title: nextTitle,
           ...schedulePayload,
         }),
       });
