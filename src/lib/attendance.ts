@@ -156,7 +156,7 @@ export async function getExamAttendanceTimer(examId: string): Promise<Attendance
       select: { id: true, title: true, expiresAt: true, isOpen: true },
     }));
 
-  if (!session) return null;
+  if (!session || session.expiresAt.getUTCFullYear() >= 2099) return null;
 
   return {
     sessionId: session.id,

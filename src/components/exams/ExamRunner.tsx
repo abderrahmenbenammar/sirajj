@@ -41,6 +41,10 @@ interface SyncedAttendanceTimer extends AttendanceTimerInfo {
 
 function toSyncedTimer(info: AttendanceTimerInfo | null | undefined): SyncedAttendanceTimer | null {
   if (!info || !info.expiresAt) return null;
+  const expiresMs = Date.parse(info.expiresAt);
+  if (!Number.isFinite(expiresMs) || new Date(expiresMs).getUTCFullYear() >= 2099) {
+    return null;
+  }
   const serverMs = Date.parse(info.serverTime);
   const offsetMs = Number.isFinite(serverMs) ? serverMs - Date.now() : 0;
   return { ...info, offsetMs };
