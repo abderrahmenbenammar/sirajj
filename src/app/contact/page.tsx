@@ -76,14 +76,14 @@ export default function ContactPage() {
                 <Phone size={18} />
               </div>
               <h3 className="font-semibold text-gray-900 dark:text-white mb-1">{t("الهاتف", "Phone")}</h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400">+966 50 123 4567</p>
+              <a href="tel:+213542430359" dir="ltr" className="inline-block text-sm text-gray-500 dark:text-gray-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">+213542430359</a>
             </div>
             <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200/60 dark:border-gray-800/60 p-6">
               <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center text-emerald-600 dark:text-emerald-400 mb-3">
                 <MapPin size={18} />
               </div>
-              <h3 className="font-semibold text-gray-900 dark-text-white mb-1">{t("الموقع", "Location")}</h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400">{t("الرياض، المملكة العربية السعودية", "Riyadh, Saudi Arabia")}</p>
+              <h3 className="font-semibold text-gray-900 dark:text-white mb-1">{t("الموقع", "Location")}</h3>
+              <p className="text-sm text-gray-500 dark:text-gray-400">{t("الجزائر", "Algeria")}</p>
             </div>
 
             <Link
