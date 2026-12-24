@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { consumeApiRateLimit } from "@/lib/api-rate-limit";
-import { getMailer, resolveMailFrom } from "@/lib/auth-mail";
+import { getEmailBrandUrl, getMailer, resolveMailFrom } from "@/lib/auth-mail";
 import {
   buildAttemptReviewEmailHtml,
   buildPdfFilenames,
@@ -93,7 +93,7 @@ export async function POST(
       to: email,
       subject,
       text: textBody,
-      html: buildAttemptReviewEmailHtml(result.data),
+      html: buildAttemptReviewEmailHtml(result.data, getEmailBrandUrl()),
       attachments: [
         {
           filename: utf8Name,

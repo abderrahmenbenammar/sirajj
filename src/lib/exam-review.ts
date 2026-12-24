@@ -590,7 +590,14 @@ export function buildAttemptReviewHtml(
 </html>`;
 }
 
-export function buildAttemptReviewEmailHtml(data: AttemptReviewPayload): string {
+export function buildAttemptReviewEmailHtml(
+  data: AttemptReviewPayload,
+  brandUrl = "https://www.syraj.me"
+): string {
+  const cleanBrandUrl = (brandUrl || "https://www.syraj.me").trim().replace(/\/+$/, "");
+  const safeBrandUrl = escapeHtml(cleanBrandUrl);
+  const safeLogoUrl = escapeHtml(`${cleanBrandUrl}/siraj-logo.png`);
+  const safeHost = escapeHtml(cleanBrandUrl.replace(/^https?:\/\//i, ""));
   const councilDate = formatDisplayDate(data.council?.createdAt);
   const rowsHtml = data.review
     .map(
@@ -614,11 +621,29 @@ export function buildAttemptReviewEmailHtml(data: AttemptReviewPayload): string 
 
   return `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
-<head><meta charset="UTF-8" /></head>
+<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>تفاصيل إجابات الاختبار — منصة سراج التعليمية</title></head>
 <body style="margin:0;padding:20px;background-color:#030712;color:#f3f4f6;font-family:'Segoe UI',Tahoma,Arial,sans-serif;direction:rtl;text-align:right;">
   <div style="max-width:680px;margin:0 auto;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-bottom:18px;background:#111827;border:1px solid #1f2937;border-bottom:3px solid #10b981;border-radius:14px;overflow:hidden;">
+      <tr>
+        <td style="padding:14px 18px;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+            <tr>
+              <td width="50" valign="middle" align="center" style="width:50px;height:50px;background-color:#ffffff;border-radius:10px;padding:3px;">
+                <img src="${safeLogoUrl}" alt="منصة سراج التعليمية" width="44" height="44" style="display:block;width:44px;height:44px;object-fit:contain;border:0;" />
+              </td>
+              <td width="12" style="width:12px;font-size:0;line-height:0;">&nbsp;</td>
+              <td valign="middle" style="text-align:right;">
+                <div style="font-size:17px;font-weight:700;color:#ffffff;line-height:1.3;">منصة سراج التعليمية</div>
+                <div style="font-size:12px;color:#34d399;margin-top:2px;" dir="ltr">${safeHost}</div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
     <h1 style="margin:0 0 6px;font-size:20px;color:#ffffff;">تفاصيل إجابات الاختبار</h1>
-    <p style="margin:0 0 18px;font-size:13px;color:#34d399;">منصة سراج — تجد نسخة PDF الكاملة المطابقة لصفحة المنصة مرفقة بهذه الرسالة.</p>
+    <p style="margin:0 0 18px;font-size:13px;color:#34d399;">منصة سراج التعليمية — تجد نسخة PDF الكاملة المطابقة لصفحة المنصة مرفقة بهذه الرسالة.</p>
     <div style="background:#111827;border:1px solid #1f2937;border-radius:14px;padding:16px;margin-bottom:14px;">
       <div style="font-size:17px;font-weight:700;color:#ffffff;margin-bottom:8px;">${escapeHtml(data.examTitleAr)}</div>
       <div style="font-size:13px;color:#d1d5db;line-height:1.9;">
@@ -638,6 +663,11 @@ export function buildAttemptReviewEmailHtml(data: AttemptReviewPayload): string 
         : ""
     }
     ${rowsHtml}
+    <div style="margin-top:18px;padding-top:14px;border-top:1px solid #1f2937;text-align:right;font-size:12px;color:#9ca3af;line-height:1.6;">
+      <a href="${safeBrandUrl}" style="color:#34d399;text-decoration:none;font-weight:600;">منصة سراج التعليمية</a>
+      &nbsp;•&nbsp;
+      <span dir="ltr">${safeHost}</span>
+    </div>
   </div>
 </body>
 </html>`;
