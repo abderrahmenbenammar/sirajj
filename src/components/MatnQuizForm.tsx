@@ -7,6 +7,7 @@ import { ArrowLeft, CheckCircle2, GripVertical, ListChecks, Loader2, RotateCcw, 
 import { useLang } from "@/lib/lang-context";
 import { normalizeArabicText } from "@/lib/text-normalization";
 import type { GradeMatnResult } from "@/app/api/grade-matn/route";
+import VoiceRecitationControl from "@/components/matn/VoiceRecitationControl";
 
 export interface MatnQuizQuestion {
   question: string;
@@ -118,6 +119,7 @@ export default function MatnQuizForm({ title, questions }: MatnQuizFormProps) {
   const [result, setResult] = useState<GradeMatnResult | null>(null);
   const [isGrading, setIsGrading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isVoiceListening, setIsVoiceListening] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   // Synchronous double-submit guard: the `isGrading` state update is async, so
@@ -313,6 +315,7 @@ export default function MatnQuizForm({ title, questions }: MatnQuizFormProps) {
     setMcqChoice(null);
     setResult(null);
     setError(null);
+    setIsVoiceListening(false);
   };
 
   const primaryAction = (event?: SyntheticEvent) => {
@@ -332,6 +335,7 @@ export default function MatnQuizForm({ title, questions }: MatnQuizFormProps) {
     setMcqChoice(null);
     setResult(null);
     setError(null);
+    setIsVoiceListening(false);
     setIsGrading(false);
     setQuizState("active");
   };
@@ -447,12 +451,20 @@ export default function MatnQuizForm({ title, questions }: MatnQuizFormProps) {
 
             {activeType === "write" && (
               <>
-                <label
-                  htmlFor="matn-answer"
-                  className="mt-4 block text-base font-medium text-gray-700 dark:text-gray-300"
-                >
-                  {t("إجابتك", "Your answer")}
-                </label>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="matn-answer"
+                    className="text-base font-medium text-gray-700 dark:text-gray-300"
+                  >
+                    {t("إجابتك", "Your answer")}
+                  </label>
+                  <VoiceRecitationControl
+                    currentText={studentAnswer}
+                    disabled={isGrading || isGraded}
+                    onTranscript={setStudentAnswer}
+                    onListeningChange={setIsVoiceListening}
+                  />
+                </div>
                 <textarea
                   id="matn-answer"
                   ref={textareaRef}
@@ -460,9 +472,13 @@ export default function MatnQuizForm({ title, questions }: MatnQuizFormProps) {
                   onChange={(event) => setStudentAnswer(event.target.value)}
                   rows={5}
                   disabled={isGrading}
-                  readOnly={isGraded}
-                  placeholder={t("اكتب المتن هنا...", "Type the matn here...")}
-                  className="mt-2 w-full rounded-xl border border-gray-300 bg-gray-50 p-3 text-base leading-8 text-gray-900 placeholder:text-gray-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                  readOnly={isGraded || isVoiceListening}
+                  placeholder={t("اكتب المتن هنا أو اضغط على زر التسميع الصوتي...", "Type the matn here or tap Recite by voice...")}
+                  className={`mt-2 w-full rounded-xl border bg-gray-50 p-3 text-base leading-8 text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 disabled:opacity-60 dark:bg-gray-800 dark:text-gray-100 ${
+                    isVoiceListening
+                      ? "border-red-400 focus:border-red-500 focus:ring-red-500/20 dark:border-red-700"
+                      : "border-gray-300 focus:border-emerald-500 focus:ring-emerald-500/30 dark:border-gray-700"
+                  }`}
                 />
               </>
             )}
