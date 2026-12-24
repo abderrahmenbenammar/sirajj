@@ -1,5 +1,9 @@
 "use client";
-import { findDuplicateAttendanceSession } from "@/lib/attendance-session-key";
+import {
+  extractAttendanceIdentity,
+  extractDisplayCourseName,
+  findDuplicateAttendanceSession,
+} from "@/lib/attendance-session-key";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import AttendanceExamStudio from "@/components/admin/AttendanceExamStudio";
@@ -93,6 +97,7 @@ export default function AdminAttendancePage() {
   
   const [courseSeries, setCourseSeries] = useState("");
   const [sessionNumber, setSessionNumber] = useState("1");
+  const [sessionIndex, setSessionIndex] = useState<Array<{ id: string; title: string }>>([]);
   const [sessionDate, setSessionDate] = useState(() => new Date().toISOString().slice(0, 10));
   
   const [durationMinutes, setDurationMinutes] = useState(25);
@@ -210,6 +215,83 @@ const [transcriptText, setTranscriptText] = useState("");
       .catch(() => setQrDataUrl(""));
   }, [portalUrl]);
 
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const res = await fetch("/api/admin/attendance/sessions?index=1");
+        if (!res.ok) return;
+        const data = (await res.json()) as { items?: Array<{ id: string; title: string }> };
+        if (active && Array.isArray(data.items)) {
+          setSessionIndex(data.items);
+        }
+      } catch {
+        // Keep fallback list on transient network failure.
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [sessions]);
+
+  const allSessionRefs = useMemo(
+    () => (sessionIndex.length >= sessions.length ? sessionIndex : sessions),
+    [sessionIndex, sessions]
+  );
+
+  const existingCourseNames = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const s of allSessionRefs) {
+      const { courseKey } = extractAttendanceIdentity(s.title);
+      if (!courseKey || seen.has(courseKey)) continue;
+      const display = extractDisplayCourseName(s.title);
+      if (display) seen.set(courseKey, display);
+    }
+    return Array.from(seen.values());
+  }, [allSessionRefs]);
+
+  const councilAvailability = useMemo(() => {
+    const targetCourseKey = extractAttendanceIdentity(courseSeries).courseKey;
+    const usedSet = new Set<number>();
+
+    if (targetCourseKey) {
+      for (const s of allSessionRefs) {
+        const identity = extractAttendanceIdentity(s.title);
+        if (identity.courseKey !== targetCourseKey) continue;
+        const parsed = Number.parseInt(identity.councilNumber, 10);
+        if (Number.isInteger(parsed) && parsed > 0) {
+          usedSet.add(parsed);
+        }
+      }
+    }
+
+    const usedNumbers = Array.from(usedSet).sort((a, b) => a - b);
+    const maxUsed = usedNumbers.length > 0 ? usedNumbers[usedNumbers.length - 1] : 0;
+    const nextStart = maxUsed + 1;
+
+    const nextNumbers: string[] = [];
+    for (let n = nextStart; n < nextStart + 50; n += 1) {
+      nextNumbers.push(String(n));
+    }
+
+    const gapNumbers: string[] = [];
+    for (let n = 1; n < nextStart; n += 1) {
+      if (!usedSet.has(n)) gapNumbers.push(String(n));
+    }
+
+    return {
+      usedNumbers,
+      nextStart: String(nextStart),
+      nextNumbers,
+      gapNumbers,
+      allowedSet: new Set([...nextNumbers, ...gapNumbers]),
+    };
+  }, [allSessionRefs, courseSeries]);
+
+  const effectiveSessionNumber = councilAvailability.allowedSet.has(sessionNumber)
+    ? sessionNumber
+    : councilAvailability.nextStart;
+
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
     setMessage(null);
@@ -237,11 +319,15 @@ const [transcriptText, setTranscriptText] = useState("");
     }
 
     const nextTitle =
-      [courseSeries.trim(), sessionNumber.trim() ? "المجلس " + sessionNumber.trim() : "", sessionDate]
+      [
+        courseSeries.trim(),
+        effectiveSessionNumber.trim() ? "المجلس " + effectiveSessionNumber.trim() : "",
+        sessionDate,
+      ]
         .filter(Boolean)
         .join(" — ") || title.trim();
 
-    const duplicateSession = findDuplicateAttendanceSession(sessions, nextTitle);
+    const duplicateSession = findDuplicateAttendanceSession(allSessionRefs, nextTitle);
     if (duplicateSession) {
       setMessage(
         `لا يمكن إنشاء المجلس: يوجد مجلس محفوظ بالفعل بنفس الاسم والرقم («${duplicateSession.title}»). غيّر اسم الدورة الحضورية أو رقم المجلس.`
@@ -587,22 +673,49 @@ async function handleSaveTranscript() {
                 <input
                   type="text"
                   required
+                  list="attendance-course-series-list"
                   value={courseSeries}
                   onChange={(e) => setCourseSeries(e.target.value)}
                   placeholder="مثال: شرح كتاب التوحيد"
                   className="w-full rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-2.5 text-sm outline-none focus:border-emerald-400"
                 />
+                <datalist id="attendance-course-series-list">
+                  {existingCourseNames.map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
               </div>
               <div className="space-y-1">
                 <label className="block text-xs text-slate-400">2. رقم المجلس</label>
-                <input
-                  type="text"
+                <select
                   required
-                  value={sessionNumber}
+                  value={effectiveSessionNumber}
                   onChange={(e) => setSessionNumber(e.target.value)}
-                  placeholder="مثال: 1 أو الأول"
-                  className="w-full rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-2.5 text-sm outline-none focus:border-emerald-400"
-                />
+                  className="w-full rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-2.5 text-sm text-white outline-none focus:border-emerald-400 [color-scheme:dark] tabular-nums"
+                >
+                  {councilAvailability.nextNumbers.map((num) => (
+                    <option key={num} value={num}>
+                      {num}
+                    </option>
+                  ))}
+                  {councilAvailability.gapNumbers.length > 0 ? (
+                    <optgroup label="أرقام غير مستخدمة">
+                      {councilAvailability.gapNumbers.map((num) => (
+                        <option key={num} value={num}>
+                          {num}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null}
+                </select>
+                {councilAvailability.usedNumbers.length > 0 ? (
+                  <p className="text-[11px] text-slate-400">
+                    المنشأ مسبقًا:{" "}
+                    <span dir="ltr" className="font-mono text-emerald-300">
+                      {councilAvailability.usedNumbers.join(", ")}
+                    </span>
+                  </p>
+                ) : null}
               </div>
               <div className="space-y-1">
                 <label className="block text-xs text-slate-400">3. تاريخ المجلس</label>
@@ -868,7 +981,7 @@ async function handleSaveTranscript() {
           sessionTitle={selectedSession?.title}
           initialExamId={examId}
           defaultCourseName={courseSeries}
-          defaultCouncilNumber={sessionNumber}
+          defaultCouncilNumber={effectiveSessionNumber}
           onTranscriptChange={setTranscriptText}
           onSaveTranscript={handleSaveTranscript}
           onExamCreated={async (createdId: string, msg: string) => {

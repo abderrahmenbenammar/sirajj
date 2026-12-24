@@ -7,9 +7,18 @@ import { findDuplicateAttendanceSession } from "@/lib/attendance-session-key";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NO_EXPIRY_ISO = "2099-12-31T23:59:59.000Z";
 
-export async function GET() {
+export async function GET(request: Request) {
   const { response } = await requireAdmin();
   if (response) return response;
+
+  const url = new URL(request.url);
+  if (url.searchParams.get("index") === "1") {
+    const items = await prisma.attendanceSession.findMany({
+      orderBy: { createdAt: "desc" },
+      select: { id: true, title: true },
+    });
+    return NextResponse.json({ items });
+  }
 
   const sessions = await prisma.attendanceSession.findMany({
     orderBy: { createdAt: "desc" },

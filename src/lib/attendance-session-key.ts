@@ -91,3 +91,34 @@ export function findDuplicateAttendanceSession<T extends { id?: string; title: s
     ) ?? null
   );
 }
+
+export function extractDisplayCourseName(rawTitle: string): string {
+  const cleaned = rawTitle
+    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return "";
+
+  const segments = cleaned
+    .split(/\s*[—–|]\s*|\s+-\s+/)
+    .map((s) => s.trim())
+    .filter((s) => {
+      if (!s) return false;
+      const norm = normalizeArabicDigits(s);
+      if (isDateSegment(norm)) return false;
+      const normWord = normalizeArabicText(s);
+      if (parseCouncilNumberSegment(normWord) !== null) return false;
+      return true;
+    });
+
+  let name = segments.join(" — ").replace(/\s+/g, " ").trim();
+  if (name) {
+    const inlineMatch = name.match(
+      /^(.*?)\s*(?:المجلس|مجلس|الجلسة|الجلسه|جلسة|جلسه)\s*(?:رقم\s*)?[\d\u0660-\u0669\u06F0-\u06F9]+$/
+    );
+    if (inlineMatch && inlineMatch[1].trim()) {
+      name = inlineMatch[1].trim();
+    }
+  }
+  return name;
+}
