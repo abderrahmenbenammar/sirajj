@@ -95,7 +95,7 @@ export default function AdminAttendancePage() {
   const [sessionDate, setSessionDate] = useState(() => new Date().toISOString().slice(0, 10));
   
   const [durationMinutes, setDurationMinutes] = useState(25);
-  const [scheduleMode, setScheduleMode] = useState<"duration" | "datetime">("duration");
+  const [scheduleMode, setScheduleMode] = useState<"duration" | "datetime" | "never">("duration");
   const [scheduledEndAt, setScheduledEndAt] = useState(() => {
     const d = new Date(Date.now() + 25 * 60_000);
     const pad = (n: number) => String(n).padStart(2, "0");
@@ -214,8 +214,13 @@ const [transcriptText, setTranscriptText] = useState("");
     setMessage(null);
     setLatestCode(null);
 
-    let schedulePayload: { scheduleMode: "datetime"; expiresAt: string } | { scheduleMode: "duration"; durationMinutes: number };
-    if (scheduleMode === "datetime") {
+    let schedulePayload:
+      | { scheduleMode: "never" }
+      | { scheduleMode: "datetime"; expiresAt: string }
+      | { scheduleMode: "duration"; durationMinutes: number };
+    if (scheduleMode === "never") {
+      schedulePayload = { scheduleMode: "never" };
+    } else if (scheduleMode === "datetime") {
       const parsedEnd = parseLocalDateTime(scheduledEndAt);
       if (!parsedEnd || parsedEnd.getTime() <= Date.now() + 60_000) {
         setMessage("اختر تاريخ ووقت انتهاء صالحًا في المستقبل (دقيقة على الأقل).");
@@ -596,13 +601,13 @@ async function handleSaveTranscript() {
                 />
               </div>
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="block text-xs text-slate-400">4. مدة الجلسة المجدولة</label>
-                  <div className="inline-flex rounded-lg border border-slate-700 bg-[#0b1116] p-0.5 text-[11px]">
+                  <div className="inline-flex flex-wrap rounded-lg border border-slate-700 bg-[#0b1116] p-0.5 text-[11px]">
                     <button
                       type="button"
                       onClick={() => setScheduleMode("duration")}
-                      className={`rounded-md px-2 py-0.5 transition-colors ${scheduleMode === "duration" ? "bg-emerald-600 text-white" : "text-slate-400 hover:text-white"}`}
+                      className={`rounded-md px-2 py-0.5 whitespace-nowrap transition-colors ${scheduleMode === "duration" ? "bg-emerald-600 text-white" : "text-slate-400 hover:text-white"}`}
                     >
                       بالدقائق
                     </button>
@@ -617,9 +622,16 @@ async function handleSaveTranscript() {
                           setScheduledEndAt(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`);
                         }
                       }}
-                      className={`rounded-md px-2 py-0.5 transition-colors ${scheduleMode === "datetime" ? "bg-emerald-600 text-white" : "text-slate-400 hover:text-white"}`}
+                      className={`rounded-md px-2 py-0.5 whitespace-nowrap transition-colors ${scheduleMode === "datetime" ? "bg-emerald-600 text-white" : "text-slate-400 hover:text-white"}`}
                     >
                       وقت انتهاء
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setScheduleMode("never")}
+                      className={`rounded-md px-2 py-0.5 whitespace-nowrap transition-colors ${scheduleMode === "never" ? "bg-emerald-600 text-white" : "text-slate-400 hover:text-white"}`}
+                    >
+                      دون انتهاء صلاحية
                     </button>
                   </div>
                 </div>
@@ -645,6 +657,11 @@ async function handleSaveTranscript() {
                         </button>
                       ))}
                     </div>
+                  </div>
+                ) : scheduleMode === "never" ? (
+                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs leading-relaxed text-emerald-200">
+                    تبقى الجلسة مفتوحة لاستقبال الحضور دون انتهاء تلقائي حتى تضغط زر{" "}
+                    <span className="font-semibold text-white">«إغلاق»</span> يدويًا.
                   </div>
                 ) : (
                   <div className="space-y-1">
@@ -718,7 +735,8 @@ async function handleSaveTranscript() {
               <p className="text-sm text-slate-400">لا توجد جلسات حضور مسجلة بعد.</p>
             ) : (
               sessions.map((s) => {
-                const expired = nowMs > 0 && new Date(s.expiresAt).getTime() <= nowMs;
+                const noExpiry = new Date(s.expiresAt).getUTCFullYear() >= 2099;
+                const expired = !noExpiry && nowMs > 0 && new Date(s.expiresAt).getTime() <= nowMs;
                 return (
                   <div
                     key={s.id}
@@ -733,17 +751,26 @@ async function handleSaveTranscript() {
                             اختبار مرتبط
                           </span>
                         ) : null} •{" "}
-                        {s.isOpen && !expired ? "مفتوحة" : "مغلقة/منتهية"} • ينتهي:{" "}
-                        <span dir="ltr" className="font-mono text-slate-300">
-                          {new Date(s.expiresAt).toLocaleString("en-GB", {
-                            year: "numeric",
-                            month: "2-digit",
-                            day: "2-digit",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                            hourCycle: "h23",
-                          })}
-                        </span>
+                        {noExpiry ? (
+                          <>
+                            {s.isOpen ? "مفتوحة" : "مغلقة"} •{" "}
+                            <span className="text-emerald-300">دون انتهاء صلاحية</span>
+                          </>
+                        ) : (
+                          <>
+                            {s.isOpen && !expired ? "مفتوحة" : "مغلقة/منتهية"} • ينتهي:{" "}
+                            <span dir="ltr" className="font-mono text-slate-300">
+                              {new Date(s.expiresAt).toLocaleString("en-GB", {
+                                year: "numeric",
+                                month: "2-digit",
+                                day: "2-digit",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                                hourCycle: "h23",
+                              })}
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-2 text-xs">
@@ -761,13 +788,15 @@ async function handleSaveTranscript() {
                       >
                         تدوير الرمز
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleAction(s.id, "extend")}
-                        className="rounded-lg border border-sky-500/40 px-3 py-1.5 text-sky-300 hover:bg-sky-500/10"
-                      >
-                        +15 دقيقة
-                      </button>
+                      {!noExpiry ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleAction(s.id, "extend")}
+                          className="rounded-lg border border-sky-500/40 px-3 py-1.5 text-sky-300 hover:bg-sky-500/10"
+                        >
+                          +15 دقيقة
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         onClick={() => void handleAction(s.id, s.isOpen ? "close" : "open")}

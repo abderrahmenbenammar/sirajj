@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { generateAttendanceCode, hashAttendanceCode } from "@/lib/attendance";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NO_EXPIRY_ISO = "2099-12-31T23:59:59.000Z";
 
 export async function GET() {
   const { response } = await requireAdmin();
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
     examId?: string | null;
     transcriptText?: string | null;
     title?: string;
-    scheduleMode?: "duration" | "datetime";
+    scheduleMode?: "duration" | "datetime" | "never";
     durationMinutes?: number;
     expiresAt?: string | null;
   };
@@ -63,9 +64,12 @@ export async function POST(request: Request) {
   }
 
   let expiresAt: Date;
-  const wantsDateTime = body.scheduleMode === "datetime" || (body.expiresAt !== undefined && body.expiresAt !== null);
+  const wantsNever = body.scheduleMode === "never";
+  const wantsDateTime = !wantsNever && (body.scheduleMode === "datetime" || (body.expiresAt !== undefined && body.expiresAt !== null));
 
-  if (wantsDateTime) {
+  if (wantsNever) {
+    expiresAt = new Date(NO_EXPIRY_ISO);
+  } else if (wantsDateTime) {
     if (!body.expiresAt || typeof body.expiresAt !== "string") {
       return NextResponse.json({ error: "يرجى تحديد تاريخ ووقت انتهاء صحيح." }, { status: 400 });
     }

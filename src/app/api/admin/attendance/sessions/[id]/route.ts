@@ -103,9 +103,11 @@ export async function PATCH(request: Request, { params }: Context) {
     data.codeHash = hashAttendanceCode(rawCode);
     data.isOpen = true;
   } else if (body.action === "extend") {
-    const mins = Math.min(Math.max(Number(body.extraMinutes ?? body.extendMinutes ?? 15) || 15, 1), 180);
-    const base = Math.max(existing.expiresAt.getTime(), Date.now());
-    data.expiresAt = new Date(base + mins * 60_000);
+    if (existing.expiresAt.getUTCFullYear() < 2099) {
+      const mins = Math.min(Math.max(Number(body.extraMinutes ?? body.extendMinutes ?? 15) || 15, 1), 180);
+      const base = Math.max(existing.expiresAt.getTime(), Date.now());
+      data.expiresAt = new Date(base + mins * 60_000);
+    }
     data.isOpen = true;
   } else if (body.action === "save_transcript") {
     data.transcriptText = (body.transcriptText ?? "").trim() || null;
