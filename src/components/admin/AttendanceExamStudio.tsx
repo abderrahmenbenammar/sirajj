@@ -1,6 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  extractAttendanceIdentity,
+  extractDisplayCourseName,
+} from "@/lib/attendance-session-key";
 
 export type StudioOption = {
   id?: string;
@@ -40,26 +44,9 @@ type Props = {
   onSaveTranscript?: () => Promise<void> | void;
   defaultCourseName?: string;
   defaultCouncilNumber?: string;
+  sessionsList?: Array<{ id: string; title: string }>;
   onExamCreated?: (examId: string, message: string) => void;
 };
-
-function parseSessionTitleMeta(title?: string): { courseName: string; councilNum: string } {
-  const raw = (title ?? "").trim();
-  if (!raw) return { courseName: "", councilNum: "" };
-  const parts = raw.split(/\s*—\s*/).map((p) => p.trim()).filter(Boolean);
-  let councilNum = "";
-  const rest: string[] = [];
-  for (const part of parts) {
-    const match = part.match(/^المجلس\s+(.+)$/);
-    if (match && !councilNum) {
-      councilNum = match[1].trim();
-      continue;
-    }
-    if (/^\d{4}[-/]\d{2}[-/]\d{2}$/.test(part)) continue;
-    rest.push(part);
-  }
-  return { courseName: rest.join(" — "), councilNum };
-}
 
 function buildAttendancePrefix(courseName: string, councilNumber: string): string {
   const cleanCourse = courseName.trim();
@@ -129,6 +116,7 @@ export default function AttendanceExamStudio({
   initialExamId,
   defaultCourseName,
   defaultCouncilNumber,
+  sessionsList,
   onTranscriptChange,
   onSaveTranscript,
   onExamCreated,
@@ -145,20 +133,94 @@ export default function AttendanceExamStudio({
     Record<string, { course?: string; council?: string }>
   >({});
   const metaScope = sessionId ?? "__new__";
-  const parsedMeta = parseSessionTitleMeta(sessionTitle);
-  const effectiveCourseName =
-    metaOverrides[metaScope]?.course !== undefined
-      ? metaOverrides[metaScope].course
+
+  const courseGroups = useMemo(() => {
+    const map = new Map<
+      string,
+      { courseKey: string; label: string; councils: string[] }
+    >();
+    for (const s of sessionsList ?? []) {
+      const { courseKey, councilNumber } = extractAttendanceIdentity(s.title);
+      if (!courseKey) continue;
+      let group = map.get(courseKey);
+      if (!group) {
+        const label = extractDisplayCourseName(s.title) || courseKey;
+        group = { courseKey, label, councils: [] };
+        map.set(courseKey, group);
+      }
+      if (councilNumber && !group.councils.includes(councilNumber)) {
+        group.councils.push(councilNumber);
+      }
+    }
+    for (const group of map.values()) {
+      group.councils.sort((a, b) => {
+        const na = Number.parseInt(a, 10);
+        const nb = Number.parseInt(b, 10);
+        if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) {
+          return na - nb;
+        }
+        return a.localeCompare(b, "ar");
+      });
+    }
+    return Array.from(map.values());
+  }, [sessionsList]);
+
+  const parsedIdentity = sessionTitle
+    ? extractAttendanceIdentity(sessionTitle)
+    : { courseKey: "", councilNumber: "" };
+  const defaultCourseKey = defaultCourseName
+    ? extractAttendanceIdentity(defaultCourseName).courseKey
+    : "";
+  const currentOverride = metaOverrides[metaScope];
+
+  const matchedSessionGroup = parsedIdentity.courseKey
+    ? courseGroups.find((g) => g.courseKey === parsedIdentity.courseKey)
+    : undefined;
+  const matchedDefaultGroup = defaultCourseKey
+    ? courseGroups.find((g) => g.courseKey === defaultCourseKey)
+    : undefined;
+
+  const selectedCourseKey =
+    currentOverride?.course !== undefined
+      ? currentOverride.course
       : sessionId
-        ? parsedMeta.courseName
-        : (defaultCourseName ?? "");
-  const effectiveCouncilNumber =
-    metaOverrides[metaScope]?.council !== undefined
-      ? metaOverrides[metaScope].council
+        ? (matchedSessionGroup?.courseKey ?? "")
+        : (matchedDefaultGroup?.courseKey ?? "");
+
+  const selectedGroup = selectedCourseKey
+    ? courseGroups.find((g) => g.courseKey === selectedCourseKey)
+    : undefined;
+  const availableCouncils = selectedGroup?.councils ?? [];
+
+  const candidateCouncil =
+    currentOverride?.council !== undefined
+      ? currentOverride.council
       : sessionId
-        ? parsedMeta.councilNum
-        : (defaultCouncilNumber ?? "");
-  const attendancePrefix = buildAttendancePrefix(effectiveCourseName, effectiveCouncilNumber);
+        ? parsedIdentity.councilNumber
+        : defaultCouncilNumber && availableCouncils.includes(defaultCouncilNumber)
+          ? defaultCouncilNumber
+          : availableCouncils.length === 1
+            ? availableCouncils[0]
+            : "";
+
+  const effectiveCourseName = selectedGroup
+    ? selectedGroup.label
+    : sessionId && sessionTitle && currentOverride?.course === undefined
+      ? extractDisplayCourseName(sessionTitle)
+      : "";
+
+  const effectiveCouncilNumber = selectedGroup
+    ? availableCouncils.includes(candidateCouncil)
+      ? candidateCouncil
+      : ""
+    : sessionId && currentOverride?.course === undefined
+      ? parsedIdentity.councilNumber
+      : "";
+
+  const attendancePrefix = buildAttendancePrefix(
+    effectiveCourseName,
+    effectiveCouncilNumber
+  );
 
   const [examId, setExamId] = useState<string | null>(initialExamId ?? null);
   const [examData, setExamData] = useState<StudioExamData | null>(null);
@@ -459,34 +521,61 @@ export default function AttendanceExamStudio({
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="space-y-1 text-xs text-slate-300">
                 <span>اسم الدورة الحضورية</span>
-                <input
-                  type="text"
-                  value={effectiveCourseName}
-                  onChange={(e) =>
+                <select
+                  value={selectedCourseKey}
+                  disabled={courseGroups.length === 0}
+                  onChange={(e) => {
+                    const nextKey = e.target.value;
+                    const nextGroup = courseGroups.find((g) => g.courseKey === nextKey);
+                    const nextCouncil =
+                      nextGroup && nextGroup.councils.length === 1
+                        ? nextGroup.councils[0]
+                        : "";
                     setMetaOverrides((prev) => ({
                       ...prev,
-                      [metaScope]: { ...prev[metaScope], course: e.target.value },
-                    }))
-                  }
-                  placeholder="مثال: كتاب التوحيد"
-                  className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
-                />
+                      [metaScope]: { course: nextKey, council: nextCouncil },
+                    }));
+                  }}
+                  className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400 [color-scheme:dark] disabled:opacity-60"
+                >
+                  <option value="">
+                    {courseGroups.length === 0
+                      ? "لا توجد مجالس منشأة بعد"
+                      : "اختر الدورة الحضورية..."}
+                  </option>
+                  {courseGroups.map((group) => (
+                    <option key={group.courseKey} value={group.courseKey}>
+                      {group.label}
+                    </option>
+                  ))}
+                </select>
               </label>
               <label className="space-y-1 text-xs text-slate-300">
                 <span>رقم المجلس</span>
-                <input
-                  type="text"
-                  inputMode="numeric"
+                <select
                   value={effectiveCouncilNumber}
+                  disabled={!selectedCourseKey || availableCouncils.length === 0}
                   onChange={(e) =>
                     setMetaOverrides((prev) => ({
                       ...prev,
-                      [metaScope]: { ...prev[metaScope], council: e.target.value },
+                      [metaScope]: { course: selectedCourseKey, council: e.target.value },
                     }))
                   }
-                  placeholder="مثال: 1"
-                  className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400 tabular-nums"
-                />
+                  className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400 [color-scheme:dark] tabular-nums disabled:opacity-60"
+                >
+                  <option value="">
+                    {!selectedCourseKey
+                      ? "اختر الدورة أولًا..."
+                      : availableCouncils.length === 0
+                        ? "لا توجد مجالس مرقّمة"
+                        : "اختر رقم المجلس..."}
+                  </option>
+                  {availableCouncils.map((num) => (
+                    <option key={num} value={num}>
+                      المجلس {num}
+                    </option>
+                  ))}
+                </select>
               </label>
             </div>
             {attendancePrefix ? (
