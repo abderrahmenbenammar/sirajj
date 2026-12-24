@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { consumeApiRateLimit } from "@/lib/api-rate-limit";
-import { getMailer } from "@/lib/auth-mail";
+import { getMailer, resolveMailFrom } from "@/lib/auth-mail";
 import {
   buildAttemptReviewEmailHtml,
   buildPdfFilenames,
@@ -49,7 +49,7 @@ export async function POST(
       return NextResponse.json({ error: "يرجى إدخال بريد إلكتروني صحيح." }, { status: 400 });
     }
 
-    const from = process.env.SMTP_FROM;
+    const from = resolveMailFrom();
     if (
       !process.env.SMTP_HOST ||
       !process.env.SMTP_USER ||
@@ -84,6 +84,8 @@ export async function POST(
       `النتيجة: ${result.data.passed ? "ناجح" : "راسب"}`,
       "",
       "تجد ملف PDF الكامل المطابق لصفحة المنصة مرفقًا بهذه الرسالة.",
+      "",
+      "منصة سراج التعليمية — https://www.syraj.me",
     ].join("\n");
 
     await getMailer().sendMail({
