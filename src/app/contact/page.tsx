@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Mail, Phone, MapPin, Send, HelpCircle, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { RadialBorderInput, RadialBorderTextarea } from "@/components/ui/input";
+import SirajDialog, { useSirajMessage } from "@/components/ui/SirajDialog";
 
 export default function ContactPage() {
   const { t } = useLang();
@@ -15,6 +16,7 @@ export default function ContactPage() {
     message: "",
   });
   const [sending, setSending] = useState(false);
+  const { dialog, notify } = useSirajMessage();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,15 +29,17 @@ export default function ContactPage() {
       });
       if (!response.ok) {
         const body = await response.json().catch(() => null);
-        throw new Error(body && typeof body.error === "string" ? body.error : "send-failed");
+        throw new Error(
+          body && typeof body.error === "string" ? body.error : t("\u062a\u0639\u0630\u0631 \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0631\u0633\u0627\u0644\u0629. \u062d\u0627\u0648\u0644 \u0645\u0631\u0629 \u0623\u062e\u0631\u0649.", "Failed to send message. Please try again.")
+        );
       }
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { notify } = require("@/components/ui/SirajDialog").useSirajMessage
-        ?.() ?? { notify: () => {} };
       notify(t("تم إرسال رسالتك بنجاح", "Your message has been sent successfully"), "success");
-      setForm({ ...form, subject: "", message: "" });
+      setForm((current) => ({ ...current, subject: "", message: "" }));
     } catch (err) {
-      alert(err instanceof Error ? err.message : "send-failed");
+      notify(
+        err instanceof Error ? err.message : t("\u062a\u0639\u0630\u0631 \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0631\u0633\u0627\u0644\u0629. \u062d\u0627\u0648\u0644 \u0645\u0631\u0629 \u0623\u062e\u0631\u0649.", "Failed to send message. Please try again."),
+        "error"
+      );
     } finally {
       setSending(false);
     }
@@ -182,6 +186,7 @@ export default function ContactPage() {
           </div>
         </div>
       </div>
+      <SirajDialog {...dialog} />
     </div>
   );
 }
