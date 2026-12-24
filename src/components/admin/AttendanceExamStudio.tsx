@@ -38,8 +38,48 @@ type Props = {
   initialExamId?: string | null;
   onTranscriptChange?: (val: string) => void;
   onSaveTranscript?: () => Promise<void> | void;
+  defaultCourseName?: string;
+  defaultCouncilNumber?: string;
   onExamCreated?: (examId: string, message: string) => void;
 };
+
+function parseSessionTitleMeta(title?: string): { courseName: string; councilNum: string } {
+  const raw = (title ?? "").trim();
+  if (!raw) return { courseName: "", councilNum: "" };
+  const parts = raw.split(/\s*—\s*/).map((p) => p.trim()).filter(Boolean);
+  let councilNum = "";
+  const rest: string[] = [];
+  for (const part of parts) {
+    const match = part.match(/^المجلس\s+(.+)$/);
+    if (match && !councilNum) {
+      councilNum = match[1].trim();
+      continue;
+    }
+    if (/^\d{4}[-/]\d{2}[-/]\d{2}$/.test(part)) continue;
+    rest.push(part);
+  }
+  return { courseName: rest.join(" — "), councilNum };
+}
+
+function buildAttendancePrefix(courseName: string, councilNumber: string): string {
+  const cleanCourse = courseName.trim();
+  const cleanCouncil = councilNumber.trim();
+  const councilLabel = cleanCouncil
+    ? cleanCouncil.startsWith("المجلس")
+      ? cleanCouncil
+      : `المجلس ${cleanCouncil}`
+    : "";
+  return [cleanCourse, councilLabel].filter(Boolean).join(" — ");
+}
+
+function composeExamTitle(baseTitle: string, courseName: string, councilNumber: string): string {
+  const prefix = buildAttendancePrefix(courseName, councilNumber);
+  const cleanBase = baseTitle.trim();
+  if (!prefix) return cleanBase || "اختبار الحصة الحضورية";
+  if (!cleanBase) return `اختبار: ${prefix}`;
+  if (cleanBase.includes(prefix)) return cleanBase;
+  return `${prefix} | ${cleanBase}`;
+}
 
 function normalizeOptions(q: StudioQuestion): Array<{ label: string; isCorrect: boolean }> {
   if (Array.isArray(q.options) && q.options.length > 0) {
@@ -87,6 +127,8 @@ export default function AttendanceExamStudio({
   transcriptText,
   sessionTitle,
   initialExamId,
+  defaultCourseName,
+  defaultCouncilNumber,
   onTranscriptChange,
   onSaveTranscript,
   onExamCreated,
@@ -99,6 +141,24 @@ export default function AttendanceExamStudio({
   const [diacriticsMode, setDiacriticsMode] = useState<"none" | "light" | "full">("full");
   const [defaultPoints, setDefaultPoints] = useState(1);
   const [focusInstructions, setFocusInstructions] = useState("");
+  const [metaOverrides, setMetaOverrides] = useState<
+    Record<string, { course?: string; council?: string }>
+  >({});
+  const metaScope = sessionId ?? "__new__";
+  const parsedMeta = parseSessionTitleMeta(sessionTitle);
+  const effectiveCourseName =
+    metaOverrides[metaScope]?.course !== undefined
+      ? metaOverrides[metaScope].course
+      : sessionId
+        ? parsedMeta.courseName
+        : (defaultCourseName ?? "");
+  const effectiveCouncilNumber =
+    metaOverrides[metaScope]?.council !== undefined
+      ? metaOverrides[metaScope].council
+      : sessionId
+        ? parsedMeta.councilNum
+        : (defaultCouncilNumber ?? "");
+  const attendancePrefix = buildAttendancePrefix(effectiveCourseName, effectiveCouncilNumber);
 
   const [examId, setExamId] = useState<string | null>(initialExamId ?? null);
   const [examData, setExamData] = useState<StudioExamData | null>(null);
@@ -118,7 +178,7 @@ export default function AttendanceExamStudio({
     if (!targetId) return;
     setLoadingExam(true);
     try {
-      const res = await fetch("/api/admin/exams/" + encodeURIComponent(examId ?? ""));
+      const res = await fetch("/api/admin/exams/" + encodeURIComponent(targetId));
       if (!res.ok) return;
       const raw = await res.json();
       const normalized = normalizeExamPayload(
@@ -165,9 +225,11 @@ export default function AttendanceExamStudio({
 
     setGenerating(true);
     try {
-      const titleDefault = sessionTitle?.trim()
-        ? `اختبار: ${sessionTitle.trim()}`
-        : "اختبار الحصة الحضورية";
+      const titleDefault = attendancePrefix
+        ? `اختبار: ${attendancePrefix}`
+        : sessionTitle?.trim()
+          ? `اختبار: ${sessionTitle.trim()}`
+          : "اختبار الحصة الحضورية";
 
       // 1. إنشاء سجل الاختبار المستقل
       const createRes = await fetch("/api/admin/exams", {
@@ -223,7 +285,9 @@ export default function AttendanceExamStudio({
       }
 
       const generatedQuestions = Array.isArray(aiJson.questions) ? aiJson.questions : [];
-      const finalTitle = aiJson.suggestedTitleAr?.trim() || titleDefault;
+      const finalTitle = aiJson.suggestedTitleAr?.trim()
+        ? composeExamTitle(aiJson.suggestedTitleAr, effectiveCourseName, effectiveCouncilNumber)
+        : titleDefault;
 
       // 3. حفظ الأسئلة المولّدة في الاختبار إن أمكن
             if (generatedQuestions.length > 0) {
@@ -392,6 +456,45 @@ export default function AttendanceExamStudio({
 
         {studioOpen ? (
           <div className="p-5 space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="space-y-1 text-xs text-slate-300">
+                <span>اسم الدورة الحضورية</span>
+                <input
+                  type="text"
+                  value={effectiveCourseName}
+                  onChange={(e) =>
+                    setMetaOverrides((prev) => ({
+                      ...prev,
+                      [metaScope]: { ...prev[metaScope], course: e.target.value },
+                    }))
+                  }
+                  placeholder="مثال: كتاب التوحيد"
+                  className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
+                />
+              </label>
+              <label className="space-y-1 text-xs text-slate-300">
+                <span>رقم المجلس</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={effectiveCouncilNumber}
+                  onChange={(e) =>
+                    setMetaOverrides((prev) => ({
+                      ...prev,
+                      [metaScope]: { ...prev[metaScope], council: e.target.value },
+                    }))
+                  }
+                  placeholder="مثال: 1"
+                  className="w-full rounded-xl border border-slate-700 bg-[#111922] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400 tabular-nums"
+                />
+              </label>
+            </div>
+            {attendancePrefix ? (
+              <p className="text-[11px] text-emerald-300/90">
+                سيُضاف تلقائيًا إلى عنوان الاختبار:{" "}
+                <span className="font-semibold text-emerald-200">{attendancePrefix}</span>
+              </p>
+            ) : null}
                       <div className="space-y-2">
             <div className="flex flex min-w-0-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-emerald-300">تفريغ الحصة الحضورية</span>

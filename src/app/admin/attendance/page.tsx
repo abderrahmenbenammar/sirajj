@@ -853,6 +853,8 @@ async function handleSaveTranscript() {
           transcriptText={transcriptText}
           sessionTitle={selectedSession?.title}
           initialExamId={examId}
+          defaultCourseName={courseSeries}
+          defaultCouncilNumber={sessionNumber}
           onTranscriptChange={setTranscriptText}
           onSaveTranscript={handleSaveTranscript}
           onExamCreated={async (createdId: string, msg: string) => {
