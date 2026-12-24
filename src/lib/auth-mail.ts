@@ -109,7 +109,7 @@ export function buildSirajActionEmailHtml(params: {
                   </td>
                   <td valign="middle" style="text-align:right;">
                     <div style="font-size:18px;font-weight:700;color:#065f46;line-height:1.3;">${DEFAULT_SENDER_NAME}</div>
-                    <div style="font-size:12px;color:#6b7280;margin-top:2px;" dir="ltr">www.syraj.me</div>
+                    <div style="font-size:12px;color:#065f46;margin-top:2px;" dir="ltr"><a href="${safeBrandUrl}" target="_blank" rel="noopener noreferrer" style="color:#065f46;text-decoration:none;"><span style="color:#065f46;text-decoration:none;">${escapeHtml(brandUrl.replace(/^https?:\/\//i, ""))}</span></a></div>
                   </td>
                 </tr>
               </table>

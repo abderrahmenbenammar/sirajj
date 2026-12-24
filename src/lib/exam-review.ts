@@ -635,7 +635,7 @@ export function buildAttemptReviewEmailHtml(
               <td width="12" style="width:12px;font-size:0;line-height:0;">&nbsp;</td>
               <td valign="middle" style="text-align:right;">
                 <div style="font-size:17px;font-weight:700;color:#ffffff;line-height:1.3;">منصة سراج التعليمية</div>
-                <div style="font-size:12px;color:#34d399;margin-top:2px;" dir="ltr">${safeHost}</div>
+                <div style="font-size:12px;color:#34d399;margin-top:2px;" dir="ltr"><a href="${safeBrandUrl}" target="_blank" rel="noopener noreferrer" style="color:#34d399;text-decoration:none;"><span style="color:#34d399;text-decoration:none;">${safeHost}</span></a></div>
               </td>
             </tr>
           </table>
@@ -666,7 +666,7 @@ export function buildAttemptReviewEmailHtml(
     <div style="margin-top:18px;padding-top:14px;border-top:1px solid #1f2937;text-align:right;font-size:12px;color:#9ca3af;line-height:1.6;">
       <a href="${safeBrandUrl}" style="color:#34d399;text-decoration:none;font-weight:600;">منصة سراج التعليمية</a>
       &nbsp;•&nbsp;
-      <span dir="ltr">${safeHost}</span>
+      <a href="${safeBrandUrl}" target="_blank" rel="noopener noreferrer" style="color:#9ca3af;text-decoration:none;"><span dir="ltr" style="color:#9ca3af;text-decoration:none;">${safeHost}</span></a>
     </div>
   </div>
 </body>
