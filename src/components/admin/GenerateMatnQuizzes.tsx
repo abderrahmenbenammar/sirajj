@@ -21,13 +21,14 @@ type DraftQuestion = {
   optionsText: string;
 };
 
-const COUNT_OPTIONS = [4, 6, 8, 12, 16];
+const COUNT_OPTIONS = [4, 5, 6, 8, 12, 16];
 const MIN_TEXT_LENGTH = 50;
 const TYPE_OPTIONS: { value: MatnQuizType; ar: string; en: string }[] = [
   { value: "write", ar: "كتابة حرة", en: "Free writing" },
   { value: "reorder", ar: "ترتيب الكلمات", en: "Word reorder" },
   { value: "fill_blank", ar: "إكمال الفراغات", en: "Fill in the blanks" },
   { value: "mcq", ar: "اختيار من متعدد", en: "Multiple choice" },
+  { value: "voice", ar: "جواب صوتي", en: "Voice answer" },
 ];
 
 type Mode = "generate" | "save" | null;
@@ -54,7 +55,7 @@ export default function GenerateMatnQuizzes({ matnId, initialText }: { matnId: s
 
   const generate = () => {
     if (generatingRef.current) return;
-    if (fullText.trim().length < MIN_TEXT_LENGTH || selectedTypes.length === 0 || isPending) return;
+    if (fullText.trim().length < MIN_TEXT_LENGTH || selectedTypes.length === 0 || count < selectedTypes.length || isPending) return;
     generatingRef.current = true;
     setMode("generate");
     startTransition(async () => {
@@ -216,7 +217,7 @@ export default function GenerateMatnQuizzes({ matnId, initialText }: { matnId: s
               />
               {t("تحديد جميع الأنواع", "Select all types")}
             </label>
-            <div className="grid gap-2 sm:grid min-w-0-cols-2">
+            <div className="grid gap-2 sm:grid-cols-2">
               {TYPE_OPTIONS.map((option) => (
                 <label
                   key={option.value}
@@ -263,6 +264,14 @@ export default function GenerateMatnQuizzes({ matnId, initialText }: { matnId: s
               ))}
             </select>
           </div>
+          {selectedTypes.length > 0 && count < selectedTypes.length && (
+            <p className="mt-2 text-sm text-amber-700 dark:text-amber-400">
+              {t(
+                `عدد الأسئلة (${count}) أقل من عدد الأنواع المحددة (${selectedTypes.length}). ارفع العدد أو قلّل الأنواع.`,
+                `Question count (${count}) is less than selected types (${selectedTypes.length}). Increase the count or reduce types.`,
+              )}
+            </p>
+          )}
 
           {mode === "generate" && isPending && (
             <div
@@ -312,10 +321,11 @@ export default function GenerateMatnQuizzes({ matnId, initialText }: { matnId: s
                         onChange={(event) => changeType(draft, event.target.value as MatnQuizType)}
                         className="admin-input w-auto py-1 text-sm"
                       >
-                        <option value="write">{t("كتابة حرية", "Free writing")}</option>
+                        <option value="write">{t("كتابة حرة", "Free writing")}</option>
                         <option value="reorder">{t("ترتيب الكلمات", "Word reorder")}</option>
                         <option value="fill_blank">{t("كلمات ناقصة", "Fill in the blanks")}</option>
                         <option value="mcq">{t("اختيار من متعدد", "Multiple choice")}</option>
+                        <option value="voice">{t("جواب صوتي", "Voice answer")}</option>
                       </select>
                       <button
                         type="button"
@@ -367,11 +377,11 @@ export default function GenerateMatnQuizzes({ matnId, initialText }: { matnId: s
             </div>
           )}
 
-          <div className="mt-3 flex flex min-w-0-wrap gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
               onClick={generate}
-              disabled={isPending || fullText.trim().length < MIN_TEXT_LENGTH || selectedTypes.length === 0}
+              disabled={isPending || fullText.trim().length < MIN_TEXT_LENGTH || selectedTypes.length === 0 || count < selectedTypes.length}
               className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {mode === "generate" && isPending ? (

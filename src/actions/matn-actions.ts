@@ -19,7 +19,7 @@ const matnSchema = z.object({
   description: z.string().trim().max(20000, "نص المتن طويل جدًا").optional(),
 });
 
-const questionTypes = ["write", "reorder", "fill_blank", "mcq"] as const;
+const questionTypes = ["write", "reorder", "fill_blank", "mcq", "voice"] as const;
 export type MatnQuizType = (typeof questionTypes)[number];
 
 // Optional per-type payload: e.g. the 4 choices of an "mcq" question.

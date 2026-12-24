@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, SyntheticEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, CheckCircle2, GripVertical, ListChecks, Loader2, RotateCcw, Sparkles, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, GripVertical, ListChecks, Loader2, Mic, RotateCcw, Sparkles, XCircle } from "lucide-react";
 import { useLang } from "@/lib/lang-context";
 import { normalizeArabicText } from "@/lib/text-normalization";
 import type { GradeMatnResult } from "@/app/api/grade-matn/route";
 import VoiceRecitationControl from "@/components/matn/VoiceRecitationControl";
+import HoldToReciteControl from "@/components/matn/HoldToReciteControl";
 
 export interface MatnQuizQuestion {
   question: string;
@@ -16,9 +17,9 @@ export interface MatnQuizQuestion {
   options?: unknown;
 }
 
-type QuestionType = "write" | "reorder" | "fill_blank" | "mcq";
+type QuestionType = "write" | "reorder" | "fill_blank" | "mcq" | "voice";
 
-const QUESTION_TYPES: readonly string[] = ["write", "reorder", "fill_blank", "mcq"];
+const QUESTION_TYPES: readonly string[] = ["write", "reorder", "fill_blank", "mcq", "voice"];
 const OPTION_LETTERS = ["أ", "ب", "ج", "د", "هـ", "و", "ز", "ح"];
 const MAX_BLANKS = 3;
 
@@ -232,7 +233,7 @@ export default function MatnQuizForm({ title, questions }: MatnQuizFormProps) {
 
   const checkAnswer = () => {
     const text = getSubmittedText();
-    if (text.length === 0 || isGrading || isGraded || gradingRef.current) return;
+    if (text.length === 0 || isGrading || isGraded || isVoiceListening || gradingRef.current) return;
 
     // Instant client-side verification for the structured types: an exact
     // match (after Arabic normalization) is a guaranteed 100 with zero
@@ -440,9 +441,17 @@ export default function MatnQuizForm({ title, questions }: MatnQuizFormProps) {
                 {currentIndex + 1}
               </span>
               <div className="min-w-0">
-                <p className="text-base font-medium text-emerald-700 dark:text-emerald-300">
-                  {t("السؤال", "Question")}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-base font-medium text-emerald-700 dark:text-emerald-300">
+                    {t("السؤال", "Question")}
+                  </p>
+                  {activeType === "voice" && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      <Mic size={12} className="shrink-0" />
+                      {t("جواب صوتي", "Voice answer")}
+                    </span>
+                  )}
+                </div>
                 <p className="mt-1 text-lg font-medium leading-7 text-gray-900 dark:text-white">
                   {current.question}
                 </p>
@@ -481,6 +490,15 @@ export default function MatnQuizForm({ title, questions }: MatnQuizFormProps) {
                   }`}
                 />
               </>
+            )}
+
+            {activeType === "voice" && (
+              <HoldToReciteControl
+                currentText={studentAnswer}
+                disabled={isGrading || isGraded}
+                onTranscript={setStudentAnswer}
+                onListeningChange={setIsVoiceListening}
+              />
             )}
 
             {activeType === "reorder" && (
@@ -684,7 +702,7 @@ export default function MatnQuizForm({ title, questions }: MatnQuizFormProps) {
             <button
               type="button"
               onClick={primaryAction}
-              disabled={isGrading || (!isGraded && !canSubmit)}
+              disabled={isGrading || (!isGraded && (!canSubmit || isVoiceListening))}
               className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-base font-medium text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isGrading ? (

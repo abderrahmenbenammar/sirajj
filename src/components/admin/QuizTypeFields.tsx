@@ -8,6 +8,7 @@ export const MATN_QUIZ_TYPES: readonly MatnQuizType[] = [
   "reorder",
   "fill_blank",
   "mcq",
+  "voice",
 ];
 
 export function isMatnQuizType(value: unknown): value is MatnQuizType {
@@ -67,10 +68,11 @@ export default function QuizTypeFields({
         onChange={(event) => onTypeChange(event.target.value as MatnQuizType)}
         className="admin-input"
       >
-        <option value="write">{t("كتابة حرية (إجابة نصية)", "Free writing (text answer)")}</option>
+        <option value="write">{t("كتابة حرة (إجابة نصية)", "Free writing (text answer)")}</option>
         <option value="reorder">{t("رتّب الكلمات", "Reorder the words")}</option>
         <option value="fill_blank">{t("كلمات ناقصة", "Fill in the blanks")}</option>
         <option value="mcq">{t("اختيار من متعدد", "Multiple choice")}</option>
+        <option value="voice">{t("جواب صوتي", "Voice answer")}</option>
       </select>
 
       {type === "mcq" && (
@@ -117,6 +119,15 @@ export default function QuizTypeFields({
           {t(
             "ستُحذف كلمات مفتاحية من النص تلقائيًا ليكملها الطالب.",
             "Key words will be automatically removed from the text for students to complete.",
+          )}
+        </p>
+      )}
+
+      {type === "voice" && (
+        <p className="mt-1 text-sm leading-5 text-gray-500 dark:text-gray-400">
+          {t(
+            "سيظهر زر ميكروفون للطالب يضغط عليه مطولًا للتسميع، ويرفع إصبعه عند الانتهاء.",
+            "Students see a microphone button they press and hold to recite, releasing when finished.",
           )}
         </p>
       )}

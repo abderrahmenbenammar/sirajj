@@ -608,7 +608,7 @@ model MatnQuiz {
   matn          Matn     @relation(fields: [matnId], references: [id], onDelete: Cascade)
   question      String
   correctAnswer String   @map("correct_answer") @db.Text
-  // Question type discriminator: write | reorder | fill_blank | mcq.
+  // Question type discriminator: write | reorder | fill_blank | mcq | voice.
   type          String   @default("write")
   // Optional JSON payload per type (e.g. mcq option list as a string array).
   options       Json?    @db.JsonB
