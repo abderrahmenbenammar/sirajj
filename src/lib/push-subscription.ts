@@ -16,11 +16,31 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   return outputArray;
 }
 
-// Web Push subscription lifecycle: reports the current state and exposes
-// `enable()` which requests permission, registers the service worker,
-// subscribes with the VAPID public key and persists the subscription on
-// the server. Every failure degrades to an error message — the bell never
-// breaks.
+function keysMatch(existing: ArrayBuffer | null | undefined, target: Uint8Array): boolean {
+  if (!existing) return false;
+  const current = new Uint8Array(existing);
+  if (current.length !== target.length) return false;
+  for (let i = 0; i < current.length; i += 1) {
+    if (current[i] !== target[i]) return false;
+  }
+  return true;
+}
+
+async function resolveVapidPublicKey(): Promise<string | null> {
+  const fromEnv = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
+  if (fromEnv) return fromEnv;
+  try {
+    const res = await fetch("/api/notifications/status", { cache: "no-store" });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { vapidPublicKey?: unknown };
+    return typeof data.vapidPublicKey === "string" && data.vapidPublicKey.trim().length > 0
+      ? data.vapidPublicKey.trim()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export function usePushSubscription() {
   const { t } = useLang();
   const [status, setStatus] = useState<PushStatus>("loading");
@@ -32,6 +52,21 @@ export function usePushSubscription() {
     "serviceWorker" in navigator &&
     "PushManager" in window &&
     "Notification" in window;
+
+  const refresh = useCallback(async () => {
+    if (!supported) return;
+    try {
+      if (Notification.permission === "denied") {
+        setStatus("denied");
+        return;
+      }
+      const registration = await navigator.serviceWorker.getRegistration();
+      const subscription = await registration?.pushManager.getSubscription();
+      setStatus(subscription ? "subscribed" : "unsubscribed");
+    } catch {
+      setStatus("unsubscribed");
+    }
+  }, [supported]);
 
   useEffect(() => {
     if (!supported) return;
@@ -49,34 +84,49 @@ export function usePushSubscription() {
         if (active) setStatus("unsubscribed");
       }
     };
-    readState();
+    void readState();
     return () => {
       active = false;
     };
   }, [supported]);
 
-  const enable = useCallback(async () => {
-    if (!supported || registering) return;
+  const enable = useCallback(async (): Promise<boolean> => {
+    if (!supported || registering) return false;
     setRegistering(true);
     setError("");
     try {
       const permission = await Notification.requestPermission();
       if (permission !== "granted") {
         setStatus(permission === "denied" ? "denied" : "unsubscribed");
-        return;
+        return false;
       }
 
-      const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+      const vapidPublicKey = await resolveVapidPublicKey();
       if (!vapidPublicKey) {
-        setError(t("مفتاح VAPID غير مكوّن في الخادم", "VAPID key is not configured on the server"));
-        return;
+        setError(
+          t(
+            "مفتاح VAPID غير مضبوط في الخادم (أضفه في .env وVercel ثم أعد النشر).",
+            "VAPID key is not configured on the server (add it to .env and Vercel, then redeploy).",
+          ),
+        );
+        return false;
       }
 
-      const registration = await navigator.serviceWorker.register("/sw.js");
-      const subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
-      });
+      await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      const readyRegistration = await navigator.serviceWorker.ready;
+      const targetKey = urlBase64ToUint8Array(vapidPublicKey);
+
+      let subscription = await readyRegistration.pushManager.getSubscription();
+      if (subscription && !keysMatch(subscription.options?.applicationServerKey, targetKey)) {
+        await subscription.unsubscribe().catch(() => undefined);
+        subscription = null;
+      }
+      if (!subscription) {
+        subscription = await readyRegistration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: targetKey,
+        });
+      }
 
       const response = await fetch("/api/notifications/subscribe", {
         method: "POST",
@@ -84,21 +134,24 @@ export function usePushSubscription() {
         body: JSON.stringify(subscription.toJSON()),
       });
       if (!response.ok) {
-        // The server did not store it — undo the browser-side subscription
-        // so UI state and reality stay consistent.
         await subscription.unsubscribe().catch(() => undefined);
         throw new Error(`HTTP ${response.status}`);
       }
       setStatus("subscribed");
+      return true;
     } catch (err) {
       console.error("[push] failed to enable push notifications", err);
-      setError(t("تعذر تفعيل الإشعارات الفورية، حاول مجددًا", "Could not enable push notifications, try again"));
+      setError(
+        t(
+          "تعذر تفعيل الإشعارات الفورية، تأكد من صلاحية الإذن وحاول مجددًا.",
+          "Could not enable push notifications. Check permissions and try again.",
+        ),
+      );
+      return false;
     } finally {
       setRegistering(false);
     }
   }, [supported, registering, t]);
 
-  // Unsupported browsers report "unsupported" without a state transition
-  // (keeps setState out of the synchronous effect body).
-  return { status: supported ? status : "unsupported", registering, error, enable };
+  return { status: supported ? status : "unsupported", registering, error, enable, refresh };
 }

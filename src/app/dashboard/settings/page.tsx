@@ -4,11 +4,15 @@ import Link from "next/link";
 import { useLang } from "@/lib/lang-context";
 import { useTheme } from "@/lib/theme-context";
 import { useAuth } from "@/lib/auth-context";
-import { User, Globe, Moon, Shield, LogOut, Volume2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Capacitor, type PermissionState } from "@capacitor/core";
+import { PushNotifications } from "@capacitor/push-notifications";
+import { User, Globe, Moon, Shield, LogOut, Volume2, Bell, BellRing, Send, Play, Smartphone, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import SirajLoading from "@/components/ui/SirajLoading";
 import SirajDialog, { useSirajMessage } from "@/components/ui/SirajDialog";
-import { playNotificationSound, setNotificationSoundPreference } from "@/lib/notification-sound";
+import { installNotificationAudioUnlock, playNotificationSound, setNotificationSoundPreference } from "@/lib/notification-sound";
+import { usePushSubscription } from "@/lib/push-subscription";
+import { ensurePushPermission } from "@/lib/push-permissions";
 
 export default function SettingsPage() {
   const { t, lang, toggleLang } = useLang();
@@ -24,10 +28,68 @@ export default function SettingsPage() {
   const [newPw, setNewPw] = useState("");
   const [pwSaving, setPwSaving] = useState(false);
 
+  const push = usePushSubscription();
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [soundLoaded, setSoundLoaded] = useState(false);
   const [soundSaving, setSoundSaving] = useState(false);
   const [soundError, setSoundError] = useState("");
+  const [notifStatus, setNotifStatus] = useState<{
+    vapidConfigured: boolean;
+    fcmConfigured: boolean;
+    webSubscriptionCount: number;
+    nativeDeviceCount: number;
+  } | null>(null);
+  const [nativePermission, setNativePermission] = useState<PermissionState | null>(null);
+  const [nativeRequesting, setNativeRequesting] = useState(false);
+  const [testingSound, setTestingSound] = useState(false);
+  const [sendingTest, setSendingTest] = useState(false);
+  const [testFeedback, setTestFeedback] = useState<{ tone: "ok" | "warn" | "error"; text: string } | null>(null);
+
+  const refreshNotifStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/notifications/status", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      setNotifStatus({
+        vapidConfigured: Boolean(data.vapidConfigured),
+        fcmConfigured: Boolean(data.fcmConfigured),
+        webSubscriptionCount: Number(data.webSubscriptionCount ?? 0),
+        nativeDeviceCount: Number(data.nativeDeviceCount ?? 0),
+      });
+    } catch {
+      // Ignore transient status fetch failure.
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const cleanup = installNotificationAudioUnlock();
+    fetch("/api/notifications/status", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        setNotifStatus({
+          vapidConfigured: Boolean(data.vapidConfigured),
+          fcmConfigured: Boolean(data.fcmConfigured),
+          webSubscriptionCount: Number(data.webSubscriptionCount ?? 0),
+          nativeDeviceCount: Number(data.nativeDeviceCount ?? 0),
+        });
+      })
+      .catch(() => {
+        // Ignore transient status fetch failure.
+      });
+    if (Capacitor.isNativePlatform()) {
+      PushNotifications.checkPermissions()
+        .then((status) => {
+          if (active) setNativePermission(status.receive);
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      active = false;
+      cleanup();
+    };
+  }, []);
 
   // جلب تفضيل الصوت مباشرة من الخادم (الجلسات JWT تتقادم بعد التحديث)
   useEffect(() => {
@@ -87,12 +149,114 @@ export default function SettingsPage() {
       setNotificationSoundPreference(next);
       notify(t("تم الحفظ بنجاح", "Saved successfully"), "success");
       // معاينة فورية عند التفعيل (ضمن نقرة المستخدم — مسموح بالتشغيل)
-      if (next) void playNotificationSound();
+      if (next) void playNotificationSound({ force: true });
     } catch (e) {
       setSoundError(e instanceof Error && e.message !== "failed" ? e.message : t("تعذر حفظ الإعداد", "Could not save the setting"));
       notify(t("تعذر حفظ الإعداد", "Could not save the setting"), "error");
     } finally {
       setSoundSaving(false);
+    }
+  };
+
+  const handleEnableWebPush = async () => {
+    setTestFeedback(null);
+    const ok = await push.enable();
+    await refreshNotifStatus();
+    if (ok) {
+      setTestFeedback({
+        tone: "ok",
+        text: t("تم تفعيل إشعارات هذا الجهاز وربطه بحسابك.", "Push notifications enabled on this device."),
+      });
+    }
+  };
+
+  const handleEnableNative = async () => {
+    setNativeRequesting(true);
+    setTestFeedback(null);
+    try {
+      const state = await ensurePushPermission();
+      if (state !== null) setNativePermission(state);
+      if (state === "granted") {
+        await PushNotifications.register();
+        setTimeout(() => void refreshNotifStatus(), 1500);
+        setTestFeedback({
+          tone: "ok",
+          text: t("تم تفعيل إشعارات التطبيق. إن لم يصل الصوت المخصّص في الخلفية فحدّث نسخة APK.", "App notifications enabled. Rebuild APK if custom background sound is missing."),
+        });
+      }
+    } catch {
+      setTestFeedback({
+        tone: "error",
+        text: t("تعذر تفعيل إشعارات التطبيق.", "Failed to enable app notifications."),
+      });
+    } finally {
+      setNativeRequesting(false);
+    }
+  };
+
+  const handleTestSound = async () => {
+    setTestingSound(true);
+    setTestFeedback(null);
+    const result = await playNotificationSound({ force: true });
+    setTestingSound(false);
+    if (result.ok) {
+      setTestFeedback({
+        tone: "ok",
+        text: t("تم تشغيل نغمة التنبيه المخصّصة بنجاح.", "Custom notification sound played."),
+      });
+    } else if (result.reason === "blocked") {
+      setTestFeedback({
+        tone: "warn",
+        text: t("المتصفح منع التشغيل التلقائي — اضغط مرة أخرى أو ارفع صوت الوسائط.", "Playback blocked by browser — tap again or raise media volume."),
+      });
+    } else {
+      setTestFeedback({
+        tone: "error",
+        text: t("تعذر تشغيل ملف النغمة (/notification.mp3).", "Could not play /notification.mp3."),
+      });
+    }
+  };
+
+  const handleSendTestNotification = async () => {
+    setSendingTest(true);
+    setTestFeedback(null);
+    try {
+      const res = await fetch("/api/notifications/test", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "failed");
+      window.dispatchEvent(new Event("siraj:notification-received"));
+      void playNotificationSound();
+      await refreshNotifStatus();
+
+      const webOk = Number(data.webPush?.successCount ?? 0);
+      const webTotal = Number(data.webPush?.subscriptionCount ?? 0);
+      const fcmOk = Number(data.fcm?.successCount ?? 0);
+      const fcmTotal = Number(data.fcm?.tokenCount ?? 0);
+      const parts: string[] = [];
+      if (!data.webPush?.configured) {
+        parts.push(t("مفاتيح VAPID غير مضافة على الخادم", "VAPID keys missing on server"));
+      } else {
+        parts.push(t(`المتصفح/PWA: ${webOk}/${webTotal}`, `Web Push: ${webOk}/${webTotal}`));
+      }
+      if (!data.fcm?.configured) {
+        parts.push(t("مفاتيح Firebase غير مضافة على الخادم", "Firebase keys missing on server"));
+      } else {
+        parts.push(t(`تطبيق أندرويد: ${fcmOk}/${fcmTotal}`, `Android FCM: ${fcmOk}/${fcmTotal}`));
+      }
+      const deliveredAny = webOk > 0 || fcmOk > 0;
+      setTestFeedback({
+        tone: deliveredAny ? "ok" : "warn",
+        text: deliveredAny
+          ? t(`أُرسل الإشعار التجريبي (${parts.join(" · ")}).`, `Test sent (${parts.join(" · ")}).`)
+          : t(`حُفظ في الجرس فقط — لم يُسلَّم لشريط الهاتف (${parts.join(" · ")}). فعّل إشعارات هذا الجهاز أولًا.`, `Saved in bell only — not delivered to device tray (${parts.join(" · ")}). Enable device notifications first.`),
+      });
+    } catch {
+      setTestFeedback({
+        tone: "error",
+        text: t("تعذر إرسال الإشعار التجريبي.", "Could not send test notification."),
+      });
+    } finally {
+      setSendingTest(false);
     }
   };
 
@@ -210,40 +374,163 @@ export default function SettingsPage() {
       icon: <Volume2 size={18} />,
       title: t("التنبيهات", "Notifications"),
       content: (
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <p className="text-sm font-medium text-gray-900 dark:text-white">
-              {t("نغمة التنبيهات المخصصة", "Custom notification sound")}
-            </p>
-            <p className="text-base text-gray-500 dark:text-gray-400 mt-0.5">
-              {t("تشغيل نغمة عند وصول إشعارات جديدة", "Play a sound when new notifications arrive")}
-            </p>
-            {soundError && (
-              <p className="text-base text-red-600 dark:text-red-400 mt-1">{soundError}</p>
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium text-gray-900 dark:text-white">
+                {t("إشعارات هذا الجهاز (شريط الهاتف)", "Device push notifications")}
+              </p>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                {push.status === "subscribed"
+                  ? t("مفعّلة على هذا المتصفح", "Enabled on this browser")
+                  : push.status === "denied"
+                    ? t("مرفوضة من إعدادات المتصفح — فعّلها من أيقونة القفل بجانب الرابط", "Blocked in browser settings — allow it from site settings")
+                    : push.status === "unsupported"
+                      ? t("هذا المتصفح لا يدعم إشعارات الويب (على iPhone ثبّت الموقع على الشاشة الرئيسية)", "This browser does not support Web Push (on iPhone add to Home Screen)")
+                      : t("غير مفعّلة بعد على هذا الجهاز", "Not enabled on this device yet")}
+              </p>
+              {notifStatus && (
+                <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                  {t(
+                    `الأجهزة المرتبطة بحسابك: ${notifStatus.webSubscriptionCount} متصفح/PWA · ${notifStatus.nativeDeviceCount} تطبيق أندرويد`,
+                    `Linked devices: ${notifStatus.webSubscriptionCount} browser/PWA · ${notifStatus.nativeDeviceCount} Android app`,
+                  )}
+                </p>
+              )}
+              {notifStatus && !notifStatus.vapidConfigured && (
+                <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
+                  {t("تنبيه: مفاتيح VAPID غير مضافة على الخادم بعد.", "Warning: VAPID keys are not configured on this server yet.")}
+                </p>
+              )}
+              {push.error && (
+                <p className="text-xs text-red-600 dark:text-red-400 mt-1">{push.error}</p>
+              )}
+            </div>
+
+            {push.status !== "unsupported" && push.status !== "loading" && push.status !== "denied" && (
+              <button
+                type="button"
+                onClick={() => void handleEnableWebPush()}
+                disabled={push.registering}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors disabled:opacity-60 ${
+                  push.status === "subscribed"
+                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                    : "bg-emerald-700 hover:bg-emerald-800 text-white"
+                }`}
+              >
+                {push.registering ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : push.status === "subscribed" ? (
+                  <BellRing size={16} />
+                ) : (
+                  <Bell size={16} />
+                )}
+                {push.registering
+                  ? t("جارٍ التفعيل...", "Enabling...")
+                  : push.status === "subscribed"
+                    ? t("إعادة مزامنة الجهاز", "Re-sync device")
+                    : t("تفعيل إشعارات الجهاز", "Enable notifications")}
+              </button>
             )}
           </div>
-          {!soundLoaded ? (
-            <span className="text-base text-gray-400 dark:text-gray-500 whitespace-nowrap">
-              {t("جارٍ التحميل...", "Loading...")}
-            </span>
-          ) : (
+
+          {nativePermission !== null && nativePermission !== "granted" && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-3 dark:border-amber-900/60 dark:bg-amber-950/30">
+              <p className="text-sm text-amber-800 dark:text-amber-300">
+                {nativePermission === "denied"
+                  ? t("إذن إشعارات التطبيق مرفوض — فعّله من إعدادات أندرويد.", "App notification permission denied — allow it in Android settings.")
+                  : t("إذن إشعارات تطبيق أندرويد غير مفعّل بعد.", "Android app notification permission is not enabled yet.")}
+              </p>
+              <button
+                type="button"
+                onClick={() => void handleEnableNative()}
+                disabled={nativeRequesting}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-60"
+              >
+                <Smartphone size={15} />
+                {nativeRequesting ? t("جارٍ التفعيل...", "Enabling...") : t("تفعيل إشعارات التطبيق", "Enable app alerts")}
+              </button>
+            </div>
+          )}
+
+          <div className="border-t border-gray-100 pt-4 dark:border-gray-800 flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium text-gray-900 dark:text-white">
+                {t("نغمة التنبيهات المخصصة", "Custom notification sound")}
+              </p>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                {t(
+                  "تعمل فورًا داخل المنصة، وفي تطبيق أندرويد بعد تثبيت النسخة المحدّثة؛ أما المتصفح المغلق فيستخدم نغمة النظام.",
+                  "Plays immediately inside the app, and in background after rebuilding Android APK; closed browsers use system sound.",
+                )}
+              </p>
+              {soundError && (
+                <p className="text-sm text-red-600 dark:text-red-400 mt-1">{soundError}</p>
+              )}
+            </div>
+            {!soundLoaded ? (
+              <span className="text-sm text-gray-400 dark:text-gray-500 whitespace-nowrap">
+                {t("جارٍ التحميل...", "Loading...")}
+              </span>
+            ) : (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={soundEnabled}
+                aria-label={t("نغمة التنبيهات المخصصة", "Custom notification sound")}
+                onClick={() => void handleToggleSound()}
+                disabled={soundSaving}
+                className={`relative w-12 h-6 shrink-0 rounded-full transition-colors duration-200 disabled:opacity-60 ${
+                  soundEnabled ? "bg-emerald-600" : "bg-gray-300 dark:bg-gray-600"
+                }`}
+              >
+                <div
+                  className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform duration-200 ${
+                    soundEnabled ? "start-6.5 translate-x-0" : "start-0.5"
+                  }`}
+                />
+              </button>
+            )}
+          </div>
+
+          <div className="border-t border-gray-100 pt-4 dark:border-gray-800 flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              role="switch"
-              aria-checked={soundEnabled}
-              aria-label={t("نغمة التنبيهات المخصصة", "Custom notification sound")}
-              onClick={() => void handleToggleSound()}
-              disabled={soundSaving}
-              className={`relative w-12 h-6 shrink-0 rounded-full transition-colors duration-200 disabled:opacity-60 ${
-                soundEnabled ? "bg-emerald-600" : "bg-gray-300 dark:bg-gray-600"
+              onClick={() => void handleTestSound()}
+              disabled={testingSound}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-gray-50 px-4 py-2 text-sm font-medium text-gray-800 transition-colors hover:bg-gray-100 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+            >
+              {testingSound ? <Loader2 size={15} className="animate-spin" /> : <Play size={15} />}
+              {t("تجربة النغمة", "Test sound")}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSendTestNotification()}
+              disabled={sendingTest}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+            >
+              {sendingTest ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
+              {sendingTest ? t("جارٍ الإرسال...", "Sending...") : t("إرسال إشعار تجريبي", "Send test notification")}
+            </button>
+          </div>
+
+          {testFeedback && (
+            <p
+              className={`flex items-start gap-2 rounded-xl px-3.5 py-2.5 text-sm ${
+                testFeedback.tone === "ok"
+                  ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                  : testFeedback.tone === "warn"
+                    ? "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                    : "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300"
               }`}
             >
-              <div
-                className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform duration-200 ${
-                  soundEnabled ? "start-6.5 translate-x-0" : "start-0.5"
-                }`}
-              />
-            </button>
+              {testFeedback.tone === "ok" ? (
+                <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
+              ) : (
+                <AlertCircle size={16} className="mt-0.5 shrink-0" />
+              )}
+              <span>{testFeedback.text}</span>
+            </p>
           )}
         </div>
       ),

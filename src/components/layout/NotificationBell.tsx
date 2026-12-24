@@ -7,7 +7,7 @@ import { Bell, CheckCheck, Smartphone } from "lucide-react";
 import { useLang } from "@/lib/lang-context";
 import { latinDigitsLocale } from "@/lib/format";
 import { usePushSubscription } from "@/lib/push-subscription";
-import { playNotificationSound } from "@/lib/notification-sound";
+import { installNotificationAudioUnlock, playNotificationSound } from "@/lib/notification-sound";
 import { ensurePushPermission } from "@/lib/push-permissions";
 
 interface NotificationItem {
@@ -76,10 +76,30 @@ export default function NotificationBell() {
       }
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
+    const cleanupUnlock = installNotificationAudioUnlock();
+    const onSwMessage = (event: MessageEvent) => {
+      const msg = event.data as { type?: string } | null;
+      if (msg?.type === "SIRAJ_PUSH_RECEIVED") {
+        void playNotificationSound();
+        void runFetch(false);
+      }
+    };
+    const onInstantRefresh = () => {
+      void runFetch(false);
+    };
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener("message", onSwMessage);
+    }
+    window.addEventListener("siraj:notification-received", onInstantRefresh);
     return () => {
       active = false;
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.removeEventListener("message", onSwMessage);
+      }
+      window.removeEventListener("siraj:notification-received", onInstantRefresh);
+      cleanupUnlock();
     };
   }, []);
 

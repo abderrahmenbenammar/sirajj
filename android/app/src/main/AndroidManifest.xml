@@ -40,7 +40,7 @@
              (id="siraj_default_channel", importance MAX, default sound + vibrate). -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="siraj_default_channel" />
+            android:value="siraj_custom_v2" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@mipmap/ic_launcher" />

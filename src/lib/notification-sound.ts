@@ -1,14 +1,69 @@
 "use client";
 
-// Custom notification sound (/notification.mp3) gated by the per-user
-// `notificationSoundEnabled` preference. The value is cached in-memory so
-// every notification poll does not hit the API; the settings toggle refreshes
-// it optimistically through setNotificationSoundPreference().
-
 let cachedEnabled: boolean | null = null;
+let sharedAudio: HTMLAudioElement | null = null;
+let unlockAttempted = false;
+let unlockListenersAttached = false;
+
+export type PlaySoundResult =
+  | { ok: true }
+  | { ok: false; reason: "disabled" | "blocked" | "error" };
 
 export function setNotificationSoundPreference(enabled: boolean): void {
   cachedEnabled = enabled;
+}
+
+function getSharedAudio(): HTMLAudioElement | null {
+  if (typeof window === "undefined") return null;
+  if (!sharedAudio) {
+    sharedAudio = new Audio("/notification.mp3");
+    sharedAudio.preload = "auto";
+    sharedAudio.volume = 0.85;
+  }
+  return sharedAudio;
+}
+
+// Unlocks audio playback on the first user gesture so background polling or
+// Service Worker messages can play /notification.mp3 without autoplay blocks.
+export function installNotificationAudioUnlock(): () => void {
+  if (typeof window === "undefined" || unlockListenersAttached) return () => {};
+  unlockListenersAttached = true;
+
+  const tryUnlock = () => {
+    if (unlockAttempted) return;
+    const audio = getSharedAudio();
+    if (!audio) return;
+    unlockAttempted = true;
+    const prevMuted = audio.muted;
+    audio.muted = true;
+    audio.currentTime = 0;
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.then === "function") {
+      playPromise
+        .then(() => {
+          audio.pause();
+          audio.currentTime = 0;
+          audio.muted = prevMuted;
+        })
+        .catch(() => {
+          audio.muted = prevMuted;
+          unlockAttempted = false;
+        });
+    } else {
+      audio.muted = prevMuted;
+    }
+    detach();
+  };
+
+  const detach = () => {
+    window.removeEventListener("pointerdown", tryUnlock);
+    window.removeEventListener("keydown", tryUnlock);
+    unlockListenersAttached = false;
+  };
+
+  window.addEventListener("pointerdown", tryUnlock, { passive: true });
+  window.addEventListener("keydown", tryUnlock, { passive: true });
+  return detach;
 }
 
 async function isSoundEnabled(): Promise<boolean> {
@@ -24,20 +79,28 @@ async function isSoundEnabled(): Promise<boolean> {
       }
     }
   } catch {
-    // الشبكة غير متاحة — نعتمد على القيمة الافتراضية (مفعّل)
+    // Default to enabled when preference cannot be fetched.
   }
   return cachedEnabled ?? true;
 }
 
-// Plays the custom sound only when the preference allows it. Never throws:
-// autoplay restrictions or decode failures must not break the caller.
-export async function playNotificationSound(): Promise<void> {
+export async function playNotificationSound(options?: { force?: boolean }): Promise<PlaySoundResult> {
   try {
-    if (!(await isSoundEnabled())) return;
-    const audio = new Audio("/notification.mp3");
-    audio.volume = 0.7;
+    if (!options?.force && !(await isSoundEnabled())) {
+      return { ok: false, reason: "disabled" };
+    }
+    const audio = getSharedAudio();
+    if (!audio) return { ok: false, reason: "error" };
+    audio.muted = false;
+    audio.volume = 0.85;
+    audio.currentTime = 0;
     await audio.play();
-  } catch {
-    // صامت: قيود التشغيل التلقائي أو فشل فك الترميز
+    return { ok: true };
+  } catch (error) {
+    const name = error instanceof Error ? error.name : "";
+    if (name === "NotAllowedError") {
+      return { ok: false, reason: "blocked" };
+    }
+    return { ok: false, reason: "error" };
   }
 }

@@ -147,7 +147,7 @@ export async function POST(request: Request, { params }: Context) {
             body: `سؤال جديد في درس: ${lesson.titleAr}`,
             url: link,
           });
-          void sendFcmToUsers(adminIds, {
+          await sendFcmToUsers(adminIds, {
             title: "سؤال جديد",
             body: `سؤال جديد في درس: ${lesson.titleAr}`,
             url: link,
@@ -175,7 +175,7 @@ export async function POST(request: Request, { params }: Context) {
           body: "تم الرد على سؤالك في منصة سراج",
           url: link,
         });
-        void sendFcmToUsers([recipientId], {
+        await sendFcmToUsers([recipientId], {
           title: "رد جديد",
           body: "تم الرد على سؤالك في منصة سراج",
           url: link,

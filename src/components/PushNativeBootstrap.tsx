@@ -9,13 +9,13 @@ import {
   type PushNotificationSchema,
   type PushNotificationToken,
 } from "@capacitor/push-notifications";
-import { LocalNotifications, type LocalNotificationSchema } from "@capacitor/local-notifications";
+import { LocalNotifications } from "@capacitor/local-notifications";
 import { useAuth } from "@/lib/auth-context";
 import { ensurePushPermission } from "@/lib/push-permissions";
 
 // Must match AndroidManifest's com.google.firebase.messaging.default_notification_channel_id
 // AND the channelId used by src/lib/fcm.ts.
-const CHANNEL_ID = "siraj_default_channel";
+const CHANNEL_ID = "siraj_custom_v2";
 
 // Module-level guard: listeners attach exactly once per app session.
 // (The component lives in the root layout and never unmounts; this also
@@ -38,6 +38,7 @@ async function attachListeners(router: ReturnType<typeof useRouter>): Promise<vo
       importance: 5,
       visibility: 1,
       vibration: true,
+      sound: "siraj_notification",
     });
   } catch (error) {
     console.error("[push-native] createChannel failed", error);
@@ -64,6 +65,7 @@ async function attachListeners(router: ReturnType<typeof useRouter>): Promise<vo
       "pushNotificationReceived",
       async (notification: PushNotificationSchema) => {
         console.info("[push-native] received in foreground:", notification.title);
+        window.dispatchEvent(new Event("siraj:notification-received"));
         // Android does NOT show FCM notification messages in the system tray
         // while the app is in the foreground — mirror the message as a local
         // notification on the same channel so the user still gets the status-bar
@@ -94,10 +96,10 @@ async function attachListeners(router: ReturnType<typeof useRouter>): Promise<vo
   // to the payload's relative URL.
   try {
     await LocalNotifications.addListener(
-      "localNotificationReceived",
-      (notification: LocalNotificationSchema) => {
+      "localNotificationActionPerformed",
+      (action) => {
         try {
-          const url = (notification.extra as { url?: unknown } | undefined)?.url;
+          const url = (action.notification?.extra as { url?: unknown } | undefined)?.url;
           if (typeof url === "string" && url.startsWith("/")) {
             router.push(url);
           }

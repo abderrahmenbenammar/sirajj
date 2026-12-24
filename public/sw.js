@@ -1,7 +1,7 @@
 /* Siraj PWA Service Worker — App Router compatible, no external deps. */
 
 // v3: purge old caches and never intercept/cache authenticated /admin routes.
-const CACHE_VERSION = "siraj-v3";
+const CACHE_VERSION = "siraj-v4";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const PAGES_CACHE = `${CACHE_VERSION}-pages`;
 
@@ -73,19 +73,28 @@ self.addEventListener("push", (event) => {
     }
   }
   const title = payload.title || "سراج";
+  const targetUrl = payload.url || "/";
   event.waitUntil(
-    self.registration.showNotification(title, {
-      body: payload.body || "",
-      icon: payload.icon || "/siraj-logo.png",
-      badge: payload.badge || "/icons/icon-192x192.png",
-      // نمط اهتزاز مميز (نبضات متسارعة ومتتالية تشبه التطبيقات الكبرى)
-      vibrate: [300, 100, 300, 100, 400],
-      requireInteraction: true,
-      silent: false,
-      lang: payload.lang || "ar",
-      dir: "rtl",
-      data: { url: payload.url || "/" },
-    }),
+    (async () => {
+      const openClients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const client of openClients) {
+        client.postMessage({
+          type: "SIRAJ_PUSH_RECEIVED",
+          payload: { title, body: payload.body || "", url: targetUrl },
+        });
+      }
+      await self.registration.showNotification(title, {
+        body: payload.body || "",
+        icon: payload.icon || "/icons/icon-192x192.png",
+        badge: payload.badge || "/icons/icon-192x192.png",
+        vibrate: [300, 100, 300, 100, 400],
+        requireInteraction: false,
+        silent: false,
+        lang: payload.lang || "ar",
+        dir: "rtl",
+        data: { url: targetUrl },
+      });
+    })(),
   );
 });
 
