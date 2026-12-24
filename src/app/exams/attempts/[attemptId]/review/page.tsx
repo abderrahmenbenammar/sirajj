@@ -257,19 +257,33 @@ export default function AttemptReviewPage() {
             ) : null}
 
             {emailStatus ? (
-              <div
-                className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs ${
-                  emailStatus.type === "ok"
-                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                    : "border-rose-500/30 bg-rose-500/10 text-rose-400"
-                }`}
-              >
+              <div className="space-y-2">
+                <div
+                  className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs ${
+                    emailStatus.type === "ok"
+                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                      : "border-rose-500/30 bg-rose-500/10 text-rose-400"
+                  }`}
+                >
+                  {emailStatus.type === "ok" ? (
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  ) : (
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                  )}
+                  <span>{emailStatus.text}</span>
+                </div>
                 {emailStatus.type === "ok" ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                ) : (
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                )}
-                <span>{emailStatus.text}</span>
+                  <div className="flex items-start gap-2 rounded-xl border border-emerald-200/70 bg-emerald-50/70 px-3 py-2 text-xs leading-relaxed text-emerald-800 dark:border-emerald-800/40 dark:bg-emerald-950/20 dark:text-emerald-300">
+                    <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    <span>
+                      أُرسلت الرسالة بنجاح. إن لم تظهر في بريدك الوارد، يُرجى مراجعة مجلد{" "}
+                      <span className="font-semibold">
+                        الرسائل غير المرغوب فيها (<bdi dir="ltr">Spam</bdi>)
+                      </span>{" "}
+                      وتمييزها بـ «ليست رسالة غير مرغوب فيها».
+                    </span>
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </section>

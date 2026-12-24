@@ -110,12 +110,31 @@ export default function ForgotPasswordPage() {
               <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
                 {t("تم الإرسال بنجاح", "Email Sent Successfully")}
               </h2>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
+              <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
                 {t(
                   "إذا كان البريد الإلكتروني مسجلاً لدينا، فسنرسل إليه رابط إعادة تعيين كلمة المرور. يرجى التحقق من بريدك.",
                   `If that email is registered with us, we'll send it a password reset link. Please check your inbox.`
                 )}
               </p>
+              <div className="mb-6 flex items-start gap-2 rounded-xl border border-emerald-200/70 bg-emerald-50/70 px-3.5 py-2.5 text-start text-xs leading-relaxed text-emerald-800 dark:border-emerald-800/40 dark:bg-emerald-950/20 dark:text-emerald-300">
+                <Mail size={15} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <span>
+                  {lang === "ar" ? (
+                    <>
+                      أُرسلت الرسالة بنجاح. إن لم تظهر في بريدك الوارد، يُرجى مراجعة مجلد{" "}
+                      <span className="font-semibold">
+                        الرسائل غير المرغوب فيها (<bdi dir="ltr">Spam</bdi>)
+                      </span>{" "}
+                      وتمييزها بـ «ليست رسالة غير مرغوب فيها».
+                    </>
+                  ) : (
+                    <>
+                      Email sent successfully. If it does not appear in your inbox, please check your{" "}
+                      <span className="font-semibold">Spam</span> folder and mark it as “Not spam”.
+                    </>
+                  )}
+                </span>
+              </div>
               <button
                 onClick={() => setSent(false)}
                 className="text-sm text-emerald-600 dark:text-emerald-400 hover:underline"
