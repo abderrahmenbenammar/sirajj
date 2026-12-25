@@ -4,6 +4,19 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { AlertCircle, Mic, Pencil, RotateCcw } from "lucide-react";
 import { useLang } from "@/lib/lang-context";
 
+async function requestMicrophonePermission(): Promise<boolean> {
+  try {
+    if (typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
 }
@@ -304,6 +317,7 @@ export default function HoldToReciteControl({
       };
 
       recognition.onerror = (event) => {
+      setPhase("idle");
         if (!mountedRef.current) return;
         if (event.error === "aborted") return;
 
