@@ -249,8 +249,13 @@ export default function AdminScheduledNotificationsPage() {
                 type="datetime-local"
                 value={scheduledFor}
                 onChange={(e) => setScheduledFor(e.target.value)}
+                onClick={(e) => {
+                  try {
+                    e.currentTarget.showPicker?.();
+                  } catch { /* fallback for browsers blocking showPicker */ }
+                }}
                 required
-                className="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm dark:border-gray-700 dark:bg-gray-950"
+                className="w-full cursor-pointer rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-900 [color-scheme:light] dark:border-gray-700 dark:bg-gray-950 dark:text-white dark:[color-scheme:dark]"
               />
             </div>
           ) : (
@@ -279,8 +284,13 @@ export default function AdminScheduledNotificationsPage() {
                   type="time"
                   value={timeOfDay}
                   onChange={(e) => setTimeOfDay(e.target.value)}
+                  onClick={(e) => {
+                    try {
+                      e.currentTarget.showPicker?.();
+                    } catch { /* fallback for browsers blocking showPicker */ }
+                  }}
                   required
-                  className="w-full rounded-xl border border-gray-300 bg-white px-2.5 py-2.5 text-sm dark:border-gray-700 dark:bg-gray-950"
+                  className="w-full cursor-pointer rounded-xl border border-gray-300 bg-white px-2.5 py-2.5 text-sm text-gray-900 [color-scheme:light] dark:border-gray-700 dark:bg-gray-950 dark:text-white dark:[color-scheme:dark]"
                 />
               </div>
             </div>
