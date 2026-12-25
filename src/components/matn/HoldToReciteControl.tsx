@@ -1,4 +1,5 @@
 "use client";
+import { autoPromptMicrophoneIfNeeded } from "@/lib/mic-permission";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AlertCircle, Mic, Pencil, RotateCcw } from "lucide-react";
@@ -162,6 +163,9 @@ export default function HoldToReciteControl({
     getIsSpeechSupportedServer,
   );
 
+  useEffect(() => {
+    void autoPromptMicrophoneIfNeeded();
+  }, []);
   const [phase, setPhase] = useState<RecitePhase>("idle");
   const [interimText, setInterimText] = useState("");
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -327,7 +331,7 @@ export default function HoldToReciteControl({
         if (event.error === "not-allowed" || event.error === "service-not-allowed") {
           setVoiceError(
             t(
-              "تم رفض إذن الميكروفون. فعّله من إعدادات الموقع بجانب شريط العنوان.",
+              "تم رفض إذن الميكروفون. فعّله من إعدادات Chrome ← إعدادات المواقع الإلكترونية ← الميكروفون لموقع syraj.me.",
               "Microphone permission denied. Allow it from your browser site settings.",
             ),
           );
