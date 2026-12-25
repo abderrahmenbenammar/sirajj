@@ -4,6 +4,7 @@ import { useEffect, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Bell,
   Award,
   BookOpen,
   CalendarCheck,
@@ -66,6 +67,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     items: [
       { href: "/admin/users", labelAr: "المستخدمون", labelEn: "Users", icon: Users },
       { href: "/admin/attendance", labelAr: "الحضور", labelEn: "Attendance", icon: CalendarCheck },
+      { href: "/admin/notifications", labelAr: "إشعارات الحلقات", labelEn: "Notifications", icon: Bell },
       { href: "/admin/certificates", labelAr: "الشهادات", labelEn: "Certificates", icon: Award },
       { href: "/admin/contact", labelAr: "الرسائل", labelEn: "Messages", icon: Mail },
       { href: "/admin/faqs", labelAr: "الأسئلة الشائعة", labelEn: "FAQs", icon: HelpCircle },

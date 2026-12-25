@@ -1,7 +1,13 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npm run db:migrate && npm run build",
-  "regions": [
-    "fra1"
-  ]
+    "$schema":  "https://openapi.vercel.sh/vercel.json",
+    "buildCommand":  "npm run db:migrate \u0026\u0026 npm run build",
+    "regions":  [
+                    "fra1"
+                ],
+    "crons":  [
+                  {
+                      "path":  "/api/cron/notifications",
+                      "schedule":  "0 7 * * *"
+                  }
+              ]
 }

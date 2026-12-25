@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
+  Bell,
   Award,
   BookOpen,
   ChevronsLeft,
@@ -40,6 +41,7 @@ const NAV: NavBlock[] = [
       { href: "/admin/courses", ar: "الدورات", en: "Courses", icon: BookOpen },
       { href: "/admin/exams", ar: "الاختبارات", en: "Exams", icon: GraduationCap },
       { href: "/admin/attendance", ar: "الحضور", en: "Attendance", icon: ClipboardCheck },
+      { href: "/admin/notifications", ar: "إشعارات الحلقات", en: "Notifications", icon: Bell },
       { href: "/admin/categories", ar: "التصنيفات", en: "Categories", icon: Tags },
       { href: "/admin/library", ar: "المكتبة", en: "Library", icon: LibraryBig },
       { href: "/admin/mutoon", ar: "المتون", en: "Mutoon", icon: ScrollText },
@@ -75,6 +77,7 @@ function pageTitle(pathname: string, t: (ar: string, en: string) => string): str
   if (pathname.startsWith("/admin/courses/")) return t("تعديل الدورة", "Edit course");
   if (pathname === "/admin/exams") return t("الاختبارات", "Exams");
   if (pathname === "/admin/attendance") return t("الحضور", "Attendance");
+  if (pathname === "/admin/notifications" || pathname.startsWith("/admin/notifications/")) return t("إشعارات الحلقات", "Notifications");
   if (pathname.startsWith("/admin/attendance/")) return t("تقرير الحضور", "Attendance report");
   if (pathname === "/admin/users") return t("المستخدمون", "Users");
   if (pathname === "/admin/certificates") return t("الشهادات", "Certificates");

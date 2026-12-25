@@ -660,3 +660,24 @@ model AttendanceRecord {
   @@index([studentId], map: "idx_attendance_records_student_id")
   @@map("attendance_records")
 }
+model ScheduledNotification {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title          String    @db.VarChar(200)
+  message        String
+  link           String?   @default("/dashboard") @db.VarChar(300)
+  targetAudience String    @default("all") @map("target_audience") @db.VarChar(24)
+  recurrence     String    @default("once") @db.VarChar(16)
+  scheduledFor   DateTime  @map("scheduled_for") @db.Timestamptz(6)
+  dayOfWeek      Int?      @map("day_of_week")
+  timeOfDay      String?   @map("time_of_day") @db.VarChar(5)
+  timezone       String    @default("Africa/Algiers") @db.VarChar(64)
+  status         String    @default("pending") @db.VarChar(16)
+  lastSentAt     DateTime? @map("last_sent_at") @db.Timestamptz(6)
+  sentCount      Int       @default(0) @map("sent_count")
+  createdById    String?   @map("created_by_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, scheduledFor], map: "idx_scheduled_notifications_status_for")
+  @@map("scheduled_notifications")
+}
