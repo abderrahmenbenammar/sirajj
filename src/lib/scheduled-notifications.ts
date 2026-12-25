@@ -61,12 +61,19 @@ export function computeNextWeeklyRun(dayOfWeek: number, timeOfDay: string, after
   return candidateUtc;
 }
 
-export async function dispatchScheduledNotification(id: string) {
+export async function dispatchScheduledNotification(id: string, options?: { isManual?: boolean }) {
   const item = await prisma.scheduledNotification.findUnique({ where: { id } });
   if (!item) return null;
 
   const userIds = await resolveTargetUserIds(item.targetAudience);
   const link = item.link || "/dashboard";
+
+  if (userIds.length === 0 && options?.isManual) {
+    return { item, recipientCount: 0, pushReport: null, fcmReport: null };
+  }
+
+  let pushReport: unknown = null;
+  let fcmReport: unknown = null;
 
   if (userIds.length > 0) {
     await prisma.notification.createMany({
@@ -78,7 +85,7 @@ export async function dispatchScheduledNotification(id: string) {
       })),
     });
 
-    await Promise.all([
+    [pushReport, fcmReport] = await Promise.all([
       sendPushToUsersWithReport(userIds, { title: item.title, body: item.message, url: link }),
       sendFcmToUsersWithReport(userIds, { title: item.title, body: item.message, url: link }),
     ]);
@@ -93,8 +100,7 @@ export async function dispatchScheduledNotification(id: string) {
   const updated = await prisma.scheduledNotification.update({
     where: { id: item.id },
     data: {
-      lastSentAt: now,
-      sentCount: { increment: 1 },
+      ...(userIds.length > 0 ? { lastSentAt: now, sentCount: { increment: 1 } } : {}),
       status: isWeekly ? "pending" : "sent",
       scheduledFor: isWeekly
         ? computeNextWeeklyRun(item.dayOfWeek!, item.timeOfDay!, now)
@@ -102,5 +108,5 @@ export async function dispatchScheduledNotification(id: string) {
     },
   });
 
-  return { item: updated, recipientCount: userIds.length };
+  return { item: updated, recipientCount: userIds.length, pushReport, fcmReport };
 }

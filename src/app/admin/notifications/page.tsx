@@ -37,7 +37,7 @@ export default function AdminScheduledNotificationsPage() {
   const [title, setTitle] = useState("تذكير بالحلقة الحضورية");
   const [message, setMessage] = useState("نذكّركم بموعد الحلقة الحضورية، نسأل الله لكم التوفيق والسداد.");
   const [link, setLink] = useState("/dashboard");
-  const [targetAudience, setTargetAudience] = useState<"all" | "attendance">("attendance");
+  const [targetAudience, setTargetAudience] = useState<"all" | "attendance">("all");
   const [recurrence, setRecurrence] = useState<"once" | "weekly">("once");
   const [scheduledFor, setScheduledFor] = useState("");
   const [dayOfWeek, setDayOfWeek] = useState(6);
