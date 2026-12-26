@@ -393,6 +393,19 @@ function pickMcqDistractors(
   return distractors;
 }
 
+function normalizeQuizType(value: string | null | undefined): MatnQuestionMode | null {
+  if (
+    value === "write" ||
+    value === "reorder" ||
+    value === "fill_blank" ||
+    value === "mcq" ||
+    value === "voice"
+  ) {
+    return value;
+  }
+  return null;
+}
+
 function resolveLessonMode(
   desired: MatnQuestionMode,
   quiz: StageQuizRow,
@@ -492,11 +505,14 @@ export function buildLessonSessionItems(
       lessonIndex * 97 + itemIdx * 13,
     );
 
+    const explicitType = normalizeQuizType(quiz.type);
     let desired: MatnQuestionMode;
-    if (lessonIndex === trophyIdx || blueprintKind === "trophy") {
+    if (explicitType) {
+      desired = explicitType;
+    } else if (lessonIndex === trophyIdx || blueprintKind === "trophy") {
       desired = trophyCycle[itemIdx % trophyCycle.length];
     } else if (blueprintKind === "write") {
-      desired = quiz.type === "voice" ? "voice" : "write";
+      desired = "write";
     } else {
       desired = blueprintKind;
     }
@@ -533,12 +549,10 @@ export function buildLessonSessionItems(
       allMutoon.filter((m) => m.id !== quiz.matnId).flatMap((m) => m.quizzes),
       701 + sIdx * 19,
     );
+    const explicitSurpriseType = normalizeQuizType(quiz.type);
     const desired: MatnQuestionMode =
-      quiz.type === "voice"
-        ? "voice"
-        : lessonIndex === trophyIdx && sIdx === 0
-          ? "mcq"
-          : "fill_blank";
+      explicitSurpriseType ??
+      (lessonIndex === trophyIdx && sIdx === 0 ? "mcq" : "fill_blank");
     const resolvedType = resolveLessonMode(
       desired,
       quiz,
