@@ -1,71 +1,39 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { Check, Download, PlusSquare, Share2, X } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
+import { Check, Download, PlusSquare, Share2, Smartphone, X } from "lucide-react";
 import { useLang } from "@/lib/lang-context";
-
-/** `beforeinstallprompt` is not part of the standard TypeScript DOM lib yet. */
-export interface BeforeInstallPromptEvent extends Event {
-  readonly platforms: string[];
-  readonly userChoice: Promise<{
-    outcome: "accepted" | "dismissed";
-    platform: string;
-  }>;
-  prompt: () => Promise<void>;
-}
 
 /** iOS Safari exposes `navigator.standalone` instead of the install event. */
 type StandaloneNavigator = Navigator & { readonly standalone?: boolean };
-type InstallSource = "prompt" | "ios";
+type PromptMode = "apk" | "ios";
 
-const DISMISS_STORAGE_KEY = "pwa_prompt_dismissed";
-const SHOWN_STORAGE_KEY = "pwa_prompt_last_shown";
-const COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
-const ENGAGEMENT_DELAY_MS = 20 * 1000;
+const APK_URL = "/downloads/siraj.apk";
+const APK_DOWNLOADED_KEY = "siraj_apk_downloaded";
+const APK_DISMISS_KEY = "siraj_apk_prompt_dismissed";
+const IOS_DISMISS_KEY = "pwa_prompt_dismissed";
 
-// Keep rate limiting effective for the current page if browser storage is blocked.
-let dismissedAtInMemory: number | null = null;
-let shownAtInMemory: number | null = null;
+const APK_DISMISS_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+const IOS_DISMISS_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
+const SHOW_DELAY_MS = 3500;
+const DOWNLOAD_FEEDBACK_MS = 5000;
 
-function rememberDismissal(): void {
-  dismissedAtInMemory = Date.now();
+// In-memory fallbacks in case browser storage is blocked.
+let apkDownloadedInMemory = false;
+let apkDismissedAtInMemory: number | null = null;
+let iosDismissedAtInMemory: number | null = null;
+
+function isInsideNativeApp(): boolean {
   try {
-    window.localStorage.setItem(DISMISS_STORAGE_KEY, String(dismissedAtInMemory));
+    return Capacitor.isNativePlatform();
   } catch {
-    // The in-memory timestamp still prevents repeated prompts in this page session.
+    return false;
   }
 }
 
-function isWithinCooldown(storageKey: string, inMemoryTimestamp: number | null): boolean {
-  try {
-    const raw = window.localStorage.getItem(storageKey);
-    if (raw === null || raw === "") {
-      return inMemoryTimestamp !== null && Date.now() - inMemoryTimestamp < COOLDOWN_MS;
-    }
-    if (raw === "true" && storageKey === DISMISS_STORAGE_KEY) return true;
-
-    const timestamp = Number(raw);
-    if (!Number.isFinite(timestamp) || timestamp > Date.now()) {
-      window.localStorage.removeItem(storageKey);
-      return false;
-    }
-    return Date.now() - timestamp < COOLDOWN_MS;
-  } catch {
-    return inMemoryTimestamp !== null && Date.now() - inMemoryTimestamp < COOLDOWN_MS;
-  }
-}
-
-function rememberPromptShown(): void {
-  shownAtInMemory = Date.now();
-  try {
-    window.localStorage.setItem(SHOWN_STORAGE_KEY, String(shownAtInMemory));
-  } catch {
-    // The in-memory timestamp still prevents repeated prompts in this page session.
-  }
-}
-
-function isAppInstalled(): boolean {
+function isStandaloneMode(): boolean {
   if (window.matchMedia("(display-mode: standalone)").matches) return true;
   if (window.matchMedia("(display-mode: minimal-ui)").matches) return true;
   return (window.navigator as StandaloneNavigator).standalone === true;
@@ -75,78 +43,99 @@ function isIosSafari(): boolean {
   const { userAgent, platform, maxTouchPoints } = window.navigator;
   const isIosDevice =
     /iPad|iPhone|iPod/.test(userAgent) ||
-    // iPadOS 13+ masquerades as macOS but reports touch points.
     (platform === "MacIntel" && maxTouchPoints > 1);
   const isSafari = /Safari/.test(userAgent) && !/CriOS|FxiOS|Edg|OPR|Chrome/.test(userAgent);
   return isIosDevice && isSafari;
+}
+
+function hasDownloadedApk(): boolean {
+  if (apkDownloadedInMemory) return true;
+  try {
+    return window.localStorage.getItem(APK_DOWNLOADED_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function rememberApkDownloaded(): void {
+  apkDownloadedInMemory = true;
+  try {
+    window.localStorage.setItem(APK_DOWNLOADED_KEY, "true");
+  } catch {
+    // In-memory flag still hides the prompt during this session.
+  }
+}
+
+function isDismissedWithin(storageKey: string, cooldownMs: number, inMemoryTs: number | null): boolean {
+  try {
+    const rawValue = window.localStorage.getItem(storageKey);
+    if (rawValue === null || rawValue === "") {
+      return inMemoryTs !== null && Date.now() - inMemoryTs < cooldownMs;
+    }
+    if (rawValue === "true") return true;
+
+    const timestamp = Number(rawValue);
+    if (!Number.isFinite(timestamp) || timestamp > Date.now()) {
+      window.localStorage.removeItem(storageKey);
+      return false;
+    }
+    return Date.now() - timestamp < cooldownMs;
+  } catch {
+    return inMemoryTs !== null && Date.now() - inMemoryTs < cooldownMs;
+  }
+}
+
+function rememberDismissal(storageKey: string, isIos: boolean): void {
+  const now = Date.now();
+  if (isIos) iosDismissedAtInMemory = now;
+  else apkDismissedAtInMemory = now;
+  try {
+    window.localStorage.setItem(storageKey, String(now));
+  } catch {
+    // In-memory timestamp still prevents repeated prompts in this session.
+  }
 }
 
 export default function PwaInstallPrompt(): React.JSX.Element | null {
   const { t } = useLang();
   const [visible, setVisible] = useState(false);
   const [shown, setShown] = useState(false);
-  const [installSource, setInstallSource] = useState<InstallSource>("prompt");
-  const [deferredEvent, setDeferredEvent] = useState<BeforeInstallPromptEvent | null>(null);
+  const [mode, setMode] = useState<PromptMode>("apk");
+  const [downloaded, setDownloaded] = useState(false);
+  const closeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (isAppInstalled()) return;
-    if (isWithinCooldown(DISMISS_STORAGE_KEY, dismissedAtInMemory)) return;
-    if (isWithinCooldown(SHOWN_STORAGE_KEY, shownAtInMemory)) return;
+    if (isInsideNativeApp()) return;
 
-    const isIos = isIosSafari();
-    let installAvailable = isIos;
-    let userHasEngaged = false;
-    let hasWaitedAfterEngagement = false;
-    let alreadyShown = false;
-    let remainingDelay = ENGAGEMENT_DELAY_MS;
+    const ios = isIosSafari();
+    if (ios) {
+      if (isStandaloneMode()) return;
+      if (isDismissedWithin(IOS_DISMISS_KEY, IOS_DISMISS_COOLDOWN_MS, iosDismissedAtInMemory)) return;
+    } else {
+      if (hasDownloadedApk()) return;
+      if (isDismissedWithin(APK_DISMISS_KEY, APK_DISMISS_COOLDOWN_MS, apkDismissedAtInMemory)) return;
+    }
+
+    let remaining = SHOW_DELAY_MS;
     let timer: number | null = null;
-    let timerStartedAt = 0;
-
-    const showIfReady = (): void => {
-      if (
-        !installAvailable ||
-        !userHasEngaged ||
-        !hasWaitedAfterEngagement ||
-        alreadyShown ||
-        document.visibilityState === "hidden"
-      ) {
-        return;
-      }
-      alreadyShown = true;
-      if (isIos) setInstallSource("ios");
-      rememberPromptShown();
-      setVisible(true);
-    };
+    let startedAt = 0;
 
     const pauseTimer = (): void => {
       if (timer === null) return;
       window.clearTimeout(timer);
       timer = null;
-      remainingDelay = Math.max(0, remainingDelay - (Date.now() - timerStartedAt));
+      remaining = Math.max(0, remaining - (Date.now() - startedAt));
     };
 
     const startTimer = (): void => {
-      if (
-        timer !== null ||
-        !userHasEngaged ||
-        remainingDelay <= 0 ||
-        document.visibilityState === "hidden"
-      ) {
-        return;
-      }
-      timerStartedAt = Date.now();
+      if (timer !== null || document.visibilityState === "hidden") return;
+      startedAt = Date.now();
       timer = window.setTimeout(() => {
         timer = null;
-        remainingDelay = 0;
-        hasWaitedAfterEngagement = true;
-        showIfReady();
-      }, remainingDelay);
-    };
-
-    const handleEngagement = (): void => {
-      if (userHasEngaged) return;
-      userHasEngaged = true;
-      startTimer();
+        remaining = 0;
+        setMode(ios ? "ios" : "apk");
+        setVisible(true);
+      }, remaining);
     };
 
     const handleVisibilityChange = (): void => {
@@ -154,35 +143,11 @@ export default function PwaInstallPrompt(): React.JSX.Element | null {
       else startTimer();
     };
 
-    const handleBeforeInstallPrompt = (event: Event): void => {
-      event.preventDefault();
-      installAvailable = true;
-      setDeferredEvent(event as BeforeInstallPromptEvent);
-      setInstallSource("prompt");
-      showIfReady();
-    };
-
-    const handleAppInstalled = (): void => {
-      setVisible(false);
-      setShown(false);
-      setDeferredEvent(null);
-      rememberDismissal();
-    };
-
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-    window.addEventListener("appinstalled", handleAppInstalled);
-    window.addEventListener("pointerdown", handleEngagement, { passive: true });
-    window.addEventListener("keydown", handleEngagement);
-    window.addEventListener("scroll", handleEngagement, { passive: true, once: true });
+    startTimer();
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       if (timer !== null) window.clearTimeout(timer);
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-      window.removeEventListener("appinstalled", handleAppInstalled);
-      window.removeEventListener("pointerdown", handleEngagement);
-      window.removeEventListener("keydown", handleEngagement);
-      window.removeEventListener("scroll", handleEngagement);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, []);
@@ -193,32 +158,39 @@ export default function PwaInstallPrompt(): React.JSX.Element | null {
     return () => cancelAnimationFrame(frame);
   }, [visible]);
 
-  const dismiss = useCallback((): void => {
-    setVisible(false);
-    setShown(false);
-    setDeferredEvent(null);
-    rememberDismissal();
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+    };
   }, []);
 
-  const handleInstall = useCallback(async (): Promise<void> => {
-    if (!deferredEvent) return;
-    const promptEvent = deferredEvent;
-    setDeferredEvent(null);
-    setVisible(false);
-    setShown(false);
-    try {
-      await promptEvent.prompt();
-      await promptEvent.userChoice;
-      // A dismissed native prompt is also a clear signal to pause future invitations.
-      rememberDismissal();
-    } catch {
-      // The event is one-shot. Keep the page usable if the browser rejects it.
+  const dismiss = useCallback((): void => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
     }
-  }, [deferredEvent]);
+    setShown(false);
+    setVisible(false);
+    if (!downloaded) {
+      const isIos = mode === "ios";
+      rememberDismissal(isIos ? IOS_DISMISS_KEY : APK_DISMISS_KEY, isIos);
+    }
+  }, [downloaded, mode]);
+
+  const handleDownloadApk = useCallback((): void => {
+    rememberApkDownloaded();
+    setDownloaded(true);
+    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = window.setTimeout(() => {
+      setShown(false);
+      setVisible(false);
+      closeTimerRef.current = null;
+    }, DOWNLOAD_FEEDBACK_MS);
+  }, []);
 
   if (!visible) return null;
 
-  const isIos = installSource === "ios";
+  const isIos = mode === "ios";
 
   return (
     <div className="pointer-events-none fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-[100] sm:inset-x-auto sm:end-6 sm:bottom-6 sm:w-full sm:max-w-md">
@@ -238,16 +210,20 @@ export default function PwaInstallPrompt(): React.JSX.Element | null {
           />
           <div className="min-w-0 flex-1">
             <h2 id="pwa-install-title" className="truncate text-sm font-bold">
-              {t("ثبّت تطبيق سراج", "Install SIRAJ")}
+              {isIos
+                ? t("أضف سراج إلى شاشتك", "Add SIRAJ to Home Screen")
+                : t("حمّل تطبيق سراج", "Download SIRAJ App")}
             </h2>
             <p className="truncate text-sm text-emerald-100">
-              {t("وصول أسرع إلى دروسك", "A quicker way to reach your lessons")}
+              {isIos
+                ? t("وصول أسرع إلى دروسك", "A quicker way to reach your lessons")
+                : t("لأجهزة أندرويد · إشعارات فورية", "For Android · Instant alerts")}
             </p>
           </div>
           <button
             type="button"
             onClick={dismiss}
-            aria-label={t("إغلاق دعوة التثبيت", "Dismiss install invitation")}
+            aria-label={t("إغلاق دعوة التحميل", "Dismiss download prompt")}
             className="rounded-lg p-1.5 text-white/80 transition-colors hover:bg-white/15 hover:text-white"
           >
             <X size={18} aria-hidden="true" />
@@ -255,54 +231,79 @@ export default function PwaInstallPrompt(): React.JSX.Element | null {
         </div>
 
         <div className="px-4 py-4">
-          <p className="text-sm leading-6 text-gray-600 dark:text-gray-300">
-            {isIos
-              ? t(
-                  "أضف سراج إلى شاشتك الرئيسية لتعود إلى دوراتك بسهولة.",
-                  "Add SIRAJ to your home screen for easier access to your courses.",
-                )
-              : t(
-                  "ثبّت المنصة للوصول إليها مباشرة من جهازك.",
-                  "Install the platform for quick access from your device.",
+          {downloaded ? (
+            <div className="flex items-start gap-2.5 rounded-xl bg-emerald-50 p-3 text-sm leading-6 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+              <Check size={18} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              <p>
+                {t(
+                  "بدأ تحميل التطبيق. بعد اكتماله افتح الملف وثبّته، ثم سجّل الدخول لتصلك الإشعارات بالصوت المخصص.",
+                  "Download started. Open the file once finished to install, then sign in for custom alert sounds."
                 )}
-          </p>
-
-          {isIos && (
-            <ol className="mt-3 space-y-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
-              <li className="flex items-center gap-2.5">
-                <Share2 size={15} aria-hidden="true" />
-                {t("اضغط زر المشاركة في Safari", "Tap Share in Safari")}
-              </li>
-              <li className="flex items-center gap-2.5">
-                <PlusSquare size={15} aria-hidden="true" />
-                {t("اختر إضافة إلى الشاشة الرئيسية", "Choose Add to Home Screen")}
-              </li>
-              <li className="flex items-center gap-2.5">
-                <Check size={15} aria-hidden="true" />
-                {t("ثم اضغط إضافة", "Then tap Add")}
-              </li>
-            </ol>
+              </p>
+            </div>
+          ) : isIos ? (
+            <>
+              <p className="text-sm leading-6 text-gray-600 dark:text-gray-300">
+                {t(
+                  "أضف سراج إلى شاشتك الرئيسية لتعود إلى دوراتك بسهولة.",
+                  "Add SIRAJ to your home screen for easier access to your courses."
+                )}
+              </p>
+              <ol className="mt-3 space-y-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+                <li className="flex items-center gap-2.5">
+                  <Share2 size={15} aria-hidden="true" />
+                  {t("اضغط زر المشاركة في Safari", "Tap Share in Safari")}
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <PlusSquare size={15} aria-hidden="true" />
+                  {t("اختر إضافة إلى الشاشة الرئيسية", "Choose Add to Home Screen")}
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Check size={15} aria-hidden="true" />
+                  {t("ثم اضغط إضافة", "Then tap Add")}
+                </li>
+              </ol>
+              <div className="mt-4 flex gap-2">
+                <button
+                  type="button"
+                  onClick={dismiss}
+                  className="flex-1 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                >
+                  {t("ليس الآن", "Not now")}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="flex items-start gap-2 text-sm leading-6 text-gray-600 dark:text-gray-300">
+                <Smartphone size={17} className="mt-1 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <span>
+                  {t(
+                    "ثبّت تطبيق سراج الرسمي بحجم خفيف للوصول السريع إلى دروسك وتصلك الإشعارات بالصوت المخصص.",
+                    "Install the lightweight official SIRAJ app for quick access to your lessons and custom alert sounds."
+                  )}
+                </span>
+              </p>
+              <div className="mt-4 flex gap-2">
+                <a
+                  href={APK_URL}
+                  download="siraj.apk"
+                  onClick={handleDownloadApk}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+                >
+                  <Download size={16} aria-hidden="true" />
+                  {t("تحميل التطبيق (APK)", "Download App (APK)")}
+                </a>
+                <button
+                  type="button"
+                  onClick={dismiss}
+                  className="rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                >
+                  {t("ليس الآن", "Not now")}
+                </button>
+              </div>
+            </>
           )}
-
-          <div className="mt-4 flex gap-2">
-            {!isIos && (
-              <button
-                type="button"
-                onClick={() => void handleInstall()}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
-              >
-                <Download size={16} aria-hidden="true" />
-                {t("تثبيت", "Install")}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={dismiss}
-              className="rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
-            >
-              {t("ليس الآن", "Not now")}
-            </button>
-          </div>
         </div>
       </section>
     </div>
