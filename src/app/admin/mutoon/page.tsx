@@ -71,6 +71,7 @@ export default async function AdminMutoonPage({
             totalStages={mutoon.length}
             canMoveUp={idx > 0}
             canMoveDown={idx < mutoon.length - 1}
+            pathSettings={settings}
           />
         ))}
       </div>

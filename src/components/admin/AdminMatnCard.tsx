@@ -23,6 +23,7 @@ import {
 } from "@/actions/matn-actions";
 import type { MatnQuizType } from "@/actions/matn-actions";
 import type { AdminMatn, AdminMatnQuiz } from "@/components/admin/types";
+import { DEFAULT_MATN_PATH_SETTINGS, type MatnPathSettingsDTO } from "@/lib/matn-settings";
 
 export default function AdminMatnCard({
   matn,
@@ -30,12 +31,14 @@ export default function AdminMatnCard({
   totalStages = 1,
   canMoveUp = true,
   canMoveDown = true,
+  pathSettings = DEFAULT_MATN_PATH_SETTINGS,
 }: {
   matn: AdminMatn;
   stageNumber?: number;
   totalStages?: number;
   canMoveUp?: boolean;
   canMoveDown?: boolean;
+  pathSettings?: MatnPathSettingsDTO;
 }) {
   const { t } = useLang();
   const router = useRouter();
@@ -484,7 +487,7 @@ export default function AdminMatnCard({
         </ul>
       )}
 
-      <GenerateMatnQuizzes matnId={matn.id} initialText={matn.description ?? ""} />
+      <GenerateMatnQuizzes matnId={matn.id} initialText={matn.description ?? ""} existingQuizCount={matn.quizCount} pathSettings={pathSettings} />
 
       <NewMatnQuizForm matnId={matn.id} />
 

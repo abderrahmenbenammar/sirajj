@@ -281,3 +281,72 @@ export function formatLessonsCountAr(count: number): string {
   if (count >= 3 && count <= 10) return `${count} دروس`;
   return `${count} درسًا`;
 }
+
+export const TROPHY_CYCLE_KINDS: readonly RegularLessonKind[] = [
+  "mcq",
+  "fill_blank",
+  "reorder",
+  "write",
+];
+
+const CANONICAL_QUIZ_ORDER: readonly RegularLessonKind[] = [
+  "write",
+  "reorder",
+  "fill_blank",
+  "mcq",
+  "voice",
+];
+
+export function countAnswerWords(text: string): number {
+  return text.trim().split(/\s+/).filter(Boolean).length;
+}
+
+export function getActiveLessonQuizTypes(
+  settings: MatnPathSettingsDTO = DEFAULT_MATN_PATH_SETTINGS,
+): RegularLessonKind[] {
+  const used = new Set<RegularLessonKind>();
+  const activeBlueprints = settings.lessonBlueprints.slice(0, settings.lessonsPerStage);
+  for (let i = 0; i < activeBlueprints.length; i += 1) {
+    const bp = activeBlueprints[i];
+    if (!bp) continue;
+    if (i === settings.lessonsPerStage - 1 || bp.kind === "trophy") {
+      for (const kind of TROPHY_CYCLE_KINDS) used.add(kind);
+    } else {
+      used.add(bp.kind);
+    }
+  }
+  return CANONICAL_QUIZ_ORDER.filter((kind) => used.has(kind));
+}
+
+export function getStageQuestionTargets(
+  settings: MatnPathSettingsDTO = DEFAULT_MATN_PATH_SETTINGS,
+): {
+  minRequired: number;
+  recommendedPool: number;
+  hasVoiceLesson: boolean;
+  hasWriteLesson: boolean;
+  hasReorderLesson: boolean;
+} {
+  const activeBlueprints = settings.lessonBlueprints.slice(0, settings.lessonsPerStage);
+  const trophyIdx = settings.lessonsPerStage - 1;
+  const minRequired = Math.max(settings.questionsPerLesson, settings.trophyQuestionsCount);
+  const regularSlots = Math.max(0, trophyIdx);
+  const recommendedPool = Math.min(20, minRequired + Math.max(0, regularSlots - 1));
+  const hasVoiceLesson = activeBlueprints.some(
+    (bp, idx) => idx < trophyIdx && bp.kind === "voice",
+  );
+  const hasWriteLesson = activeBlueprints.some(
+    (bp, idx) => idx < trophyIdx && bp.kind === "write",
+  );
+  const hasReorderLesson = activeBlueprints.some(
+    (bp, idx) => idx === trophyIdx || bp.kind === "trophy" || bp.kind === "reorder",
+  );
+
+  return {
+    minRequired,
+    recommendedPool,
+    hasVoiceLesson,
+    hasWriteLesson,
+    hasReorderLesson,
+  };
+}

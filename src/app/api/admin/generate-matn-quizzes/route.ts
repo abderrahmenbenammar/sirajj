@@ -5,6 +5,8 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { hasQuestionQualityIssue } from "@/lib/question-quality";
+import { getActiveLessonQuizTypes, getStageQuestionTargets } from "@/lib/matn-settings";
+import { getMatnPathSettings } from "@/lib/matn-settings.server";
 
 // Prisma + Auth.js run here, so the Node.js runtime is required (same as the
 // working /api/grade-matn route).
@@ -39,7 +41,7 @@ const inputSchema = z.object({
     .trim()
     .min(50, "النص قصير جدًا (50 حرفًا على الأقل)")
     .max(MAX_FULL_TEXT, "النص طويل جدًا (الحد 20000 حرف)"),
-  questionCount: z.number().int().min(3).max(16).optional().default(8),
+  questionCount: z.number().int().min(1).max(20).optional().default(8),
   selectedTypes: z
     .array(matnQuizTypeSchema)
     .min(1, "اختر نوعًا واحدًا على الأقل")
@@ -315,11 +317,33 @@ export async function POST(request: Request) {
     }
     const { matnId, fullText, questionCount, selectedTypes } = parsed.data;
 
-    const matn = await prisma.matn.findUnique({
-      where: { id: matnId },
-      select: { id: true, title: true },
-    });
+    const [matn, pathSettings] = await Promise.all([
+      prisma.matn.findUnique({
+        where: { id: matnId },
+        select: { id: true, title: true },
+      }),
+      getMatnPathSettings(),
+    ]);
     if (!matn) return NextResponse.json({ error: "المتن غير موجود" }, { status: 404 });
+
+    const activeTypes = getActiveLessonQuizTypes(pathSettings);
+    const stageTargets = getStageQuestionTargets(pathSettings);
+    const pathConstraints: string[] = [
+      `توافق مع إعدادات المسار الحالية: المرحلة تضم ${pathSettings.lessonsPerStage} دروس (${pathSettings.questionsPerLesson} أسئلة للدرس العادي، ${pathSettings.trophyQuestionsCount} للكأس الذهبي).`,
+      `الأنواع المفعّلة في قوالب دروس المسار: ${activeTypes.join(" / ")}.`,
+      `لأسئلة reorder: يجب أن يكون طول answer بين 3 و${pathSettings.reorderMaxWords} كلمة فقط حتى لا يتحوّل السؤال تلقائيًا إلى نمط آخر.`,
+      `لأسئلة fill_blank: يجب أن يكون طول answer كلمتين على الأقل (ويفضّل 4 إلى 12 كلمة).`,
+    ];
+    if (stageTargets.hasReorderLesson) {
+      pathConstraints.push(
+        `بما أن المسار يعيد استخدام الأسئلة داخل درس ترتيب الكلمات، فضّل أن تكون إجابات المقاطع القصيرة والمتوسطة ضمن ${pathSettings.reorderMaxWords} كلمة متى سمح المعنى.`,
+      );
+    }
+    if (selectedTypes.includes("voice") && !stageTargets.hasVoiceLesson && stageTargets.hasWriteLesson) {
+      pathConstraints.push(
+        `ملاحظة: أسئلة voice ستُعرض صوتيًا داخل دروس الكتابة الحرة، فاجعلها مقاطع قصيرة واضحة النطق.`,
+      );
+    }
 
     // Same trimmed key resolution as /api/grade-matn (both env names).
     const apiKey = (
@@ -367,7 +391,7 @@ export async function POST(request: Request) {
           model: googleProvider(modelName),
           schema: zodSchema(generationSchema),
           system: SYSTEM_PROMPT,
-          prompt: `عنوان المتن: ${matn.title}\nعدد الأسئلة المطلوب: ${questionCount}\nالأنواع المحددة فقط: ${selectedTypes.join(" / ")}\n\nنص المتن:\n${fullText}\n\nولّد ${questionCount} سؤالًا من هذا المتن باستخدام الأنواع المحددة فقط، ووزّعها بينها بالتساوي. يجب أن يظهر كل نوع محدد مرة واحدة على الأقل.`,
+          prompt: `عنوان المتن: ${matn.title}\nعدد الأسئلة المطلوب: ${questionCount}\nالأنواع المحددة فقط: ${selectedTypes.join(" / ")}\n\nضوابط المسار:\n- ${pathConstraints.join("\n- ")}\n\nنص المتن:\n${fullText}\n\nولّد ${questionCount} سؤالًا من هذا المتن باستخدام الأنواع المحددة فقط، ووزّعها بينها بالتساوي. يجب أن يظهر كل نوع محدد مرة واحدة على الأقل.`,
           // No SDK retries (same as grade-matn): a retry against a stalled
           // model multiplies its wait and blows past maxDuration, and the
           // abort signal must never be able to cancel a retry delay.
@@ -438,7 +462,16 @@ export async function POST(request: Request) {
       );
     }
 
-    return NextResponse.json({ questions });
+    return NextResponse.json({
+      questions,
+      pathMeta: {
+        lessonsPerStage: pathSettings.lessonsPerStage,
+        questionsPerLesson: pathSettings.questionsPerLesson,
+        trophyQuestionsCount: pathSettings.trophyQuestionsCount,
+        reorderMaxWords: pathSettings.reorderMaxWords,
+        activeTypes,
+      },
+    });
   } catch (error) {
     console.error("GEMINI_GENERATION_ERROR:", error);
     return NextResponse.json(
