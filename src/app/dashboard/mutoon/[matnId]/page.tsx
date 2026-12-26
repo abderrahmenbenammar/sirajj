@@ -49,6 +49,7 @@ export default async function MatnStageTestPage({
             matnId: true,
             question: true,
             correctAnswer: true,
+            lessonIndex: true,
             type: true,
             options: true,
             createdAt: true,

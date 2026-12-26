@@ -34,6 +34,7 @@ export default async function MutoonPage() {
             matnId: true,
             question: true,
             correctAnswer: true,
+            lessonIndex: true,
             type: true,
             options: true,
             createdAt: true,

@@ -44,12 +44,21 @@ const matnQuizOptionsSchema = z
   .max(8, "لا يمكن تجاوز 8 خيارات")
   .optional();
 
+const lessonIndexSchema = z
+  .number()
+  .int("رقم الدرس يجب أن يكون عددًا صحيحًا")
+  .min(0, "رقم الدرس غير صالح")
+  .max(20, "رقم الدرس غير صالح")
+  .nullable()
+  .optional();
+
 const matnQuizSchema = z.object({
   matnId: z.string().min(1, "المتن مطلوب"),
   question: z.string().trim().min(3, "نص السؤال قصير جدًا").max(500, "نص السؤال طويل جدًا"),
   correctAnswer: z.string().trim().min(1, "النص الصحيح مطلوب").max(4000, "النص الصحيح طويل جدًا"),
   type: z.enum(questionTypes).default("write"),
   options: matnQuizOptionsSchema,
+  lessonIndex: lessonIndexSchema,
 });
 
 // Updates reuse the same field rules, minus the parent id (it comes as an argument).
@@ -162,6 +171,7 @@ export async function createMatnQuiz(input: {
   correctAnswer: string;
   type?: MatnQuizType;
   options?: string[];
+  lessonIndex?: number | null;
 }): Promise<MatnActionResult> {
   const forbidden = await adminOrError();
   if (forbidden) return { ok: false, error: forbidden };
@@ -186,6 +196,7 @@ export async function createMatnQuiz(input: {
         correctAnswer: parsed.data.correctAnswer,
         type: parsed.data.type,
         options: parsed.data.options ?? Prisma.DbNull,
+        lessonIndex: parsed.data.lessonIndex ?? null,
       },
       select: { id: true },
     });
@@ -365,6 +376,7 @@ export async function updateMatnQuiz(
     correctAnswer: string;
     type?: MatnQuizType;
     options?: string[];
+    lessonIndex?: number | null;
   },
 ): Promise<MatnActionResult> {
   const forbidden = await adminOrError();
@@ -393,6 +405,9 @@ export async function updateMatnQuiz(
         correctAnswer: parsed.data.correctAnswer,
         type: parsed.data.type,
         options: parsed.data.options ?? Prisma.DbNull,
+        ...(parsed.data.lessonIndex !== undefined
+          ? { lessonIndex: parsed.data.lessonIndex }
+          : {}),
       },
       select: { id: true },
     });
@@ -462,6 +477,7 @@ export async function saveMatnQuizzes(input: {
     correctAnswer: string;
     type?: MatnQuizType;
     options?: string[];
+    lessonIndex?: number | null;
   }>;
 }): Promise<SaveMatnQuizzesResult> {
   const forbidden = await adminOrError();
@@ -510,6 +526,7 @@ export async function saveMatnQuizzes(input: {
           type: item.type,
           // Options only make sense for mcq; other types always store NULL.
           options: item.type === "mcq" ? (item.options ?? Prisma.DbNull) : Prisma.DbNull,
+          lessonIndex: item.lessonIndex ?? null,
         })),
       });
     }

@@ -195,6 +195,7 @@ export type AdminMatnQuiz = {
   correctAnswer: string;
   type: string;
   options: unknown;
+  lessonIndex?: number | null;
 };
 
 export type AdminMatn = {

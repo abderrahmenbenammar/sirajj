@@ -619,12 +619,15 @@ model MatnQuiz {
   type          String   @default("write")
   // Optional JSON payload per type (e.g. mcq option list as a string array).
   options       Json?    @db.JsonB
+  // Optional explicit lesson slot (0..lessonsPerStage-1). NULL = legacy shared pool.
+  lessonIndex   Int?     @map("lesson_index")
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   progress      MatnQuizProgress[]
 
   @@index([matnId], map: "matn_quizzes_matn_id")
+  @@index([matnId, lessonIndex], map: "matn_quizzes_matn_lesson_idx")
   @@map("matn_quizzes")
 }
 

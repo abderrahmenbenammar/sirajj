@@ -29,7 +29,7 @@ export default async function AdminMutoonPage({
         _count: { select: { quizzes: true } },
         quizzes: {
           orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-          select: { id: true, question: true, correctAnswer: true, type: true, options: true },
+          select: { id: true, question: true, correctAnswer: true, type: true, options: true, lessonIndex: true },
         },
       },
     }),

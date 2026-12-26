@@ -27,6 +27,7 @@ export type StageQuizRow = {
   correctAnswer: string;
   type?: string | null;
   options?: unknown;
+  lessonIndex?: number | null;
   createdAt?: Date | string;
 };
 
@@ -171,7 +172,7 @@ export function getLessonCounts(
  * Picks the exact subset of quizzes belonging to lessonIndex for a matn.
  * Must stay perfectly aligned between UI display, session build, and lesson-complete verification.
  */
-export function pickLessonQuizzes<T>(
+export function pickLessonQuizzes<T extends { lessonIndex?: number | null }>(
   quizzes: T[],
   lessonIndex: number,
   settings: MatnPathSettingsDTO = DEFAULT_MATN_PATH_SETTINGS,
@@ -181,6 +182,12 @@ export function pickLessonQuizzes<T>(
   if (n === 0) return [];
   const trophyIdx = settings.lessonsPerStage - 1;
   const idx = Math.max(0, Math.min(trophyIdx, lessonIndex));
+
+  // Prefer explicit questions assigned to this exact lesson slot when present.
+  const assigned = quizzes.filter((q) => q.lessonIndex === idx);
+  if (assigned.length > 0) {
+    return assigned;
+  }
   const targetCount = Math.max(
     1,
     overrideCount ??

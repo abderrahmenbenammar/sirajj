@@ -78,6 +78,7 @@ export async function POST(request: Request) {
               matnId: true,
               question: true,
               correctAnswer: true,
+              lessonIndex: true,
               type: true,
               options: true,
               createdAt: true,
