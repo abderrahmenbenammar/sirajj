@@ -5,6 +5,7 @@ import { useLang } from "@/lib/lang-context";
 import { useTheme } from "@/lib/theme-context";
 import { useAuth } from "@/lib/auth-context";
 import { Capacitor, type PermissionState } from "@capacitor/core";
+import AndroidDownloadLink from "@/components/AndroidDownloadLink";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { User, Globe, Moon, Shield, LogOut, Volume2, Bell, BellRing, Send, Play, Smartphone, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -464,6 +465,7 @@ export default function SettingsPage() {
                   "Plays immediately inside the app, and in background after rebuilding Android APK; closed browsers use system sound.",
                 )}
               </p>
+              <AndroidDownloadLink variant="settings" />
               {soundError && (
                 <p className="text-sm text-red-600 dark:text-red-400 mt-1">{soundError}</p>
               )}

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useLang } from "@/lib/lang-context";
+import AndroidDownloadLink from "@/components/AndroidDownloadLink";
 
 export default function Footer() {
   const { t } = useLang();
@@ -43,6 +44,7 @@ export default function Footer() {
                 "A modern Islamic educational academy making religious knowledge accessible to all."
               )}
             </p>
+            <AndroidDownloadLink variant="footer" />
 
           </div>
 
