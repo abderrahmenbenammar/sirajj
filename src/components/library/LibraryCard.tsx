@@ -62,13 +62,7 @@ export default function LibraryCard({ item }: { item: ApiLibraryItem }) {
             {t(item.titleAr, item.titleEn)}
           </h3>
           {item.authorName && <p className="text-base text-gray-500 dark:text-gray-400 mb-2">{item.authorName}</p>}
-          <div className="flex items-center gap-2">
-            {(item.categoryAr || item.categoryEn) && (
-              <span className="text-base text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded">
-                {t(item.categoryAr ?? "", item.categoryEn ?? "")}
-              </span>
-            )}
-          </div>
+
         </div>
       </div>
     </Link>

@@ -73,11 +73,7 @@ export default function LibraryDetailPage({ params }: { params: Promise<{ id: st
               {item.authorName && (
                 <span className="flex items-center gap-1.5"><User size={14} /> {item.authorName}</span>
               )}
-              {(item.categoryAr || item.categoryEn) && (
-                <span className="px-2.5 py-0.5 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 rounded-lg">
-                  {t(item.categoryAr ?? "", item.categoryEn ?? "")}
-                </span>
-              )}
+
               {item.publishedAt && (
                 <span className="flex items-center gap-1.5"><Calendar size={14} /> {formatDate(item.publishedAt)}</span>
               )}

@@ -11,7 +11,6 @@ export async function GET(_request: Request, { params }: Context) {
 
   const item = await prisma.libraryItem.findUnique({
     where: { id },
-    include: { category: { select: { id: true, nameAr: true, nameEn: true } } },
   });
   if (!item) return NextResponse.json({ error: "العنصر غير موجود" }, { status: 404 });
 
@@ -24,9 +23,7 @@ export async function GET(_request: Request, { params }: Context) {
     descriptionAr: item.descriptionAr,
     descriptionEn: item.descriptionEn,
     contentUrl: item.contentUrl,
-    categoryId: item.categoryId,
-    categoryAr: item.category?.nameAr ?? null,
-    categoryEn: item.category?.nameEn ?? null,
+
     coverImageUrl: item.coverImageUrl,
     publishedAt: item.publishedAt,
     createdAt: item.createdAt,

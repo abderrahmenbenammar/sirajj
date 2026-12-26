@@ -3,7 +3,6 @@ import { createGoogle } from "@ai-sdk/google";
 import { z } from "zod";
 
 export type TranslationContext =
-  | "category_name"
   | "course_title"
   | "course_description"
   | "course_curriculum"
@@ -89,7 +88,7 @@ Core rules:
 10. Exam questions and options ("exam_question", "exam_option"):
     - CRITICAL: Preserve exact logical modifiers and negations (e.g., "NOT", "EXCEPT", "only", "all of the following").
     - Keep multiple-choice options concise, grammatically parallel, and faithful to the Arabic wording — NEVER add parenthetical hints or clarifications that could reveal which option is correct.
-11. Short UI fields ("category_name", "course_title", "lesson_title", "library_title", "exam_title"): keep concise and natural without bloat or unnecessary parenthetical transliterations unless canonical (like book titles).`;
+11. Short UI fields ("course_title", "lesson_title", "library_title", "exam_title"): keep concise and natural without bloat or unnecessary parenthetical transliterations unless canonical (like book titles).`;
 
 export function toWesternDigits(value: string): string {
   return value

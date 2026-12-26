@@ -19,13 +19,6 @@ function asText(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-async function resolveCategory(categoryId: unknown): Promise<string | null | "INVALID"> {
-  if (categoryId === null || categoryId === undefined || categoryId === "") return null;
-  if (typeof categoryId !== "string") return "INVALID";
-  const found = await prisma.category.findUnique({ where: { id: categoryId }, select: { id: true } });
-  return found ? categoryId : "INVALID";
-}
-
 export async function PATCH(request: Request, { params }: Context) {
   const guard = await requireAdmin();
   if (guard.response) return guard.response;
@@ -36,10 +29,7 @@ export async function PATCH(request: Request, { params }: Context) {
   if (body.type !== undefined && !(LIBRARY_TYPES as readonly string[]).includes(String(body.type).toLowerCase())) {
     return NextResponse.json({ error: "نوع العنصر غير صالح" }, { status: 400 });
   }
-  const categoryId = await resolveCategory(body.categoryId);
-  if (categoryId === "INVALID") {
-    return NextResponse.json({ error: "التصنيف غير موجود" }, { status: 400 });
-  }
+
 
   let coverImageUrl: string | null | undefined;
   if (body.coverImageUrl === undefined) {
@@ -119,7 +109,6 @@ export async function PATCH(request: Request, { params }: Context) {
         descriptionAr: hasDescriptionAr ? nextDescriptionAr : undefined,
         descriptionEn: descriptionEnUpdate,
         contentUrl: asText(body.contentUrl) ?? asText(body.mediaUrl) ?? undefined,
-        categoryId: body.categoryId === null || body.categoryId === "" ? null : (categoryId ?? undefined),
         coverImageUrl,
       },
     });

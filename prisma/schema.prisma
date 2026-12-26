@@ -69,20 +69,6 @@ model Instructor {
   @@map("instructors")
 }
 
-model Category {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  nameAr    String   @map("name_ar")
-  nameEn    String   @map("name_en")
-  slug      String   @unique(map: "categories_slug_key")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-
-  // Categories are used for LIBRARY items only (Course uses `path`).
-  libraryItems LibraryItem[]
-
-  @@map("categories")
-}
-
 enum CoursePath {
   BEGINNER
   INTERMEDIATE
@@ -176,8 +162,7 @@ model LibraryItem {
   descriptionAr String?   @map("description_ar")
   descriptionEn String?   @map("description_en")
   contentUrl    String    @map("content_url")
-  categoryId    String?   @map("category_id") @db.Uuid
-  category      Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
   coverImageUrl String?   @map("cover_image_url")
   publishedAt   DateTime? @map("published_at") @db.Timestamptz(6)
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -185,7 +170,6 @@ model LibraryItem {
 
   courseReferences CourseLibraryReference[]
 
-  @@index([categoryId], map: "idx_library_items_category_id")
   @@index([type], map: "idx_library_items_type")
   @@index([publishedAt(sort: Desc)], map: "idx_library_items_published")
   @@map("library_items")

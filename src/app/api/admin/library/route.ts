@@ -30,17 +30,6 @@ export async function POST(request: Request) {
   if (!libraryTypes.includes(type as (typeof libraryTypes)[number]) || !titleAr) {
     return NextResponse.json({ error: "بيانات عنصر المكتبة غير صحيحة" }, { status: 400 });
   }
-  let categoryId = asText(body.categoryId);
-  const categoryText = asText(body.category);
-  if (!categoryId && categoryText) {
-    const found = await prisma.category.findFirst({
-      where: { OR: [{ nameAr: categoryText }, { nameEn: categoryText }, { slug: categoryText.toLowerCase().replace(/\s+/g, "-") }] },
-      select: { id: true },
-    });
-    categoryId = found?.id ?? null;
-  } else if (categoryId && !(await prisma.category.findUnique({ where: { id: categoryId }, select: { id: true } }))) {
-    return NextResponse.json({ error: "التصنيف غير موجود" }, { status: 400 });
-  }
   const publishedAt = body.publishedAt ? new Date(body.publishedAt) : null;
   const coverImageUrl = asText(body.coverImageUrl);
   if (coverImageUrl && !/^https?:\/\//i.test(coverImageUrl)) {
@@ -76,7 +65,6 @@ export async function POST(request: Request) {
       descriptionAr,
       descriptionEn,
       contentUrl: asText(body.contentUrl) ?? asText(body.mediaUrl) ?? "",
-      categoryId,
       coverImageUrl,
       publishedAt: publishedAt && !Number.isNaN(publishedAt.getTime()) ? publishedAt : null,
     },

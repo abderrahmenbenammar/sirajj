@@ -32,7 +32,6 @@ export async function GET(_request: Request, { params }: Context) {
                 titleEn: true,
                 authorName: true,
                 contentUrl: true,
-                category: { select: { nameAr: true, nameEn: true } },
               },
             },
           },
@@ -99,8 +98,7 @@ export async function GET(_request: Request, { params }: Context) {
       titleEn: ref.libraryItem.titleEn,
       authorName: ref.libraryItem.authorName,
       contentUrl: ref.libraryItem.contentUrl,
-      categoryAr: ref.libraryItem.category?.nameAr ?? null,
-      categoryEn: ref.libraryItem.category?.nameEn ?? null,
+
     })),
     progress,
     completedLessonIds,

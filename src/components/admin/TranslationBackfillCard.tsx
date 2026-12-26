@@ -5,7 +5,6 @@ import { CheckCircle2, Languages, Loader2, RefreshCw, Square } from "lucide-reac
 import { useLang } from "@/lib/lang-context";
 
 type TableName =
-  | "category"
   | "instructor"
   | "course"
   | "lesson"
@@ -28,7 +27,6 @@ type BackfillResult = {
 };
 
 const TABLE_LABELS: { key: TableName; ar: string; en: string }[] = [
-  { key: "category", ar: "تصنيفات", en: "Categories" },
   { key: "instructor", ar: "مدرّسون", en: "Instructors" },
   { key: "course", ar: "دورات", en: "Courses" },
   { key: "lesson", ar: "دروس", en: "Lessons" },

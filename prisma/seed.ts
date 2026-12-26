@@ -3,16 +3,6 @@ import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 
 // بيانات مرجعية فقط — لا دورات تجريبية ولا مستخدمون ولا نقل من dev.db
-const categories = [
-  { slug: "aqeedah", nameAr: "عقيدة", nameEn: "Aqeedah" },
-  { slug: "fiqh", nameAr: "فقه", nameEn: "Fiqh" },
-  { slug: "hadith", nameAr: "حديث", nameEn: "Hadith" },
-  { slug: "tafsir", nameAr: "تفسير", nameEn: "Tafsir" },
-  { slug: "seerah", nameAr: "سيرة", nameEn: "Seerah" },
-  { slug: "usul-al-fiqh", nameAr: "أصول فقه", nameEn: "Usul al-Fiqh" },
-  { slug: "quran-sciences", nameAr: "علوم قرآن", nameEn: "Quranic Sciences" },
-];
-
 const faqs = [
   {
     category: "general",
@@ -57,14 +47,6 @@ const faqs = [
 ];
 
 async function main() {
-  for (const c of categories) {
-    await prisma.category.upsert({
-      where: { slug: c.slug },
-      update: { nameAr: c.nameAr, nameEn: c.nameEn },
-      create: c,
-    });
-  }
-  console.log(`seeded ${categories.length} categories`);
 
   const faqCount = await prisma.faq.count();
   if (faqCount === 0) {

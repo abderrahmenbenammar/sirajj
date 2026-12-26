@@ -19,8 +19,7 @@ export interface ApiCourseReference {
   titleEn: string;
   authorName: string | null;
   contentUrl: string;
-  categoryAr: string | null;
-  categoryEn: string | null;
+
 }
 
 export interface ApiCourse {

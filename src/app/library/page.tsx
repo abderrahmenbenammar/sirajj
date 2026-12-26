@@ -2,7 +2,7 @@
 
 import { useLang } from "@/lib/lang-context";
 import LibraryCard from "@/components/library/LibraryCard";
-import { fetchCategories, fetchLibrary, type ApiCategory, type ApiLibraryItem } from "@/lib/library-api";
+import { fetchLibrary, type ApiLibraryItem } from "@/lib/library-api";
 import { useEffect, useState } from "react";
 import { BookOpen, FileText, Search, Mic } from "lucide-react";
 import SirajLoading from "@/components/ui/SirajLoading";
@@ -20,16 +20,12 @@ export default function LibraryPage() {
   const { t } = useLang();
   const [tab, setTab] = useState<Tab>("books");
   const [search, setSearch] = useState("");
-  const [categoryId, setCategoryId] = useState("");
-  const [categories, setCategories] = useState<ApiCategory[]>([]);
+
   const [items, setItems] = useState<ApiLibraryItem[]>([]);
   const [counts, setCounts] = useState<Record<Tab, number>>({ books: 0, articles: 0, research: 0, lectures: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    fetchCategories().then(setCategories).catch(() => undefined);
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -38,7 +34,7 @@ export default function LibraryPage() {
       setError("");
       const active = TAB_META.find((entry) => entry.key === tab);
       Promise.all([
-        fetchLibrary({ type: active?.type, q: search || undefined, categoryId: categoryId || undefined, take: 50 }),
+        fetchLibrary({ type: active?.type, q: search || undefined, take: 50 }),
         ...TAB_META.map((entry) => fetchLibrary({ type: entry.type, take: 1 })),
       ])
         .then(([result, ...totals]) => {
@@ -62,7 +58,7 @@ export default function LibraryPage() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [tab, search, categoryId, t]);
+  }, [tab, search, t]);
 
   return (
     <div className="py-12 sm:py-16">
@@ -85,7 +81,7 @@ export default function LibraryPage() {
           {TAB_META.map((t_item) => (
             <button
               key={t_item.key}
-              onClick={() => { setTab(t_item.key); setSearch(""); setCategoryId(""); }}
+              onClick={() => { setTab(t_item.key); setSearch(""); }}
               className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-base font-medium transition-all duration-200 ${
                 tab === t_item.key
                   ? "bg-emerald-700 text-white shadow-lg shadow-emerald-500/20"
@@ -101,7 +97,7 @@ export default function LibraryPage() {
           ))}
         </div>
 
-        {/* Search + category */}
+        {/* Search */}
         <div className="flex flex-col sm:flex-row gap-3 mb-8">
           <div className="relative flex-1">
             <Search size={18} className="absolute start-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -113,16 +109,7 @@ export default function LibraryPage() {
               className="w-full ps-10 pe-4 py-2.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl text-base text-gray-900 dark:text-white placeholder-gray-400 outline-none focus:border-emerald-500 transition-colors"
             />
           </div>
-          <select
-            value={categoryId}
-            onChange={(e) => setCategoryId(e.target.value)}
-            className="px-4 py-2.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl text-base text-gray-700 dark:text-gray-300 outline-none appearance-none cursor-pointer"
-          >
-            <option value="">{t("كل التصنيفات", "All categories")}</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>{t(category.nameAr, category.nameEn)}</option>
-            ))}
-          </select>
+
         </div>
 
         {/* Grid */}

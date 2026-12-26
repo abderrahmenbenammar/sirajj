@@ -63,10 +63,7 @@ export type LibraryItem = {
   authorName: string | null;
   contentUrl: string;
   coverImageUrl: string | null;
-  categoryId: string | null;
 };
-
-export type AdminCategory = { id: string; nameAr: string; nameEn: string; slug: string };
 
 export type AdminFaq = {
   id: string;

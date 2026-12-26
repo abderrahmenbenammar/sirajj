@@ -9,7 +9,6 @@ import {
   BookOpen,
   CalendarCheck,
   FileQuestion,
-  FolderTree,
   HelpCircle,
   LayoutDashboard,
   LibraryBig,
@@ -57,7 +56,6 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       { href: "/admin/library", labelAr: "المكتبة", labelEn: "Library", icon: LibraryBig },
       { href: "/admin/mutoon", labelAr: "المتون", labelEn: "Mutoon", icon: ScrollText },
       { href: "/admin/exams", labelAr: "الاختبارات", labelEn: "Exams", icon: FileQuestion },
-      { href: "/admin/categories", labelAr: "التصنيفات", labelEn: "Categories", icon: FolderTree },
     ],
   },
   {

@@ -30,7 +30,6 @@ export async function GET() {
               titleEn: true,
               authorName: true,
               contentUrl: true,
-              category: { select: { nameAr: true, nameEn: true } },
             },
           },
         },
@@ -64,8 +63,7 @@ export async function GET() {
       titleEn: ref.libraryItem.titleEn,
       authorName: ref.libraryItem.authorName,
       contentUrl: ref.libraryItem.contentUrl,
-      categoryAr: ref.libraryItem.category?.nameAr ?? null,
-      categoryEn: ref.libraryItem.category?.nameEn ?? null,
+
     })),
   })), { headers: { "Cache-Control": "public, max-age=15, s-maxage=60, stale-while-revalidate=180" } });
 }

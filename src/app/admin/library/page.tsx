@@ -77,7 +77,6 @@ export default function AdminLibraryPage() {
     type: "book",
     title: "",
     author: "",
-    category: "",
     description: "",
     content: "",
     mediaUrl: "",
@@ -147,7 +146,6 @@ export default function AdminLibraryPage() {
       type: "book",
       title: "",
       author: "",
-      category: "",
       description: "",
       content: "",
       mediaUrl: "",
@@ -598,17 +596,6 @@ export default function AdminLibraryPage() {
               />
             </div>
 
-            <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-200">
-                {t("التصنيف", "Category")}
-              </label>
-              <input
-                placeholder={t("مثال: العقيدة", "e.g. Creed")}
-                value={libraryForm.category}
-                onChange={(e) => setLibraryForm({ ...libraryForm, category: e.target.value })}
-                className="admin-input"
-              />
-            </div>
           </div>
 
           <div className="space-y-2">

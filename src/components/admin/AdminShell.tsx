@@ -20,7 +20,6 @@ import {
   ScrollText,
   Send,
   Settings,
-  Tags,
   Users,
   X,
   type LucideIcon,
@@ -42,7 +41,6 @@ const NAV: NavBlock[] = [
       { href: "/admin/exams", ar: "الاختبارات", en: "Exams", icon: GraduationCap },
       { href: "/admin/attendance", ar: "الحضور", en: "Attendance", icon: ClipboardCheck },
       { href: "/admin/notifications", ar: "إشعارات الحلقات", en: "Notifications", icon: Bell },
-      { href: "/admin/categories", ar: "التصنيفات", en: "Categories", icon: Tags },
       { href: "/admin/library", ar: "المكتبة", en: "Library", icon: LibraryBig },
       { href: "/admin/mutoon", ar: "المتون", en: "Mutoon", icon: ScrollText },
     ],
@@ -84,7 +82,6 @@ function pageTitle(pathname: string, t: (ar: string, en: string) => string): str
   if (pathname === "/admin/library") return t("المكتبة", "Library");
   if (pathname === "/admin/mutoon") return t("المتون", "Mutoon");
   if (pathname.startsWith("/admin/mutoon/")) return t("إضافة متن", "New matn");
-  if (pathname === "/admin/categories") return t("التصنيفات", "Categories");
   if (pathname === "/admin/contact") return t("الرسائل", "Messages");
   if (pathname === "/admin/newsletter") return t("النشرة البريدية", "Newsletter");
   if (pathname === "/admin/faqs") return t("الأسئلة الشائعة", "FAQs");

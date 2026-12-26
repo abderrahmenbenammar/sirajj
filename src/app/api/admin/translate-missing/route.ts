@@ -10,7 +10,6 @@ import {
 export const maxDuration = 60;
 
 type TableName =
-  | "category"
   | "instructor"
   | "course"
   | "lesson"
@@ -31,7 +30,6 @@ type PendingTask = {
 
 async function collectPendingTasks(): Promise<{ tasks: PendingTask[]; counts: Record<TableName, number> }> {
   const [
-    categories,
     instructors,
     courses,
     lessons,
@@ -41,7 +39,6 @@ async function collectPendingTasks(): Promise<{ tasks: PendingTask[]; counts: Re
     options,
     faqs,
   ] = await Promise.all([
-    prisma.category.findMany({ select: { id: true, nameAr: true, nameEn: true } }),
     prisma.instructor.findMany({ select: { id: true, nameAr: true, nameEn: true } }),
     prisma.course.findMany({
       select: {
@@ -70,7 +67,6 @@ async function collectPendingTasks(): Promise<{ tasks: PendingTask[]; counts: Re
 
   const tasks: PendingTask[] = [];
   const counts: Record<TableName, number> = {
-    category: 0,
     instructor: 0,
     course: 0,
     lesson: 0,
@@ -88,7 +84,6 @@ async function collectPendingTasks(): Promise<{ tasks: PendingTask[]; counts: Re
     }
   };
 
-  for (const row of categories) push("category", row.id, "nameEn", row.nameAr, row.nameEn, "category_name");
   for (const row of instructors) push("instructor", row.id, "nameEn", row.nameAr, row.nameEn, "instructor_name");
   for (const row of courses) {
     push("course", row.id, "titleEn", row.titleAr, row.titleEn, "course_title");
@@ -152,9 +147,7 @@ export async function POST(request: Request) {
 
   for (const entry of grouped.values()) {
     switch (entry.table) {
-      case "category":
-        await prisma.category.update({ where: { id: entry.id }, data: entry.data });
-        break;
+
       case "instructor":
         await prisma.instructor.update({ where: { id: entry.id }, data: entry.data });
         break;
