@@ -54,6 +54,24 @@ export type NextStageDestination = {
 };
 
 const QUESTION_TYPES: readonly string[] = ["write", "reorder", "fill_blank", "mcq", "voice"];
+
+const MAX_REORDER_CHUNKS = 9;
+
+function buildReorderChunks(words: string[], maxChunks = MAX_REORDER_CHUNKS): string[] {
+  if (words.length <= maxChunks || maxChunks <= 1) {
+    return words;
+  }
+  const baseSize = Math.floor(words.length / maxChunks);
+  const remainder = words.length % maxChunks;
+  const chunks: string[] = [];
+  let cursor = 0;
+  for (let i = 0; i < maxChunks; i += 1) {
+    const size = baseSize + (i < remainder ? 1 : 0);
+    chunks.push(words.slice(cursor, cursor + size).join(" "));
+    cursor += size;
+  }
+  return chunks;
+}
 const OPTION_LETTERS = ["أ", "ب", "ج", "د", "هـ", "و", "ز", "ح"];
 const MAX_BLANKS = 3;
 const MAX_REQUEUES_PER_ITEM = 2;
@@ -333,16 +351,24 @@ export default function MatnQuizForm({
         ? "scaffold"
         : "upgrade";
 
-  const scrambleOrder = useMemo(
-    () =>
-      current
-        ? shuffleWithSeed(
-            answerWords.map((_, index) => index),
-            hashSeed(current.correctAnswer, currentIndex + 1),
-          )
-        : [],
-    [answerWords, current, currentIndex],
+  const reorderChunks = useMemo(
+    () => buildReorderChunks(answerWords, MAX_REORDER_CHUNKS),
+    [answerWords],
   );
+
+  const isChunkedReorder = reorderChunks.length < answerWords.length;
+
+  const scrambleOrder = useMemo(() => {
+    if (!current || reorderChunks.length === 0) return [] as number[];
+    const shuffled = shuffleWithSeed(
+      reorderChunks.map((_, index) => index),
+      hashSeed(current.correctAnswer, currentIndex + 1),
+    );
+    if (shuffled.length > 1 && shuffled.every((idx, pos) => idx === pos)) {
+      return [...shuffled.slice(1), shuffled[0]];
+    }
+    return shuffled;
+  }, [reorderChunks, current, currentIndex]);
 
   const blankIndices = useMemo(
     () => (activeType === "fill_blank" ? computeBlankIndices(answerWords) : []),
@@ -366,23 +392,35 @@ export default function MatnQuizForm({
     if (hintLevel <= 0 || !current || activeType === "mcq" || answerWords.length === 0) {
       return null;
     }
-    if (activeType === "reorder") {
+    if (activeType === "reorder" && reorderChunks.length > 0) {
       let targetPos = reorderPicks.length;
       for (let i = 0; i < reorderPicks.length; i += 1) {
-        if (answerWords[reorderPicks[i]] !== answerWords[i]) {
+        if (reorderChunks[reorderPicks[i]] !== reorderChunks[i]) {
           targetPos = i;
           break;
         }
       }
-      const word = answerWords[Math.min(targetPos, answerWords.length - 1)];
+      const chunk = reorderChunks[Math.min(targetPos, reorderChunks.length - 1)];
+      if (isChunkedReorder) {
+        const firstWord = chunk.split(/\s+/)[0] ?? chunk;
+        return hintLevel === 1
+          ? t(
+              `تلميح: القطعة رقم ${targetPos + 1} تبدأ بـ «${firstWord}»`,
+              `Hint: Chunk #${targetPos + 1} starts with "${firstWord}"`,
+            )
+          : t(
+              `تلميح: القطعة رقم ${targetPos + 1} هي «${chunk}»`,
+              `Hint: Chunk #${targetPos + 1} is "${chunk}"`,
+            );
+      }
       return hintLevel === 1
         ? t(
-            `تلميح: الكلمة رقم ${targetPos + 1} تبدأ بـ «${word.slice(0, 2)}»`,
-            `Hint: Word #${targetPos + 1} starts with "${word.slice(0, 2)}"`,
+            `تلميح: الكلمة رقم ${targetPos + 1} تبدأ بـ «${chunk.slice(0, 2)}»`,
+            `Hint: Word #${targetPos + 1} starts with "${chunk.slice(0, 2)}"`,
           )
         : t(
-            `تلميح: الكلمة رقم ${targetPos + 1} هي «${word}»`,
-            `Hint: Word #${targetPos + 1} is "${word}"`,
+            `تلميح: الكلمة رقم ${targetPos + 1} هي «${chunk}»`,
+            `Hint: Word #${targetPos + 1} is "${chunk}"`,
           );
     }
     if (activeType === "fill_blank" && blankIndices.length > 0) {
@@ -406,7 +444,7 @@ export default function MatnQuizForm({
       `تلميح: يبدأ المقطع بـ «${answerWords.slice(0, revealCount).join(" ")}...»`,
       `Hint: Starts with "${answerWords.slice(0, revealCount).join(" ")}..."`,
     );
-  }, [activeType, answerWords, blankIndices, blankValues, current, hintLevel, reorderPicks, t]);
+  }, [activeType, answerWords, blankIndices, blankValues, current, hintLevel, isChunkedReorder, reorderChunks, reorderPicks, t]);
 
   if (totalQuestions === 0 || !current) {
     return (
@@ -462,7 +500,7 @@ export default function MatnQuizForm({
 
   const getSubmittedText = (): string => {
     if (activeType === "reorder") {
-      return reorderPicks.map((index) => answerWords[index]).filter(Boolean).join(" ");
+      return reorderPicks.map((index) => reorderChunks[index]).filter(Boolean).join(" ");
     }
     if (activeType === "fill_blank") {
       let position = 0;
@@ -481,7 +519,7 @@ export default function MatnQuizForm({
 
   const canSubmit =
     activeType === "reorder"
-      ? answerWords.length > 0 && reorderPicks.length === answerWords.length
+      ? reorderChunks.length > 0 && reorderPicks.length === reorderChunks.length
       : activeType === "fill_blank"
         ? blankIndices.length > 0 &&
           blankIndices.every((_, position) => (blankValues[position] ?? "").trim().length > 0)
@@ -611,23 +649,30 @@ export default function MatnQuizForm({
     }
 
     if (activeType === "reorder") {
-      const stuWords = normalizeArabicText(text).split(/\s+/).filter(Boolean);
-      const corWords = normalizeArabicText(current.correctAnswer).split(/\s+/).filter(Boolean);
-      if (stuWords.length > 0 && corWords.length > 0) {
-        const exactPositions = corWords.filter((w, i) => stuWords[i] === w).length;
-        const pct = Math.round((exactPositions / Math.max(stuWords.length, corWords.length)) * 100);
+      const corChunks = reorderChunks.map((chunk) => normalizeArabicText(chunk));
+      const stuChunks = reorderPicks.map((idx) => normalizeArabicText(reorderChunks[idx] ?? ""));
+      if (corChunks.length > 0 && stuChunks.length === corChunks.length) {
+        const exactPositions = corChunks.filter((chunk, i) => stuChunks[i] === chunk).length;
+        const pct = Math.round((exactPositions / corChunks.length) * 100);
         const passedOrder = pct >= passThreshold;
         finalizeGradedResult(text, {
           isPassed: passedOrder,
           score: pct,
           feedback: passedOrder
             ? pct === 100
-              ? t("ممتاز! ترتيب الكلمات صحيح تمامًا.", "Perfect! Exact word order.")
+              ? isChunkedReorder
+                ? t("ممتاز! ترتيب القطع صحيح تمامًا.", "Perfect! Exact chunk order.")
+                : t("ممتاز! ترتيب الكلمات صحيح تمامًا.", "Perfect! Exact word order.")
               : t("ترتيب متقن قريب جدًا من النص الصحيح.", "Great ordering, very close to exact.")
-            : t(
-                "الترتيب يحتاج مراجعة، انتبه لتسلسل كلمات المتن ثم أعد المحاولة.",
-                "Word order needs review — check the sequence and try again.",
-              ),
+            : isChunkedReorder
+              ? t(
+                  "الترتيب يحتاج مراجعة، انتبه لتسلسل قطع المتن ثم أعد المحاولة.",
+                  "Chunk order needs review — check the sequence and try again.",
+                )
+              : t(
+                  "الترتيب يحتاج مراجعة، انتبه لتسلسل كلمات المتن ثم أعد المحاولة.",
+                  "Word order needs review — check the sequence and try again.",
+                ),
         });
         return;
       }
@@ -1043,12 +1088,12 @@ export default function MatnQuizForm({
               <div className="mt-4">
                 <p className="flex items-center gap-1.5 text-base font-medium text-gray-700 dark:text-gray-300">
                   <GripVertical size={15} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-                  {t("رتّب الكلمات لتكوين المقطع الصحيح", "Arrange the words to form the correct passage")}
+                  {isChunkedReorder ? t("رتّب القطع لتكوين المقطع الصحيح", "Arrange the chunks to form the correct passage") : t("رتّب الكلمات لتكوين المقطع الصحيح", "Arrange the words to form the correct passage")}
                 </p>
                 <div className="mt-2 min-h-[3.5rem] rounded-xl border-2 border-dashed border-emerald-300 bg-emerald-50/60 p-2.5 dark:border-emerald-800 dark:bg-emerald-950/30">
                   {reorderPicks.length === 0 ? (
                     <p className="p-1 text-base font-medium text-gray-400 dark:text-gray-500">
-                      {t("انقر الكلمات بالترتيب من لوحة الكلمات أدناه", "Tap the words in order from the word bank below")}
+                      {isChunkedReorder ? t("انقر القطع بالترتيب من اللوحة أدناه", "Tap the chunks in order from the bank below") : t("انقر الكلمات بالترتيب من لوحة الكلمات أدناه", "Tap the words in order from the word bank below")}
                     </p>
                   ) : (
                     <div className="flex flex-wrap gap-1.5">
@@ -1061,9 +1106,9 @@ export default function MatnQuizForm({
                             setReorderPicks((prev) => prev.filter((_, pos) => pos !== position));
                             playMatnSfx("tap");
                           }}
-                          className="rounded-lg border border-emerald-500 bg-white px-2.5 py-1 text-base font-medium text-emerald-700 shadow-sm transition-colors hover:border-red-300 hover:text-red-600 disabled:opacity-60 dark:border-emerald-700 dark:bg-gray-900 dark:text-emerald-300"
+                          className="rounded-lg whitespace-normal text-start leading-snug border border-emerald-500 bg-white px-2.5 py-1 text-base font-medium text-emerald-700 shadow-sm transition-colors hover:border-red-300 hover:text-red-600 disabled:opacity-60 dark:border-emerald-700 dark:bg-gray-900 dark:text-emerald-300"
                         >
-                          {answerWords[wordIndex]}
+                          {reorderChunks[wordIndex]}
                         </button>
                       ))}
                     </div>
@@ -1081,12 +1126,12 @@ export default function MatnQuizForm({
                           setReorderPicks((prev) => [...prev, index]);
                           playMatnSfx("tap");
                         }}
-                        className="rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-base font-medium text-gray-700 shadow-sm transition-colors hover:border-emerald-400 hover:text-emerald-700 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:border-emerald-700 dark:hover:text-emerald-400"
+                        className="rounded-lg whitespace-normal text-start leading-snug border border-gray-300 bg-white px-2.5 py-1 text-base font-medium text-gray-700 shadow-sm transition-colors hover:border-emerald-400 hover:text-emerald-700 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:border-emerald-700 dark:hover:text-emerald-400"
                       >
-                        {answerWords[index]}
+                        {reorderChunks[index]}
                       </button>
                     ))}
-                  {reorderPicks.length === answerWords.length && answerWords.length > 0 && (
+                  {reorderPicks.length === reorderChunks.length && reorderChunks.length > 0 && (
                     <span className="flex items-center gap-1 rounded-lg bg-emerald-100 px-2 py-1 text-base font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                       <CheckCircle2 size={13} />
                       {t("اكتمل الترتيب", "Ordering complete")}

@@ -427,7 +427,8 @@ function resolveLessonMode(
   }
 
   if (desired === "reorder") {
-    if (wc >= 3 && wc <= reorderMaxWords) return "reorder";
+    void reorderMaxWords;
+    if (wc >= 3) return "reorder";
     if (wc >= 2) return "fill_blank";
     if (distractorCount >= 1) return "mcq";
     return "write";
