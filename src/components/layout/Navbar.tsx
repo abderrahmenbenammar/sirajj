@@ -6,10 +6,23 @@ import { usePathname } from "next/navigation";
 import { useLang } from "@/lib/lang-context";
 import { useTheme } from "@/lib/theme-context";
 import { useAuth } from "@/lib/auth-context";
-import { useState, useEffect } from "react";
-import { Menu, X, Search, Sun, Moon, User, LogOut, ShieldCheck, Brain } from "lucide-react";
+import { useState, useEffect, useSyncExternalStore } from "react";
+import { Capacitor } from "@capacitor/core";
+import { Menu, X, Search, Sun, Moon, User, LogOut, ShieldCheck, Brain, Download, Compass } from "lucide-react";
 import SirajTooltip from "@/components/ui/SirajTooltip";
 import NotificationBell from "@/components/layout/NotificationBell";
+
+const APK_URL = "/downloads/siraj.apk";
+const APK_DOWNLOADED_KEY = "siraj_apk_downloaded";
+const emptySubscribe = () => () => {};
+const getIsWebSnapshot = () => {
+  try {
+    return !Capacitor.isNativePlatform();
+  } catch {
+    return true;
+  }
+};
+const getServerSnapshot = () => false;
 
 export default function Navbar() {
   const { lang, toggleLang, t } = useLang();
@@ -20,6 +33,7 @@ export default function Navbar() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const showAppLinks = useSyncExternalStore(emptySubscribe, getIsWebSnapshot, getServerSnapshot);
   const [apiCourses, setApiCourses] = useState<{ id: string; title: string; titleEn: string }[]>([]);
   const [apiLibrary, setApiLibrary] = useState<{ id: string; titleAr: string; titleEn: string; type: string }[]>([]);
 
@@ -260,6 +274,40 @@ export default function Navbar() {
                 >
                   {t("ابدأ رحلة التعلم", "Start Learning")}
                 </Link>
+              )}
+              {showAppLinks && (
+                <div className="mt-[8px] pt-[8px] border-t border-gray-200 dark:border-gray-800 space-y-[6px]">
+                  <p className="px-[16px] text-[12px] font-semibold text-gray-500 dark:text-gray-400">
+                    {t("تطبيق سراج", "SIRAJ App")}
+                  </p>
+                  <a
+                    href={APK_URL}
+                    download="siraj.apk"
+                    onClick={() => {
+                      try {
+                        window.localStorage.setItem(APK_DOWNLOADED_KEY, "true");
+                      } catch {}
+                      setMobileOpen(false);
+                    }}
+                    className="flex items-center justify-between gap-[8px] px-[16px] py-[10px] rounded-[8px] text-[15px] font-medium leading-normal whitespace-nowrap bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/60 transition-colors"
+                  >
+                    <span className="flex items-center gap-[8px] min-w-0">
+                      <Download size={16} className="shrink-0" aria-hidden="true" />
+                      <span className="truncate">{t("تحميل التطبيق (أندرويد)", "Download App (Android)")}</span>
+                    </span>
+                    <span className="shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-[8px] py-[2px] text-[11px] font-semibold leading-none text-emerald-700 dark:text-emerald-300">
+                      APK
+                    </span>
+                  </a>
+                  <Link
+                    href="/install-ios"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center gap-[8px] px-[16px] py-[10px] rounded-[8px] text-[15px] font-medium leading-normal whitespace-nowrap text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800 border border-gray-200 dark:border-gray-700/70 transition-colors"
+                  >
+                    <Compass size={16} className="shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                    <span className="truncate">{t("طريقة التثبيت على iPhone", "How to install on iPhone")}</span>
+                  </Link>
+                </div>
               )}
             </div>
           </div>
