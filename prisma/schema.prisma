@@ -44,6 +44,8 @@ model User {
   sessions          UserSession[]
   resetTokens       PasswordResetToken[]
   apiRateLimits     ApiRateLimit[]
+  matnQuizProgress  MatnQuizProgress[]
+  studyStreak       UserStudyStreak?
 
   @@map("users")
   createdAttendanceSessions AttendanceSession[] @relation("AttendanceSessionCreator")
@@ -598,6 +600,7 @@ model Matn {
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
   quizzes     MatnQuiz[]
+  progress    MatnQuizProgress[]
 
   @@map("mutoon")
 }
@@ -614,6 +617,8 @@ model MatnQuiz {
   options       Json?    @db.JsonB
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  progress      MatnQuizProgress[]
 
   @@index([matnId], map: "matn_quizzes_matn_id")
   @@map("matn_quizzes")
@@ -680,4 +685,50 @@ model ScheduledNotification {
 
   @@index([status, scheduledFor], map: "idx_scheduled_notifications_status_for")
   @@map("scheduled_notifications")
+}
+
+model MatnQuizProgress {
+  id             String    @id @default(cuid())
+  userId         String    @map("user_id") @db.Uuid
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  matnId         String    @map("matn_id")
+  matn           Matn      @relation(fields: [matnId], references: [id], onDelete: Cascade)
+  quizId         String    @map("quiz_id")
+  quiz           MatnQuiz  @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  easeFactor     Float     @default(2.5) @map("ease_factor")
+  intervalDays   Int       @default(0) @map("interval_days")
+  repetitions    Int       @default(0)
+  lapses         Int       @default(0)
+  reviewCount    Int       @default(0) @map("review_count")
+  correctCount   Int       @default(0) @map("correct_count")
+  lastScore      Int       @default(0) @map("last_score")
+  bestScore      Int       @default(0) @map("best_score")
+  masteryLevel   Int       @default(0) @map("mastery_level")
+  nextReviewAt   DateTime  @default(now()) @map("next_review_at") @db.Timestamptz(6)
+  lastReviewedAt DateTime? @map("last_reviewed_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([userId, quizId], map: "matn_quiz_progress_user_quiz_key")
+  @@index([userId, nextReviewAt], map: "matn_quiz_progress_user_due_idx")
+  @@index([userId, matnId], map: "matn_quiz_progress_user_matn_idx")
+  @@index([matnId], map: "matn_quiz_progress_matn_id_idx")
+  @@index([quizId], map: "matn_quiz_progress_quiz_id_idx")
+  @@map("matn_quiz_progress")
+}
+
+model UserStudyStreak {
+  userId            String   @id @map("user_id") @db.Uuid
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  currentStreak     Int      @default(0) @map("current_streak")
+  longestStreak     Int      @default(0) @map("longest_streak")
+  totalXp           Int      @default(0) @map("total_xp")
+  todayXp           Int      @default(0) @map("today_xp")
+  dailyGoalXp       Int      @default(50) @map("daily_goal_xp")
+  lastStudyDate     String?  @map("last_study_date")
+  streakFreezeCount Int      @default(1) @map("streak_freeze_count")
+  lastFreezeWeek    String?  @map("last_freeze_week")
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("user_study_streaks")
 }

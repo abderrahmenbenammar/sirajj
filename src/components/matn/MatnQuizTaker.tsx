@@ -2,10 +2,13 @@
 
 import { HelpCircle } from "lucide-react";
 import { useLang } from "@/lib/lang-context";
+import type { QuizProgressDTO, StreakDTO } from "@/lib/matn-srs";
 import MatnQuizForm from "@/components/MatnQuizForm";
 
 export type MatnQuizItem = {
   id: string;
+  matnId?: string;
+  matnTitle?: string;
   question: string;
   correctAnswer: string;
   type?: string | null;
@@ -14,10 +17,20 @@ export type MatnQuizItem = {
 
 export default function MatnQuizTaker({
   title,
+  matnId,
   quizzes,
+  initialProgress,
+  initialStreak,
+  isDailyReview,
+  showMatnBadge,
 }: {
   title?: string;
+  matnId?: string;
   quizzes: MatnQuizItem[];
+  initialProgress?: Record<string, QuizProgressDTO>;
+  initialStreak?: StreakDTO | null;
+  isDailyReview?: boolean;
+  showMatnBadge?: boolean;
 }) {
   const { t } = useLang();
 
@@ -35,7 +48,15 @@ export default function MatnQuizTaker({
     );
   }
 
-  // No stacked question list: the flow starts from the welcome screen and
-  // advances one card at a time inside MatnQuizForm.
-  return <MatnQuizForm title={title} questions={quizzes} />;
+  return (
+    <MatnQuizForm
+      title={title}
+      matnId={matnId}
+      questions={quizzes}
+      initialProgress={initialProgress}
+      initialStreak={initialStreak}
+      isDailyReview={isDailyReview}
+      showMatnBadge={showMatnBadge}
+    />
+  );
 }
