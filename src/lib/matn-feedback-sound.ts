@@ -2,7 +2,7 @@
 
 const SFX_MUTE_KEY = "siraj_matn_sfx_muted";
 
-export type MatnSfxKind = "correct" | "wrong" | "complete" | "tap";
+export type MatnSfxKind = "correct" | "wrong" | "complete" | "tap" | "surprise";
 
 let audioCtx: AudioContext | null = null;
 let mutedInMemory: boolean | null = null;
@@ -72,6 +72,9 @@ export function playMatnSfx(kind: MatnSfxKind): void {
     if (!ctx) return;
     if (kind === "tap") {
       playTone(ctx, 520, 0, 0.055, 0.04, "sine");
+    } else if (kind === "surprise") {
+      playTone(ctx, 587.33, 0, 0.12, 0.07, "sine");
+      playTone(ctx, 880, 0.09, 0.18, 0.07, "triangle");
     } else if (kind === "correct") {
       playTone(ctx, 523.25, 0, 0.14, 0.09, "triangle");
       playTone(ctx, 659.25, 0.08, 0.16, 0.09, "triangle");

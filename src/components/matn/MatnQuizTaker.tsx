@@ -3,34 +3,33 @@
 import { HelpCircle } from "lucide-react";
 import { useLang } from "@/lib/lang-context";
 import type { QuizProgressDTO, StreakDTO } from "@/lib/matn-srs";
-import MatnQuizForm from "@/components/MatnQuizForm";
+import MatnQuizForm, {
+  type MatnQuizQuestion,
+  type NextStageDestination,
+} from "@/components/MatnQuizForm";
 
-export type MatnQuizItem = {
+export type MatnQuizItem = MatnQuizQuestion & {
   id: string;
-  matnId?: string;
-  matnTitle?: string;
-  question: string;
-  correctAnswer: string;
-  type?: string | null;
-  options?: unknown;
 };
 
 export default function MatnQuizTaker({
   title,
-  matnId,
+  stageLabel,
   quizzes,
   initialProgress,
   initialStreak,
-  isDailyReview,
-  showMatnBadge,
+  nextDestination,
+  backHref,
+  isAdminPreview,
 }: {
   title?: string;
-  matnId?: string;
+  stageLabel?: string;
   quizzes: MatnQuizItem[];
   initialProgress?: Record<string, QuizProgressDTO>;
   initialStreak?: StreakDTO | null;
-  isDailyReview?: boolean;
-  showMatnBadge?: boolean;
+  nextDestination?: NextStageDestination | null;
+  backHref?: string;
+  isAdminPreview?: boolean;
 }) {
   const { t } = useLang();
 
@@ -42,7 +41,7 @@ export default function MatnQuizTaker({
           {t("لا توجد أسئلة بعد", "No questions yet")}
         </p>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          {t("سيضيف المشرف أسئلة التسميع لهذا المتن قريبًا", "Recitation questions for this matn are coming soon")}
+          {t("سيضيف المشرف أسئلة التسميع لهذه المرحلة قريبًا", "Questions for this stage are coming soon")}
         </p>
       </div>
     );
@@ -51,12 +50,13 @@ export default function MatnQuizTaker({
   return (
     <MatnQuizForm
       title={title}
-      matnId={matnId}
+      stageLabel={stageLabel}
       questions={quizzes}
       initialProgress={initialProgress}
       initialStreak={initialStreak}
-      isDailyReview={isDailyReview}
-      showMatnBadge={showMatnBadge}
+      nextDestination={nextDestination}
+      backHref={backHref}
+      isAdminPreview={isAdminPreview}
     />
   );
 }
