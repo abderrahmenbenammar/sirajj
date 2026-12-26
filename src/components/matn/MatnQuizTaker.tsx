@@ -21,6 +21,10 @@ export default function MatnQuizTaker({
   nextDestination,
   backHref,
   isAdminPreview,
+  lessonMatnId,
+  lessonIndex,
+  strictLessonMode,
+  isTrophyLesson,
 }: {
   title?: string;
   stageLabel?: string;
@@ -30,6 +34,10 @@ export default function MatnQuizTaker({
   nextDestination?: NextStageDestination | null;
   backHref?: string;
   isAdminPreview?: boolean;
+  lessonMatnId?: string;
+  lessonIndex?: number;
+  strictLessonMode?: boolean;
+  isTrophyLesson?: boolean;
 }) {
   const { t } = useLang();
 
@@ -57,6 +65,10 @@ export default function MatnQuizTaker({
       nextDestination={nextDestination}
       backHref={backHref}
       isAdminPreview={isAdminPreview}
+      lessonMatnId={lessonMatnId}
+      lessonIndex={lessonIndex}
+      strictLessonMode={strictLessonMode}
+      isTrophyLesson={isTrophyLesson}
     />
   );
 }

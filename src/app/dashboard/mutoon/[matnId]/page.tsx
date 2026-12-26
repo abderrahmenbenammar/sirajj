@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, Lock } from "lucide-react";
+import { ArrowRight, Lock, Trophy } from "lucide-react";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import {
@@ -9,12 +9,12 @@ import {
   serializeQuizProgress,
 } from "@/lib/matn-srs";
 import {
-  type SurpriseCandidate,
+  type LessonProgressDTO,
+  LESSONS_PER_STAGE,
+  TROPHY_LESSON_INDEX,
+  buildLessonSessionItems,
   buildMatnStages,
-  chunkMatnQuizzes,
-  computeSurpriseCount,
-  interleaveSurpriseQuestions,
-  pickSurpriseQuizzes,
+  makeLessonKey,
 } from "@/lib/matn-stages";
 import MatnQuizTaker, { type MatnQuizItem } from "@/components/matn/MatnQuizTaker";
 
@@ -25,7 +25,7 @@ export default async function MatnStageTestPage({
   searchParams,
 }: {
   params: Promise<{ matnId: string }>;
-  searchParams: Promise<{ node?: string }>;
+  searchParams: Promise<{ lesson?: string; node?: string }>;
 }) {
   const { matnId } = await params;
   const resolvedSearch = await searchParams;
@@ -36,7 +36,7 @@ export default async function MatnStageTestPage({
   const isAdmin = session?.user?.role === "ADMIN";
   const now = new Date();
 
-  const [allMutoon, progressRows, streakRow] = await Promise.all([
+  const [allMutoon, progressRows, lessonRows, streakRow] = await Promise.all([
     prisma.matn.findMany({
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
       select: {
@@ -58,6 +58,7 @@ export default async function MatnStageTestPage({
       },
     }),
     prisma.matnQuizProgress.findMany({ where: { userId } }),
+    prisma.matnLessonProgress.findMany({ where: { userId } }),
     prisma.userStudyStreak.findUnique({ where: { userId } }),
   ]);
 
@@ -69,12 +70,24 @@ export default async function MatnStageTestPage({
     progressByQuizId[row.quizId] = serializeQuizProgress(row, now);
   }
 
-  const stages = buildMatnStages(allMutoon, progressByQuizId, isAdmin);
+  const lessonProgressByKey: Record<string, LessonProgressDTO> = {};
+  for (const row of lessonRows) {
+    lessonProgressByKey[makeLessonKey(row.matnId, row.lessonIndex)] = {
+      matnId: row.matnId,
+      lessonIndex: row.lessonIndex,
+      bestScore: row.bestScore,
+      lastScore: row.lastScore,
+      attempts: row.attempts,
+      isCompleted: row.isCompleted,
+      completedAt: row.completedAt ? row.completedAt.toISOString() : null,
+    };
+  }
+
+  const stages = buildMatnStages(allMutoon, lessonProgressByKey, isAdmin);
   const currentStage = stages[stageIdx];
   const currentMatn = allMutoon[stageIdx];
-  const chunks = chunkMatnQuizzes(currentMatn.quizzes);
 
-  if (chunks.length === 0) {
+  if (currentMatn.quizzes.length === 0 || currentStage.nodes.length === 0) {
     return (
       <div className="mx-auto w-full max-w-2xl px-4 py-10 text-center">
         <Link
@@ -94,104 +107,97 @@ export default async function MatnStageTestPage({
     );
   }
 
-  const requestedNode = Number.parseInt(resolvedSearch.node ?? "", 10);
-  const firstActiveNodeIdx = currentStage.nodes.findIndex((n) => n.status === "active");
-  const nodeIndex =
-    Number.isInteger(requestedNode) && requestedNode >= 0 && requestedNode < chunks.length
-      ? requestedNode
-      : firstActiveNodeIdx >= 0
-        ? firstActiveNodeIdx
+  const rawParam = resolvedSearch.lesson ?? resolvedSearch.node ?? "";
+  const requestedLesson = Number.parseInt(rawParam, 10);
+  const firstActiveIdx = currentStage.nodes.findIndex((n) => n.status === "active");
+  const lessonIndex =
+    Number.isInteger(requestedLesson) &&
+    requestedLesson >= 0 &&
+    requestedLesson < LESSONS_PER_STAGE
+      ? requestedLesson
+      : firstActiveIdx >= 0
+        ? firstActiveIdx
         : 0;
 
-  const currentNode = currentStage.nodes[nodeIndex];
+  const currentNode = currentStage.nodes[lessonIndex];
 
   if (currentNode.status === "locked" && !isAdmin) {
+    const prevNode = lessonIndex > 0 ? currentStage.nodes[lessonIndex - 1] : null;
+    const activeLessonInStage = firstActiveIdx >= 0 ? currentStage.nodes[firstActiveIdx] : null;
+    const jumpTarget = activeLessonInStage
+      ? {
+          href: `/dashboard/mutoon/${currentMatn.id}?lesson=${activeLessonInStage.index}`,
+          label: `الانتقال إلى ${activeLessonInStage.title}`,
+        }
+      : {
+          href: "/dashboard/mutoon",
+          label: "العودة إلى خريطة المراحل",
+        };
+
     return (
       <div className="mx-auto w-full max-w-lg px-4 py-12 text-center">
         <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-gray-200 text-gray-500 dark:bg-gray-800 dark:text-gray-400">
           <Lock size={28} />
         </span>
         <h1 className="mt-4 text-xl font-extrabold text-gray-900 dark:text-white">
-          المرحلة مقفلة حاليًا
+          هذا الدرس مقفل حاليًا
         </h1>
         <p className="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-400">
-          أكمل الاختبار السابق بنجاح (85% فأكثر) لفتح «{currentNode.label}» في المرحلة{" "}
-          {currentStage.stageNumber}.
+          {prevNode
+            ? `أكمل «${prevNode.title}» أولًا بنسبة 85% فأكثر لفتح «${currentNode.title}».`
+            : `أكمل المرحلة السابقة (بما فيها درس الكأس الذهبي) لفتح المرحلة ${currentStage.stageNumber}.`}
         </p>
-        <Link
-          href="/dashboard/mutoon"
-          className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl border-b-4 border-emerald-800 bg-emerald-600 px-6 py-3 text-sm font-extrabold text-white transition-all hover:bg-emerald-700"
-        >
-          <ArrowRight size={16} />
-          العودة إلى خريطة المراحل
-        </Link>
+        <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+          <Link
+            href={jumpTarget.href}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border-b-4 border-emerald-800 bg-emerald-600 px-6 py-3 text-sm font-extrabold text-white transition-all hover:bg-emerald-700"
+          >
+            {jumpTarget.label}
+          </Link>
+          {activeLessonInStage && (
+            <Link
+              href="/dashboard/mutoon"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-5 py-3 text-sm font-bold text-gray-700 hover:border-emerald-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
+            >
+              <ArrowRight size={16} />
+              خريطة المراحل
+            </Link>
+          )}
+        </div>
       </div>
     );
   }
 
-  // Pull surprise anti-forgetting questions from earlier stages (0 .. stageIdx - 1).
-  const earlierPool: SurpriseCandidate[] = allMutoon
-    .slice(0, stageIdx)
-    .flatMap((prevMatn) =>
-      prevMatn.quizzes.map((q) => ({
-        ...q,
-        matnTitle: prevMatn.title,
-      })),
-    );
-
-  const currentChunkItems: MatnQuizItem[] = chunks[nodeIndex].map((q) => ({
-    id: q.id,
-    matnId: q.matnId,
-    matnTitle: currentMatn.title,
-    isSurprise: false,
-    question: q.question,
-    correctAnswer: q.correctAnswer,
-    type: q.type,
-    options: q.options,
-  }));
-
-  const surpriseCount = computeSurpriseCount(currentChunkItems.length, earlierPool.length);
-  const pickedSurprises: MatnQuizItem[] = pickSurpriseQuizzes(
-    earlierPool,
+  const sessionQuizzes: MatnQuizItem[] = buildLessonSessionItems(
+    allMutoon,
+    stageIdx,
+    lessonIndex,
     progressByQuizId,
-    surpriseCount,
     now,
-  ).map((q) => ({
-    id: q.id,
-    matnId: q.matnId,
-    matnTitle: q.matnTitle,
-    isSurprise: true,
-    question: q.question,
-    correctAnswer: q.correctAnswer,
-    type: q.type,
-    options: q.options,
-  }));
+  );
 
-  const sessionQuizzes = interleaveSurpriseQuestions(currentChunkItems, pickedSurprises);
-
-  // Determine next test or next stage jump destination.
   let nextDestination: { href: string; label: string } | null = null;
-  if (nodeIndex + 1 < chunks.length) {
-    const nextNode = currentStage.nodes[nodeIndex + 1];
+  if (lessonIndex + 1 < LESSONS_PER_STAGE) {
+    const nextNode = currentStage.nodes[lessonIndex + 1];
     nextDestination = {
-      href: `/dashboard/mutoon/${currentMatn.id}?node=${nodeIndex + 1}`,
-      label: `الانتقال إلى ${nextNode.label}`,
+      href: `/dashboard/mutoon/${currentMatn.id}?lesson=${lessonIndex + 1}`,
+      label: nextNode.isTrophy
+        ? "الانتقال إلى الكأس الذهبي 🏆"
+        : `الانتقال إلى ${nextNode.title}`,
     };
   } else {
-    const nextStage = stages.slice(stageIdx + 1).find((s) => s.totalCount > 0);
+    const nextStage = stages.slice(stageIdx + 1).find((s) => s.quizCount > 0);
     if (nextStage) {
       nextDestination = {
-        href: `/dashboard/mutoon/${nextStage.matnId}?node=0`,
+        href: `/dashboard/mutoon/${nextStage.matnId}?lesson=0`,
         label: `الانتقال إلى المرحلة ${nextStage.stageNumber}: ${nextStage.title}`,
       };
     }
   }
 
   const initialStreak = buildStreakDTO(streakRow, now);
-  const stageLabel =
-    chunks.length > 1
-      ? `المرحلة ${currentStage.stageNumber} · ${currentNode.label}`
-      : `المرحلة ${currentStage.stageNumber}`;
+  const isTrophyLesson = lessonIndex === TROPHY_LESSON_INDEX;
+  const stageLabel = `المرحلة ${currentStage.stageNumber} · ${currentNode.title}`;
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-5 sm:px-6">
@@ -203,13 +209,14 @@ export default async function MatnStageTestPage({
           <ArrowRight size={14} />
           خريطة المراحل
         </Link>
-        <p className="truncate text-sm font-bold text-gray-800 dark:text-gray-200">
-          {currentMatn.title}
+        <p className="inline-flex items-center gap-1.5 truncate text-sm font-bold text-gray-800 dark:text-gray-200">
+          {isTrophyLesson && <Trophy size={15} className="shrink-0 text-amber-500" />}
+          <span className="truncate">{currentMatn.title}</span>
         </p>
       </div>
 
       <MatnQuizTaker
-        title={currentNode.label}
+        title={currentNode.title}
         stageLabel={stageLabel}
         quizzes={sessionQuizzes}
         initialProgress={progressByQuizId}
@@ -217,6 +224,10 @@ export default async function MatnStageTestPage({
         nextDestination={nextDestination}
         backHref="/dashboard/mutoon"
         isAdminPreview={isAdmin}
+        lessonMatnId={currentMatn.id}
+        lessonIndex={lessonIndex}
+        strictLessonMode={true}
+        isTrophyLesson={isTrophyLesson}
       />
     </div>
   );

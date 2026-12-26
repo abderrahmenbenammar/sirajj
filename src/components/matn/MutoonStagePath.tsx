@@ -7,18 +7,19 @@ import {
   ArrowLeft,
   BookOpen,
   Check,
-  Crown,
   Flame,
+  ListOrdered,
   Lock,
+  Mic,
+  Puzzle,
   Shield,
   Sparkles,
-  Star,
   Target,
   Trophy,
   Zap,
 } from "lucide-react";
 import { ALLOWED_DAILY_GOALS, type StreakDTO } from "@/lib/matn-srs";
-import type { MatnStageDTO, StageNodeDTO } from "@/lib/matn-stages";
+import type { LessonKind, MatnStageDTO, StageNodeDTO } from "@/lib/matn-stages";
 
 type MutoonStagePathProps = {
   stages: MatnStageDTO[];
@@ -29,11 +30,9 @@ type MutoonStagePathProps = {
 const WINDING_OFFSETS = [
   "translate-x-0",
   "-translate-x-8 sm:-translate-x-14",
-  "-translate-x-12 sm:-translate-x-24",
-  "-translate-x-6 sm:-translate-x-12",
-  "translate-x-6 sm:translate-x-12",
-  "translate-x-12 sm:translate-x-24",
-  "translate-x-6 sm:translate-x-12",
+  "-translate-x-12 sm:-translate-x-20",
+  "translate-x-8 sm:translate-x-14",
+  "translate-x-0",
 ];
 
 type SelectedNode = {
@@ -42,6 +41,21 @@ type SelectedNode = {
   matnTitle: string;
   node: StageNodeDTO;
 };
+
+function renderLessonIcon(kind: LessonKind, size = 28) {
+  switch (kind) {
+    case "mcq":
+      return <BookOpen size={size} />;
+    case "fill_blank":
+      return <Puzzle size={size} />;
+    case "reorder":
+      return <ListOrdered size={size} />;
+    case "write":
+      return <Mic size={size} />;
+    case "trophy":
+      return <Trophy size={size + 3} />;
+  }
+}
 
 export default function MutoonStagePath({
   stages,
@@ -80,7 +94,7 @@ export default function MutoonStagePath({
     }
   };
 
-  let globalNodeStep = 0;
+  let firstUncompletedStageHighlighted = false;
 
   return (
     <div className="mx-auto w-full max-w-2xl overflow-x-hidden px-4 py-6 sm:px-6">
@@ -179,12 +193,12 @@ export default function MutoonStagePath({
           مسار المراحل والمتون
         </h1>
         <p className="mt-1.5 text-sm leading-6 text-gray-500 dark:text-gray-400">
-          انتقل من مرحلة إلى أخرى بالترتيب · قد تباغتك أسئلة من المتون السابقة لضمان عدم النسيان
+          كل مرحلة تضم 5 دروس متنوعة تختتم بتحدّي الكأس الذهبي · أكمل كل درس لفتح التالي
         </p>
         {stages.length > 0 && (
           <p className="mt-2 text-xs font-bold text-emerald-700 dark:text-emerald-400">
             أنجزت {completedStages} من {stages.length} مراحل
-            {isAdmin ? " · (وضع المشرف: جميع المراحل مفتوحة)" : ""}
+            {isAdmin ? " · (وضع المشرف: جميع الدروس مفتوحة للمعاينة)" : ""}
           </p>
         )}
       </div>
@@ -196,11 +210,11 @@ export default function MutoonStagePath({
             لا توجد مراحل مضافة بعد
           </p>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            سيضيف المشرف المتون والاختبارات قريبًا
+            سيضيف المشرف المتون والدروس قريبًا
           </p>
         </div>
       ) : (
-        <div className="space-y-10 pb-8">
+        <div className="space-y-12 pb-8">
           {stages.map((stage) => {
             const isCompleted = stage.status === "completed";
             const isActive = stage.status === "active";
@@ -210,12 +224,12 @@ export default function MutoonStagePath({
                 : 0;
 
             return (
-              <section key={stage.matnId} className="space-y-6">
+              <section key={stage.matnId} className="space-y-7">
                 {/* Unit Banner Card */}
                 <div
                   className={`rounded-3xl border-b-4 px-5 py-4 shadow-md transition-colors ${
                     isCompleted
-                      ? "border-teal-800 bg-gradient-to-l from-emerald-600 to-teal-600 text-white"
+                      ? "border-amber-700 bg-gradient-to-l from-amber-500 via-emerald-600 to-teal-600 text-white"
                       : isActive
                         ? "border-emerald-800 bg-gradient-to-l from-emerald-500 to-emerald-600 text-white"
                         : "border-gray-300 bg-gray-100 text-gray-600 dark:border-gray-950 dark:bg-gray-800/90 dark:text-gray-400"
@@ -264,9 +278,11 @@ export default function MutoonStagePath({
 
                     <span
                       className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
-                        isCompleted || isActive
-                          ? "bg-white/20 text-white"
-                          : "bg-gray-200 text-gray-500 dark:bg-gray-700 dark:text-gray-400"
+                        isCompleted
+                          ? "bg-amber-300/30 text-amber-100"
+                          : isActive
+                            ? "bg-white/20 text-white"
+                            : "bg-gray-200 text-gray-500 dark:bg-gray-700 dark:text-gray-400"
                       }`}
                     >
                       {isCompleted ? (
@@ -284,9 +300,9 @@ export default function MutoonStagePath({
                       <div className="mb-1 flex items-center justify-between text-[11px] font-bold">
                         <span>
                           {isCompleted
-                            ? "مكتملة ومتقنة"
+                            ? "مكتملة ومتقنة (5/5 دروس)"
                             : isActive
-                              ? `التقدّم: ${stage.passedCount}/${stage.totalCount} أسئلة`
+                              ? `التقدّم: ${stage.passedCount}/${stage.totalCount} دروس`
                               : "أكمل المرحلة السابقة لفتحها"}
                         </span>
                         <span dir="ltr">{stagePct}%</span>
@@ -309,7 +325,7 @@ export default function MutoonStagePath({
                   )}
                 </div>
 
-                {/* Winding Duolingo Test Nodes */}
+                {/* Winding 5-Lesson Nodes */}
                 {stage.nodes.length === 0 ? (
                   <p className="text-center text-xs font-medium text-gray-400 dark:text-gray-500">
                     لا توجد أسئلة مضافة لهذه المرحلة بعد
@@ -318,31 +334,48 @@ export default function MutoonStagePath({
                   <div className="flex flex-col items-center gap-7 py-2">
                     {stage.nodes.map((node, localIdx) => {
                       const offsetClass =
-                        WINDING_OFFSETS[globalNodeStep % WINDING_OFFSETS.length];
-                      globalNodeStep += 1;
+                        WINDING_OFFSETS[localIdx % WINDING_OFFSETS.length];
 
                       const nodeKey = `${stage.matnId}:${node.index}`;
-                      const isFinalNodeInStage = localIdx === stage.nodes.length - 1;
                       const isSelected =
                         selected?.matnId === stage.matnId &&
                         selected.node.index === node.index;
                       const isLocked = node.status === "locked";
                       const isNodeDone = node.status === "completed";
                       const isNodeActive = node.status === "active";
-                      const isFirstActiveNode =
-                        isNodeActive &&
-                        stage.nodes.findIndex((n) => n.status === "active") === localIdx;
+                      const isTrophy = node.isTrophy;
 
-                      const nodeBg = isNodeDone
-                        ? "bg-amber-400 border-amber-600 text-amber-950 shadow-lg shadow-amber-500/20"
-                        : isNodeActive
-                          ? "bg-emerald-500 border-emerald-700 text-white shadow-lg shadow-emerald-500/30"
-                          : "bg-gray-200 border-gray-300 text-gray-400 dark:bg-gray-800 dark:border-gray-950 dark:text-gray-500";
+                      let showStartPill = false;
+                      if (
+                        !firstUncompletedStageHighlighted &&
+                        isNodeActive &&
+                        stage.nodes.findIndex((n) => n.status === "active") === localIdx
+                      ) {
+                        showStartPill = true;
+                        firstUncompletedStageHighlighted = true;
+                      }
+
+                      const nodeBg = isTrophy
+                        ? isNodeDone
+                          ? "bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 border-amber-700 text-amber-950 shadow-xl shadow-amber-500/35 ring-4 ring-amber-300/40"
+                          : isNodeActive
+                            ? "bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 border-amber-700 text-amber-950 shadow-xl shadow-amber-500/35 ring-4 ring-amber-400/40"
+                            : "bg-gray-200 border-amber-500/40 text-amber-700/50 dark:bg-gray-800 dark:border-amber-500/30 dark:text-amber-400/45"
+                        : isNodeDone
+                          ? "bg-emerald-500 border-emerald-700 text-white shadow-lg shadow-emerald-500/25"
+                          : isNodeActive
+                            ? "bg-emerald-500 border-emerald-700 text-white shadow-lg shadow-emerald-500/35 ring-4 ring-emerald-400/35 dark:ring-emerald-500/30"
+                            : "bg-gray-200 border-gray-300 text-gray-400 dark:bg-gray-800 dark:border-gray-950 dark:text-gray-500";
+
+                      const prevNode = localIdx > 0 ? stage.nodes[localIdx - 1] : null;
+                      const lockReason = prevNode
+                        ? `أكمل «${prevNode.label}» أولًا لفتح هذا الدرس`
+                        : "أكمل المرحلة السابقة (بما فيها الكأس الذهبي) لفتح هذا الدرس";
 
                       return (
                         <div key={nodeKey} className="relative flex w-full flex-col items-center">
                           <div className={`relative flex flex-col items-center ${offsetClass}`}>
-                            {isFirstActiveNode && (
+                            {showStartPill && (
                               <motion.span
                                 animate={{ y: [0, -5, 0] }}
                                 transition={{
@@ -350,9 +383,13 @@ export default function MutoonStagePath({
                                   repeat: Infinity,
                                   ease: "easeInOut",
                                 }}
-                                className="mb-2 rounded-xl border border-emerald-200 bg-white px-3 py-1 text-xs font-extrabold text-emerald-700 shadow-md dark:border-emerald-700 dark:bg-gray-900 dark:text-emerald-300"
+                                className={`mb-2 rounded-xl border bg-white px-3 py-1 text-xs font-extrabold shadow-md dark:bg-gray-900 ${
+                                  isTrophy
+                                    ? "border-amber-300 text-amber-700 dark:border-amber-600 dark:text-amber-300"
+                                    : "border-emerald-200 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300"
+                                }`}
                               >
-                                ابدأ
+                                {isTrophy ? "التحدّي الذهبي" : "ابدأ"}
                               </motion.span>
                             )}
 
@@ -378,25 +415,53 @@ export default function MutoonStagePath({
                                       },
                                 );
                               }}
-                              aria-label={node.label}
-                              className={`relative flex h-20 w-20 items-center justify-center rounded-full border-b-[6px] transition-all focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-400/50 active:translate-y-1 active:border-b-2 ${nodeBg} ${
-                                isNodeActive
-                                  ? "ring-4 ring-emerald-400/30 dark:ring-emerald-500/25"
-                                  : ""
-                              }`}
+                              aria-label={node.title}
+                              className={`relative flex ${
+                                isTrophy ? "h-24 w-24" : "h-20 w-20"
+                              } items-center justify-center rounded-full border-b-[6px] transition-all focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-400/50 active:translate-y-1 active:border-b-2 ${nodeBg}`}
                             >
-                              {isNodeDone ? (
-                                isFinalNodeInStage ? (
-                                  <Crown size={32} className="fill-amber-950/15" />
-                                ) : (
-                                  <Check size={34} strokeWidth={3} />
-                                )
+                              {isTrophy ? (
+                                <Trophy
+                                  size={36}
+                                  className={isLocked ? "opacity-75" : "fill-amber-950/15"}
+                                />
+                              ) : isNodeDone ? (
+                                <Check size={34} strokeWidth={3} />
                               ) : isLocked ? (
                                 <Lock size={28} />
-                              ) : isFinalNodeInStage && stage.nodes.length > 1 ? (
-                                <Crown size={30} />
                               ) : (
-                                <Star size={32} className="fill-white/25" />
+                                renderLessonIcon(node.kind, 29)
+                              )}
+
+                              {/* Corner badges */}
+                              {isTrophy && isNodeDone && (
+                                <span
+                                  title="مكتمل"
+                                  className="absolute -bottom-1 -start-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-emerald-500 text-white shadow dark:border-gray-900"
+                                >
+                                  <Check size={14} strokeWidth={3} />
+                                </span>
+                              )}
+
+                              {isTrophy && isLocked && (
+                                <span
+                                  title="مقفل"
+                                  className="absolute -bottom-1 -start-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-gray-500 text-white shadow dark:border-gray-900"
+                                >
+                                  <Lock size={12} />
+                                </span>
+                              )}
+
+                              {!isTrophy && (
+                                <span
+                                  className={`absolute -bottom-1 -start-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white text-[11px] font-extrabold shadow dark:border-gray-900 ${
+                                    isLocked
+                                      ? "bg-gray-300 text-gray-600 dark:bg-gray-700 dark:text-gray-300"
+                                      : "bg-gray-900 text-white dark:bg-white dark:text-gray-900"
+                                  }`}
+                                >
+                                  {node.lessonNumber}
+                                </span>
                               )}
 
                               {node.surpriseCount > 0 && !isLocked && (
@@ -411,26 +476,30 @@ export default function MutoonStagePath({
 
                             <span
                               className={`mt-2 text-center text-xs font-bold ${
-                                isLocked
-                                  ? "text-gray-400 dark:text-gray-500"
-                                  : "text-gray-700 dark:text-gray-200"
+                                isTrophy
+                                  ? isLocked
+                                    ? "text-amber-600/60 dark:text-amber-400/50"
+                                    : "text-amber-600 dark:text-amber-400"
+                                  : isLocked
+                                    ? "text-gray-400 dark:text-gray-500"
+                                    : "text-gray-700 dark:text-gray-200"
                               }`}
                             >
-                              {node.label}
+                              {isTrophy ? "الكأس الذهبي" : `الدرس ${node.lessonNumber}: ${node.label}`}
                             </span>
 
                             {lockedHintKey === nodeKey && isLocked && (
                               <motion.p
                                 initial={{ opacity: 0, y: -4 }}
                                 animate={{ opacity: 1, y: 0 }}
-                                className="mt-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-gray-600 shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
+                                className="mt-1.5 max-w-[230px] rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-center text-[11px] font-semibold text-gray-600 shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
                               >
-                                أكمل الاختبار السابق لفتح هذه المحطة
+                                {lockReason}
                               </motion.p>
                             )}
                           </div>
 
-                          {/* Inline Popover Launch Card (mobile-safe, zero overflow) */}
+                          {/* Inline Popover Launch Card */}
                           <AnimatePresence>
                             {isSelected && selected && (
                               <motion.div
@@ -439,21 +508,32 @@ export default function MutoonStagePath({
                                 exit={{ opacity: 0, scale: 0.94, y: -6 }}
                                 transition={{ type: "spring", stiffness: 320, damping: 26 }}
                                 className={`mt-4 w-full max-w-xs rounded-2xl border-2 p-4 text-center shadow-xl ${
-                                  selected.node.status === "completed"
-                                    ? "border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/60"
-                                    : "border-emerald-400 bg-white dark:border-emerald-700 dark:bg-gray-900"
+                                  selected.node.isTrophy
+                                    ? "border-amber-400 bg-amber-50 dark:border-amber-600 dark:bg-amber-950/60"
+                                    : selected.node.status === "completed"
+                                      ? "border-emerald-300 bg-emerald-50/70 dark:border-emerald-800 dark:bg-emerald-950/40"
+                                      : "border-emerald-400 bg-white dark:border-emerald-700 dark:bg-gray-900"
                                 }`}
                               >
                                 <p className="text-xs font-bold text-gray-500 dark:text-gray-400">
                                   المرحلة {selected.stageNumber} · {selected.matnTitle}
                                 </p>
                                 <h3 className="mt-0.5 text-base font-extrabold text-gray-900 dark:text-white">
-                                  {selected.node.label}
+                                  {selected.node.title}
                                 </h3>
+                                <p className="mt-1 text-xs leading-5 text-gray-600 dark:text-gray-300">
+                                  {selected.node.description}
+                                </p>
                                 <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 text-xs font-semibold">
                                   <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-gray-700 dark:bg-gray-800 dark:text-gray-300">
                                     {selected.node.totalCount}{" "}
-                                    {selected.node.totalCount === 1 ? "سؤال" : "أسئلة"}
+                                    {selected.node.totalCount === 1
+                                      ? "سؤال"
+                                      : selected.node.totalCount === 2
+                                        ? "سؤالان"
+                                        : selected.node.totalCount <= 10
+                                          ? "أسئلة"
+                                          : "سؤالًا"}
                                   </span>
                                   {selected.node.surpriseCount > 0 && (
                                     <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
@@ -461,19 +541,30 @@ export default function MutoonStagePath({
                                       +{selected.node.surpriseCount} مباغت من السابق
                                     </span>
                                   )}
+                                  {selected.node.status === "completed" && selected.node.bestScore > 0 && (
+                                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200">
+                                      أفضل نتيجة: {selected.node.bestScore}%
+                                    </span>
+                                  )}
                                 </div>
                                 <Link
-                                  href={`/dashboard/mutoon/${selected.matnId}?node=${selected.node.index}`}
+                                  href={`/dashboard/mutoon/${selected.matnId}?lesson=${selected.node.index}`}
                                   className={`mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-xl border-b-4 px-4 py-2.5 text-sm font-extrabold text-white transition-all active:translate-y-0.5 active:border-b-2 ${
-                                    selected.node.status === "completed"
+                                    selected.node.isTrophy
                                       ? "border-amber-700 bg-amber-500 hover:bg-amber-600"
                                       : "border-emerald-800 bg-emerald-600 hover:bg-emerald-700"
                                   }`}
                                 >
-                                  <Sparkles size={15} />
+                                  {selected.node.isTrophy ? (
+                                    <Trophy size={15} />
+                                  ) : (
+                                    <Sparkles size={15} />
+                                  )}
                                   {selected.node.status === "completed"
-                                    ? "إعادة الاختبار للتثبيت"
-                                    : "ابدأ الاختبار"}
+                                    ? "إعادة الدرس للمراجعة"
+                                    : selected.node.isTrophy
+                                      ? "ابدأ تحدّي الكأس الذهبي"
+                                      : "ابدأ الدرس"}
                                   <ArrowLeft size={15} />
                                 </Link>
                               </motion.div>
@@ -490,11 +581,11 @@ export default function MutoonStagePath({
 
           {/* End of path badge */}
           <div className="flex flex-col items-center pt-2 text-center">
-            <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-dashed border-gray-300 bg-gray-50 text-gray-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-500">
-              <Trophy size={26} />
+            <span className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-dashed border-gray-300 bg-gray-50 text-gray-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-500">
+              <Sparkles size={22} />
             </span>
             <p className="mt-2 text-xs font-semibold text-gray-500 dark:text-gray-400">
-              نهاية المراحل الحالية — ستُضاف متون جديدة قريبًا
+              نهاية المراحل الحالية — ستُضاف متون ودروس جديدة قريبًا
             </p>
           </div>
         </div>

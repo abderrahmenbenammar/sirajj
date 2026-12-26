@@ -131,6 +131,10 @@ interface MatnQuizFormProps {
   nextDestination?: NextStageDestination | null;
   backHref?: string;
   isAdminPreview?: boolean;
+  lessonMatnId?: string;
+  lessonIndex?: number;
+  strictLessonMode?: boolean;
+  isTrophyLesson?: boolean;
 }
 
 type AnswerRecord = {
@@ -156,6 +160,10 @@ export default function MatnQuizForm({
   nextDestination = null,
   backHref = "/dashboard/mutoon",
   isAdminPreview = false,
+  lessonMatnId,
+  lessonIndex,
+  strictLessonMode = false,
+  isTrophyLesson = false,
 }: MatnQuizFormProps) {
   const { t } = useLang();
   const router = useRouter();
@@ -201,8 +209,14 @@ export default function MatnQuizForm({
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const [lessonSaveState, setLessonSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [lessonSaveError, setLessonSaveError] = useState<string | null>(null);
+  const [lessonBonusXp, setLessonBonusXp] = useState(0);
+  const [lessonRetryNonce, setLessonRetryNonce] = useState(0);
+
   const gradingRef = useRef(false);
   const mountedRef = useRef(true);
+  const lessonSavedRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -222,10 +236,21 @@ export default function MatnQuizForm({
   }, [quizState, currentPos, queue, questions]);
 
   useEffect(() => {
-    if (quizState === "completed" && pendingSaves === 0) {
+    if (quizState === "active") {
+      lessonSavedRef.current = false;
+      setLessonSaveState("idle");
+      setLessonSaveError(null);
+      setLessonBonusXp(0);
+      return;
+    }
+    if (
+      quizState === "completed" &&
+      pendingSaves === 0 &&
+      (!strictLessonMode || lessonSaveState === "saved")
+    ) {
       router.refresh();
     }
-  }, [quizState, pendingSaves, router]);
+  }, [quizState, pendingSaves, strictLessonMode, lessonSaveState, router]);
 
   const toggleSfx = useCallback(() => {
     setSfxMuted((prev) => {
@@ -274,6 +299,9 @@ export default function MatnQuizForm({
     if (isReinforcementTurn && normalizedBaseType === "write" && answerWords.length >= 2) {
       return "fill_blank";
     }
+    if (strictLessonMode) {
+      return normalizedBaseType;
+    }
     return selectAdaptiveMode(
       normalizedBaseType,
       baseProgress,
@@ -287,6 +315,7 @@ export default function MatnQuizForm({
     current,
     isReinforcementTurn,
     normalizedBaseType,
+    strictLessonMode,
   ]);
 
   const adaptiveShift =
@@ -551,6 +580,52 @@ export default function MatnQuizForm({
     const text = getSubmittedText();
     if (text.length === 0 || isGrading || isGraded || isVoiceListening || gradingRef.current) return;
 
+    if (activeType === "mcq") {
+      if (normalizeArabicText(text) === normalizeArabicText(current.correctAnswer)) {
+        finalizeGradedResult(text, {
+          isPassed: true,
+          score: 100,
+          feedback: t(
+            "ممتاز! اختيار صحيح تمامًا — تصحيح فوري",
+            "Perfect! Exact choice — instant check",
+          ),
+        });
+      } else {
+        finalizeGradedResult(text, {
+          isPassed: false,
+          score: 0,
+          feedback: t(
+            "اختيار غير مطابق للمتن الصحيح، راجع العبارة وأعد المحاولة.",
+            "Does not match the correct passage — review and try again.",
+          ),
+        });
+      }
+      return;
+    }
+
+    if (activeType === "reorder") {
+      const stuWords = normalizeArabicText(text).split(/\s+/).filter(Boolean);
+      const corWords = normalizeArabicText(current.correctAnswer).split(/\s+/).filter(Boolean);
+      if (stuWords.length > 0 && corWords.length > 0) {
+        const exactPositions = corWords.filter((w, i) => stuWords[i] === w).length;
+        const pct = Math.round((exactPositions / Math.max(stuWords.length, corWords.length)) * 100);
+        const passedOrder = pct >= PASS_THRESHOLD;
+        finalizeGradedResult(text, {
+          isPassed: passedOrder,
+          score: pct,
+          feedback: passedOrder
+            ? pct === 100
+              ? t("ممتاز! ترتيب الكلمات صحيح تمامًا.", "Perfect! Exact word order.")
+              : t("ترتيب متقن قريب جدًا من النص الصحيح.", "Great ordering, very close to exact.")
+            : t(
+                "الترتيب يحتاج مراجعة، انتبه لتسلسل كلمات المتن ثم أعد المحاولة.",
+                "Word order needs review — check the sequence and try again.",
+              ),
+        });
+        return;
+      }
+    }
+
     if (
       activeType !== "write" &&
       normalizeArabicText(text) === normalizeArabicText(current.correctAnswer)
@@ -628,11 +703,21 @@ export default function MatnQuizForm({
   const allStageQuestionsPassed =
     stageQuestionsIndices.length > 0 &&
     stageQuestionsIndices.every((idx) => {
+      if (strictLessonMode) {
+        return Boolean(passedMap[idx]);
+      }
       const q = questions[idx];
       const qBest = q?.id ? progressMap[q.id]?.bestScore ?? 0 : 0;
       return Boolean(passedMap[idx] || qBest >= PASS_THRESHOLD);
     });
   const canJumpNext = allStageQuestionsPassed || isAdminPreview;
+  const stageLessonScore =
+    stageQuestionsIndices.length > 0
+      ? Math.round(
+          stageQuestionsIndices.reduce((sum, idx) => sum + (userAnswers[idx]?.score ?? 0), 0) /
+            stageQuestionsIndices.length,
+        )
+      : 0;
   const overallScore =
     sessionUniqueIndices.length > 0
       ? Math.round(
@@ -640,6 +725,75 @@ export default function MatnQuizForm({
             sessionUniqueIndices.length,
         )
       : 0;
+
+  useEffect(() => {
+    if (
+      !strictLessonMode ||
+      quizState !== "completed" ||
+      pendingSaves > 0 ||
+      !allStageQuestionsPassed ||
+      !lessonMatnId ||
+      typeof lessonIndex !== "number" ||
+      lessonSavedRef.current
+    ) {
+      return;
+    }
+
+    lessonSavedRef.current = true;
+    setLessonSaveState("saving");
+    setLessonSaveError(null);
+
+    void (async () => {
+      try {
+        const res = await fetch("/api/matn/lesson-complete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            matnId: lessonMatnId,
+            lessonIndex,
+            score: Math.max(PASS_THRESHOLD, stageLessonScore),
+            passedAllQuestions: true,
+          }),
+          cache: "no-store",
+        });
+        const data = await res.json().catch(() => null);
+        if (!mountedRef.current) return;
+        if (!res.ok || !data?.ok) {
+          setLessonSaveState("error");
+          setLessonSaveError(
+            typeof data?.error === "string"
+              ? data.error
+              : "تعذر حفظ إتمام الدرس وفتح الدرس التالي",
+          );
+          return;
+        }
+        const bonus = typeof data.bonusXp === "number" ? data.bonusXp : 0;
+        if (bonus > 0) {
+          setLessonBonusXp(bonus);
+          setSessionXp((prev) => prev + bonus);
+        }
+        if (data.streak) {
+          setStreak(data.streak as StreakDTO);
+        }
+        setLessonSaveState("saved");
+        router.refresh();
+      } catch {
+        if (!mountedRef.current) return;
+        setLessonSaveState("error");
+        setLessonSaveError("تعذر الاتصال بالخادم لحفظ إتمام الدرس");
+      }
+    })();
+  }, [
+    allStageQuestionsPassed,
+    lessonIndex,
+    lessonMatnId,
+    lessonRetryNonce,
+    pendingSaves,
+    quizState,
+    router,
+    stageLessonScore,
+    strictLessonMode,
+  ]);
   const firstTryCorrectCount = sessionUniqueIndices.filter((idx) => firstTryMap[idx]).length;
   const goalPct = streak
     ? Math.min(100, Math.round((streak.todayXp / Math.max(1, streak.dailyGoalXp)) * 100))
@@ -1192,11 +1346,19 @@ export default function MatnQuizForm({
 
             <h2 className="mt-4 text-xl font-extrabold text-gray-900 dark:text-white">
               {canJumpNext
-                ? nextDestination
-                  ? `أحسنت! أتممت ${title || "الاختبار"} وفتحت المحطة التالية`
-                  : `تهانينا! أتممت جميع المراحل الحالية`
-                : "اقتربت! أعد الاختبار لتثبيت الإجابات وفتح المرحلة التالية"}
+                ? isTrophyLesson && allStageQuestionsPassed
+                  ? "أحسنت! انتزعت الكأس الذهبي وأتممت المرحلة كاملة"
+                  : nextDestination
+                    ? `أحسنت! أتممت ${title || "الدرس"} وفتحت المحطة التالية`
+                    : "تهانينا! أتممت جميع المراحل الحالية"
+                : "اقتربت! أعد الدرس لإتقان جميع أسئلته وفتح الدرس التالي"}
             </h2>
+            {lessonBonusXp > 0 && (
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-900 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200">
+                <Trophy size={13} />
+                مكافأة إتمام الدرس: +{lessonBonusXp} XP
+              </p>
+            )}
 
             <div className="mt-5 grid grid-cols-3 gap-2.5">
               <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-900 dark:bg-emerald-950/40">
@@ -1293,19 +1455,44 @@ export default function MatnQuizForm({
             </ul>
 
             <div className="mt-5 flex flex-col gap-2.5">
-              {pendingSaves > 0 ? (
+              {pendingSaves > 0 || (strictLessonMode && allStageQuestionsPassed && lessonSaveState === "saving") ? (
                 <button
                   type="button"
                   disabled
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600/70 px-5 py-3 text-sm font-bold text-white"
                 >
                   <Loader2 size={16} className="animate-spin" />
-                  جارٍ حفظ تقدّمك وفتح المرحلة التالية...
+                  جارٍ حفظ تقدّمك وفتح الدرس التالي...
                 </button>
-              ) : canJumpNext && nextDestination ? (
+              ) : strictLessonMode && allStageQuestionsPassed && lessonSaveState === "error" ? (
+                <div className="space-y-2 rounded-xl border border-red-200 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950/40">
+                  <p className="text-xs font-bold text-red-700 dark:text-red-300">
+                    {lessonSaveError || "تعذر حفظ إتمام الدرس"}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      lessonSavedRef.current = false;
+                      setLessonSaveError(null);
+                      setLessonSaveState("idle");
+                      setLessonRetryNonce((n) => n + 1);
+                    }}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700"
+                  >
+                    <RotateCcw size={14} />
+                    إعادة محاولة حفظ الإتمام
+                  </button>
+                </div>
+              ) : canJumpNext &&
+                nextDestination &&
+                (!strictLessonMode || lessonSaveState === "saved" || isAdminPreview) ? (
                 <Link
                   href={nextDestination.href}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border-b-4 border-emerald-800 bg-emerald-600 px-5 py-3 text-base font-extrabold text-white shadow-sm transition-all hover:bg-emerald-700 active:translate-y-0.5 active:border-b-2"
+                  className={`inline-flex w-full items-center justify-center gap-2 rounded-xl border-b-4 px-5 py-3 text-base font-extrabold text-white shadow-sm transition-all active:translate-y-0.5 active:border-b-2 ${
+                    isTrophyLesson
+                      ? "border-amber-700 bg-amber-500 hover:bg-amber-600"
+                      : "border-emerald-800 bg-emerald-600 hover:bg-emerald-700"
+                  }`}
                 >
                   <Sparkles size={17} />
                   {nextDestination.label}

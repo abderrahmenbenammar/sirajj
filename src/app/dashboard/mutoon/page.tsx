@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { buildStreakDTO } from "@/lib/matn-srs";
 import {
-  type QuizProgressDTO,
-  buildStreakDTO,
-  serializeQuizProgress,
-} from "@/lib/matn-srs";
-import { buildMatnStages } from "@/lib/matn-stages";
+  type LessonProgressDTO,
+  buildMatnStages,
+  makeLessonKey,
+} from "@/lib/matn-stages";
 import MutoonStagePath from "@/components/matn/MutoonStagePath";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export default async function MutoonPage() {
   const isAdmin = session?.user?.role === "ADMIN";
   const now = new Date();
 
-  const [mutoon, progressRows, streakRow] = await Promise.all([
+  const [mutoon, lessonRows, streakRow] = await Promise.all([
     prisma.matn.findMany({
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
       select: {
@@ -40,16 +40,24 @@ export default async function MutoonPage() {
         },
       },
     }),
-    prisma.matnQuizProgress.findMany({ where: { userId } }),
+    prisma.matnLessonProgress.findMany({ where: { userId } }),
     prisma.userStudyStreak.findUnique({ where: { userId } }),
   ]);
 
-  const progressByQuizId: Record<string, QuizProgressDTO> = {};
-  for (const row of progressRows) {
-    progressByQuizId[row.quizId] = serializeQuizProgress(row, now);
+  const lessonProgressByKey: Record<string, LessonProgressDTO> = {};
+  for (const row of lessonRows) {
+    lessonProgressByKey[makeLessonKey(row.matnId, row.lessonIndex)] = {
+      matnId: row.matnId,
+      lessonIndex: row.lessonIndex,
+      bestScore: row.bestScore,
+      lastScore: row.lastScore,
+      attempts: row.attempts,
+      isCompleted: row.isCompleted,
+      completedAt: row.completedAt ? row.completedAt.toISOString() : null,
+    };
   }
 
-  const stages = buildMatnStages(mutoon, progressByQuizId, isAdmin);
+  const stages = buildMatnStages(mutoon, lessonProgressByKey, isAdmin);
   const initialStreak = buildStreakDTO(streakRow, now);
 
   return (

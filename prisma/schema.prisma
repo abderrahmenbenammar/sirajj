@@ -44,8 +44,9 @@ model User {
   sessions          UserSession[]
   resetTokens       PasswordResetToken[]
   apiRateLimits     ApiRateLimit[]
-  matnQuizProgress  MatnQuizProgress[]
-  studyStreak       UserStudyStreak?
+  matnQuizProgress   MatnQuizProgress[]
+  matnLessonProgress MatnLessonProgress[]
+  studyStreak        UserStudyStreak?
 
   @@map("users")
   createdAttendanceSessions AttendanceSession[] @relation("AttendanceSessionCreator")
@@ -601,7 +602,8 @@ model Matn {
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
   quizzes     MatnQuiz[]
-  progress    MatnQuizProgress[]
+  progress       MatnQuizProgress[]
+  lessonProgress MatnLessonProgress[]
 
   @@index([sortOrder, createdAt], map: "mutoon_sort_order_idx")
   @@map("mutoon")
@@ -717,6 +719,27 @@ model MatnQuizProgress {
   @@index([matnId], map: "matn_quiz_progress_matn_id_idx")
   @@index([quizId], map: "matn_quiz_progress_quiz_id_idx")
   @@map("matn_quiz_progress")
+}
+
+model MatnLessonProgress {
+  id          String    @id @default(cuid())
+  userId      String    @map("user_id") @db.Uuid
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  matnId      String    @map("matn_id")
+  matn        Matn      @relation(fields: [matnId], references: [id], onDelete: Cascade)
+  lessonIndex Int       @map("lesson_index")
+  bestScore   Int       @default(0) @map("best_score")
+  lastScore   Int       @default(0) @map("last_score")
+  attempts    Int       @default(0)
+  isCompleted Boolean   @default(false) @map("is_completed")
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([userId, matnId, lessonIndex], map: "matn_lesson_progress_user_matn_lesson_key")
+  @@index([userId, matnId], map: "matn_lesson_progress_user_matn_idx")
+  @@index([matnId], map: "matn_lesson_progress_matn_id_idx")
+  @@map("matn_lesson_progress")
 }
 
 model UserStudyStreak {
