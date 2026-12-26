@@ -256,11 +256,11 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   return (
     <div
       dir={t("rtl", "ltr")}
-      className="siraj-admin-root min-h-dvh w-full overflow-x-clip bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100"
+      className="siraj-admin-root min-h-[calc(100dvh_-_4rem_-_env(safe-area-inset-top))] lg:min-h-[calc(100dvh_-_4.5rem_-_env(safe-area-inset-top))] w-full overflow-x-clip bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 lg:flex lg:items-start"
     >
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 lg:start-0 z-30 bg-white dark:bg-gray-900 border-e border-gray-200 dark:border-gray-800 transition-[width] duration-200 overflow-x-clip ${
+        className={`hidden lg:flex lg:flex-col lg:shrink-0 lg:self-start lg:sticky lg:top-[calc(4.5rem_+_env(safe-area-inset-top))] lg:h-[calc(100dvh_-_4.5rem_-_env(safe-area-inset-top))] z-30 bg-white dark:bg-gray-900 border-e border-gray-200 dark:border-gray-800 transition-[width] duration-200 overflow-x-clip ${
           collapsed ? "lg:w-20" : "lg:w-64"
         }`}
       >
@@ -306,12 +306,8 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       )}
 
       {/* Main Column */}
-      <div
-        className={`w-full min-w-0 transition-[padding] duration-200 ${
-          collapsed ? "lg:ps-20" : "lg:ps-64"
-        }`}
-      >
-        <header className="sticky top-0 z-30 h-16 bg-white/95 dark:bg-gray-950/95 backdrop-blur border-b border-gray-200 dark:border-gray-800">
+      <div className="w-full min-w-0 lg:flex-1">
+        <header className="sticky top-[calc(4rem_+_env(safe-area-inset-top))] lg:top-[calc(4.5rem_+_env(safe-area-inset-top))] z-30 h-16 bg-white/95 dark:bg-gray-950/95 backdrop-blur border-b border-gray-200 dark:border-gray-800">
           <div className="flex items-center justify-between gap-2 sm:gap-3 h-full px-3 sm:px-6 lg:px-8 min-w-0">
             <div className="flex items-center gap-2.5 min-w-0">
               <button
