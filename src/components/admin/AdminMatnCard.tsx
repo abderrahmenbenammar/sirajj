@@ -27,6 +27,8 @@ import QuizTypeFields, {
   isMatnQuizType,
   optionsToText,
   parseOptionsText,
+  pickSurpriseVoiceQuiz,
+  type SurpriseVoiceSource,
 } from "@/components/admin/QuizTypeFields";
 import {
   updateMatn,
@@ -46,6 +48,7 @@ export default function AdminMatnCard({
   canMoveUp = true,
   canMoveDown = true,
   pathSettings = DEFAULT_MATN_PATH_SETTINGS,
+  previousStageVoiceSource = null,
 }: {
   matn: AdminMatn;
   stageNumber?: number;
@@ -53,6 +56,7 @@ export default function AdminMatnCard({
   canMoveUp?: boolean;
   canMoveDown?: boolean;
   pathSettings?: MatnPathSettingsDTO;
+  previousStageVoiceSource?: SurpriseVoiceSource | null;
 }) {
   const { t } = useLang();
   const router = useRouter();
@@ -81,6 +85,8 @@ export default function AdminMatnCard({
   const [quizType, setQuizType] = useState<MatnQuizType>("write");
   const [quizOptionsText, setQuizOptionsText] = useState("");
   const [quizLessonIndex, setQuizLessonIndex] = useState<number | null>(null);
+  const [quizIsSurprise, setQuizIsSurprise] = useState(false);
+  const [selectedSurpriseId, setSelectedSurpriseId] = useState<string | null>(null);
   const [quizPending, startQuizTransition] = useTransition();
   const [isDeleting, setIsDeleting] = useState(false);
   const [matnDeleted, setMatnDeleted] = useState(false);
@@ -315,7 +321,37 @@ export default function AdminMatnCard({
     setQuizType(isMatnQuizType(quiz.type) ? quiz.type : "write");
     setQuizOptionsText(optionsToText(quiz.options));
     setQuizLessonIndex(typeof quiz.lessonIndex === "number" ? quiz.lessonIndex : null);
+    setQuizIsSurprise(false);
+    setSelectedSurpriseId(null);
     setEditingQuizId(quiz.id);
+  };
+
+  const applyEditSurpriseQuiz = (quizId?: string) => {
+    if (!previousStageVoiceSource) {
+      notify(
+        t("لا توجد مرحلة سابقة لجلب سؤال مباغت منها.", "No previous stage to pull a surprise question from."),
+        "error",
+      );
+      return;
+    }
+    if (previousStageVoiceSource.quizzes.length === 0) {
+      notify(
+        t(
+          `المرحلة السابقة («${previousStageVoiceSource.stageTitle}») لا تحتوي على أسئلة بجواب صوتي.`,
+          `Previous stage ("${previousStageVoiceSource.stageTitle}") has no voice-answer questions.`,
+        ),
+        "error",
+      );
+      return;
+    }
+    const picked = pickSurpriseVoiceQuiz(previousStageVoiceSource.quizzes, matn.quizzes, quizId);
+    if (!picked) return;
+    setQuizQuestion(picked.question);
+    setQuizAnswer(picked.correctAnswer);
+    setQuizType("voice");
+    setQuizOptionsText("");
+    setQuizIsSurprise(true);
+    setSelectedSurpriseId(picked.id);
   };
 
   const submitQuizEdit = (event: FormEvent, quiz: AdminMatnQuiz) => {
@@ -332,6 +368,8 @@ export default function AdminMatnCard({
         if (result.ok) {
           notify(t("تم تحديث السؤال", "Question updated"), "success");
           setEditingQuizId(null);
+          setQuizIsSurprise(false);
+          setSelectedSurpriseId(null);
           router.refresh();
         } else {
           notify(result.error, "error");
@@ -730,10 +768,19 @@ export default function AdminMatnCard({
                     <QuizTypeFields
                       idPrefix={`quiz-edit-${quiz.id}`}
                       type={quizType}
-                      onTypeChange={setQuizType}
+                      onTypeChange={(nextType) => {
+                        setQuizIsSurprise(false);
+                        setSelectedSurpriseId(null);
+                        setQuizType(nextType);
+                      }}
                       optionsText={quizOptionsText}
                       onOptionsTextChange={setQuizOptionsText}
                       disabled={quizPending}
+                      surpriseSource={previousStageVoiceSource}
+                      isSurpriseSelected={quizIsSurprise}
+                      selectedSurpriseId={selectedSurpriseId}
+                      onSurpriseSelect={() => applyEditSurpriseQuiz()}
+                      onSurprisePick={(quizId) => applyEditSurpriseQuiz(quizId)}
                     />
                     <div className="mt-2 flex min-w-0 gap-2">
                       <button type="submit" disabled={quizPending} className="admin-button w-auto px-5 disabled:opacity-50">
@@ -742,7 +789,11 @@ export default function AdminMatnCard({
                       <button
                         type="button"
                         disabled={quizPending}
-                        onClick={() => setEditingQuizId(null)}
+                        onClick={() => {
+                          setEditingQuizId(null);
+                          setQuizIsSurprise(false);
+                          setSelectedSurpriseId(null);
+                        }}
                         className="px-3 py-2 text-sm text-gray-500 dark:text-gray-400"
                       >
                         {t("إلغاء", "Cancel")}
@@ -767,7 +818,11 @@ export default function AdminMatnCard({
         pathSettings={pathSettings}
       />
 
-      <NewMatnQuizForm matnId={matn.id} />
+      <NewMatnQuizForm
+        matnId={matn.id}
+        surpriseSource={previousStageVoiceSource}
+        existingQuizzes={matn.quizzes}
+      />
 
       <SirajDialog {...dialog} />
       <SirajDialog {...confirmDialog} />

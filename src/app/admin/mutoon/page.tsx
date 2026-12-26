@@ -63,17 +63,30 @@ export default async function AdminMutoonPage({
       </div>
     ) : (
       <div className="space-y-4">
-        {mutoon.map((matn, idx) => (
-          <AdminMatnCard
-            key={matn.id}
-            matn={matn}
-            stageNumber={idx + 1}
-            totalStages={mutoon.length}
-            canMoveUp={idx > 0}
-            canMoveDown={idx < mutoon.length - 1}
-            pathSettings={settings}
-          />
-        ))}
+        {mutoon.map((matn, idx) => {
+          const prevMatn = idx > 0 ? mutoon[idx - 1] : null;
+          const prevVoiceQuizzes = prevMatn
+            ? prevMatn.quizzes
+                .filter((q) => q.type === "voice")
+                .map((q) => ({ id: q.id, question: q.question, correctAnswer: q.correctAnswer }))
+            : [];
+          return (
+            <AdminMatnCard
+              key={matn.id}
+              matn={matn}
+              stageNumber={idx + 1}
+              totalStages={mutoon.length}
+              canMoveUp={idx > 0}
+              canMoveDown={idx < mutoon.length - 1}
+              pathSettings={settings}
+              previousStageVoiceSource={
+                prevMatn
+                  ? { stageNumber: idx, stageTitle: prevMatn.title, quizzes: prevVoiceQuizzes }
+                  : null
+              }
+            />
+          );
+        })}
       </div>
     );
 

@@ -11,6 +11,37 @@ export const MATN_QUIZ_TYPES: readonly MatnQuizType[] = [
   "voice",
 ];
 
+export type SurpriseVoiceQuizItem = {
+  id: string;
+  question: string;
+  correctAnswer: string;
+};
+
+export type SurpriseVoiceSource = {
+  stageNumber: number;
+  stageTitle: string;
+  quizzes: SurpriseVoiceQuizItem[];
+};
+
+export function pickSurpriseVoiceQuiz(
+  candidates: SurpriseVoiceQuizItem[],
+  existing: { question: string; correctAnswer: string }[],
+  preferredId?: string,
+): SurpriseVoiceQuizItem | null {
+  if (candidates.length === 0) return null;
+  if (preferredId) {
+    const exact = candidates.find((c) => c.id === preferredId);
+    if (exact) return exact;
+  }
+  const existingKeys = new Set(
+    existing.map((q) => `${q.question.trim()}\n${q.correctAnswer.trim()}`),
+  );
+  return (
+    candidates.find((c) => !existingKeys.has(`${c.question.trim()}\n${c.correctAnswer.trim()}`)) ??
+    candidates[0]
+  );
+}
+
 export function isMatnQuizType(value: unknown): value is MatnQuizType {
   return typeof value === "string" && (MATN_QUIZ_TYPES as readonly string[]).includes(value);
 }
@@ -36,6 +67,11 @@ type Props = {
   optionsText: string;
   onOptionsTextChange: (text: string) => void;
   disabled?: boolean;
+  surpriseSource?: SurpriseVoiceSource | null;
+  isSurpriseSelected?: boolean;
+  selectedSurpriseId?: string | null;
+  onSurpriseSelect?: () => void;
+  onSurprisePick?: (quizId: string) => void;
 };
 
 /**
@@ -50,6 +86,11 @@ export default function QuizTypeFields({
   optionsText,
   onOptionsTextChange,
   disabled = false,
+  surpriseSource = null,
+  isSurpriseSelected = false,
+  selectedSurpriseId = null,
+  onSurpriseSelect,
+  onSurprisePick,
 }: Props) {
   const { t } = useLang();
 
@@ -63,9 +104,16 @@ export default function QuizTypeFields({
       </label>
       <select
         id={`${idPrefix}-type`}
-        value={type}
+        value={isSurpriseSelected ? "surprise" : type}
         disabled={disabled}
-        onChange={(event) => onTypeChange(event.target.value as MatnQuizType)}
+        onChange={(event) => {
+          const next = event.target.value;
+          if (next === "surprise") {
+            onSurpriseSelect?.();
+            return;
+          }
+          onTypeChange(next as MatnQuizType);
+        }}
         className="admin-input"
       >
         <option value="write">{t("كتابة حرة (إجابة نصية)", "Free writing (text answer)")}</option>
@@ -73,9 +121,49 @@ export default function QuizTypeFields({
         <option value="fill_blank">{t("كلمات ناقصة", "Fill in the blanks")}</option>
         <option value="mcq">{t("اختيار من متعدد", "Multiple choice")}</option>
         <option value="voice">{t("جواب صوتي", "Voice answer")}</option>
+        {onSurpriseSelect && (
+          <option value="surprise">{t("سؤال مباغت", "Surprise question")}</option>
+        )}
       </select>
 
-      {type === "mcq" && (
+      {isSurpriseSelected && surpriseSource && (
+        <div className="mt-2 rounded-lg border border-amber-300/70 bg-amber-50/70 p-2.5 text-sm dark:border-amber-700/60 dark:bg-amber-950/30">
+          <p className="font-medium text-amber-800 dark:text-amber-300">
+            {t(
+              `تم جلب السؤال تلقائيًا من المرحلة ${surpriseSource.stageNumber} («${surpriseSource.stageTitle}»)، وسيُحفظ كجواب صوتي.`,
+              `Auto-filled from stage ${surpriseSource.stageNumber} ("${surpriseSource.stageTitle}"); will be saved as a voice answer.`,
+            )}
+          </p>
+          {surpriseSource.quizzes.length > 1 && onSurprisePick && (
+            <div className="mt-2">
+              <label
+                htmlFor={`${idPrefix}-surprise-pick`}
+                className="mb-1 block text-xs font-medium text-amber-900 dark:text-amber-200"
+              >
+                {t(
+                  `اختيار سؤال صوتي آخر من المرحلة السابقة (${surpriseSource.quizzes.length}):`,
+                  `Choose another voice question from the previous stage (${surpriseSource.quizzes.length}):`,
+                )}
+              </label>
+              <select
+                id={`${idPrefix}-surprise-pick`}
+                value={selectedSurpriseId ?? surpriseSource.quizzes[0]?.id ?? ""}
+                disabled={disabled}
+                onChange={(event) => onSurprisePick(event.target.value)}
+                className="admin-input"
+              >
+                {surpriseSource.quizzes.map((sq, i) => (
+                  <option key={sq.id} value={sq.id}>
+                    {`${i + 1}. ${sq.question}`}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+      )}
+
+      {type === "mcq" && !isSurpriseSelected && (
         <>
           <label
             htmlFor={`${idPrefix}-options`}
@@ -105,7 +193,7 @@ export default function QuizTypeFields({
         </>
       )}
 
-      {type === "reorder" && (
+      {type === "reorder" && !isSurpriseSelected && (
         <p className="mt-1 text-sm leading-5 text-gray-500 dark:text-gray-400">
           {t(
             "ستُعرض كلمات النص الصحيح مبعثرة، والطالب يرتّبها بنقر.",
@@ -114,7 +202,7 @@ export default function QuizTypeFields({
         </p>
       )}
 
-      {type === "fill_blank" && (
+      {type === "fill_blank" && !isSurpriseSelected && (
         <p className="mt-1 text-sm leading-5 text-gray-500 dark:text-gray-400">
           {t(
             "ستُحذف كلمات مفتاحية من النص تلقائيًا ليكملها الطالب.",
@@ -123,7 +211,7 @@ export default function QuizTypeFields({
         </p>
       )}
 
-      {type === "voice" && (
+      {type === "voice" && !isSurpriseSelected && (
         <p className="mt-1 text-sm leading-5 text-gray-500 dark:text-gray-400">
           {t(
             "سيظهر زر ميكروفون للطالب يضغط عليه مطولًا للتسميع، ويرفع إصبعه عند الانتهاء.",

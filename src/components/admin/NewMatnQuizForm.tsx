@@ -6,11 +6,23 @@ import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { useLang } from "@/lib/lang-context";
 import SirajDialog, { useSirajMessage } from "@/components/ui/SirajDialog";
-import QuizTypeFields, { parseOptionsText } from "@/components/admin/QuizTypeFields";
+import QuizTypeFields, {
+  parseOptionsText,
+  pickSurpriseVoiceQuiz,
+  type SurpriseVoiceSource,
+} from "@/components/admin/QuizTypeFields";
 import { createMatnQuiz } from "@/actions/matn-actions";
 import type { MatnQuizType } from "@/actions/matn-actions";
 
-export default function NewMatnQuizForm({ matnId }: { matnId: string }) {
+export default function NewMatnQuizForm({
+  matnId,
+  surpriseSource = null,
+  existingQuizzes = [],
+}: {
+  matnId: string;
+  surpriseSource?: SurpriseVoiceSource | null;
+  existingQuizzes?: { question: string; correctAnswer: string }[];
+}) {
   const { t } = useLang();
   const router = useRouter();
   const { dialog, notify } = useSirajMessage();
@@ -19,8 +31,38 @@ export default function NewMatnQuizForm({ matnId }: { matnId: string }) {
   const [correctAnswer, setCorrectAnswer] = useState("");
   const [quizType, setQuizType] = useState<MatnQuizType>("write");
   const [optionsText, setOptionsText] = useState("");
+  const [isSurprise, setIsSurprise] = useState(false);
+  const [selectedSurpriseId, setSelectedSurpriseId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPending, startTransition] = useTransition();
+
+  const applySurpriseQuiz = (quizId?: string) => {
+    if (!surpriseSource) {
+      notify(
+        t("لا توجد مرحلة سابقة لجلب سؤال مباغت منها.", "No previous stage to pull a surprise question from."),
+        "error",
+      );
+      return;
+    }
+    if (surpriseSource.quizzes.length === 0) {
+      notify(
+        t(
+          `المرحلة السابقة («${surpriseSource.stageTitle}») لا تحتوي على أسئلة بجواب صوتي.`,
+          `Previous stage ("${surpriseSource.stageTitle}") has no voice-answer questions.`,
+        ),
+        "error",
+      );
+      return;
+    }
+    const picked = pickSurpriseVoiceQuiz(surpriseSource.quizzes, existingQuizzes, quizId);
+    if (!picked) return;
+    setQuestion(picked.question);
+    setCorrectAnswer(picked.correctAnswer);
+    setQuizType("voice");
+    setOptionsText("");
+    setIsSurprise(true);
+    setSelectedSurpriseId(picked.id);
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -40,6 +82,8 @@ export default function NewMatnQuizForm({ matnId }: { matnId: string }) {
           setQuestion("");
           setCorrectAnswer("");
           setOptionsText("");
+          setIsSurprise(false);
+          setSelectedSurpriseId(null);
           setOpen(false);
           router.refresh();
         } else {
@@ -101,10 +145,19 @@ export default function NewMatnQuizForm({ matnId }: { matnId: string }) {
           <QuizTypeFields
             idPrefix={`quiz-new-${matnId}`}
             type={quizType}
-            onTypeChange={setQuizType}
+            onTypeChange={(nextType) => {
+              setIsSurprise(false);
+              setSelectedSurpriseId(null);
+              setQuizType(nextType);
+            }}
             optionsText={optionsText}
             onOptionsTextChange={setOptionsText}
             disabled={isPending || isSubmitting}
+            surpriseSource={surpriseSource}
+            isSurpriseSelected={isSurprise}
+            selectedSurpriseId={selectedSurpriseId}
+            onSurpriseSelect={() => applySurpriseQuiz()}
+            onSurprisePick={(quizId) => applySurpriseQuiz(quizId)}
           />
           <div className="mt-2 flex min-w-0 gap-2">
             <button type="submit" disabled={isPending || isSubmitting} className="admin-button w-auto px-5 disabled:opacity-50">
@@ -113,7 +166,11 @@ export default function NewMatnQuizForm({ matnId }: { matnId: string }) {
             <button
               type="button"
               disabled={isPending || isSubmitting}
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                setOpen(false);
+                setIsSurprise(false);
+                setSelectedSurpriseId(null);
+              }}
               className="px-3 py-2 text-sm text-gray-500 dark:text-gray-400"
             >
               {t("إلغاء", "Cancel")}
