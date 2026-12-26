@@ -283,17 +283,6 @@ export default function MutoonStagePath({
                       <h2 className="mt-1.5 text-lg font-extrabold leading-snug sm:text-xl">
                         {stage.title}
                       </h2>
-                      {stage.description && (
-                        <p
-                          className={`mt-1 line-clamp-2 text-xs leading-5 sm:text-sm ${
-                            isCompleted || isActive
-                              ? "text-white/85"
-                              : "text-gray-500 dark:text-gray-400"
-                          }`}
-                        >
-                          {stage.description}
-                        </p>
-                      )}
                     </div>
 
                     <span
