@@ -25,6 +25,9 @@ export default function MatnQuizTaker({
   lessonIndex,
   strictLessonMode,
   isTrophyLesson,
+  passThreshold,
+  adaptiveInLessons,
+  requireSessionPass,
 }: {
   title?: string;
   stageLabel?: string;
@@ -38,6 +41,9 @@ export default function MatnQuizTaker({
   lessonIndex?: number;
   strictLessonMode?: boolean;
   isTrophyLesson?: boolean;
+  passThreshold?: number;
+  adaptiveInLessons?: boolean;
+  requireSessionPass?: boolean;
 }) {
   const { t } = useLang();
 
@@ -69,6 +75,9 @@ export default function MatnQuizTaker({
       lessonIndex={lessonIndex}
       strictLessonMode={strictLessonMode}
       isTrophyLesson={isTrophyLesson}
+      passThreshold={passThreshold}
+      adaptiveInLessons={adaptiveInLessons}
+      requireSessionPass={requireSessionPass}
     />
   );
 }

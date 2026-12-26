@@ -4,11 +4,10 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { buildStreakDTO, computeUpdatedStreak } from "@/lib/matn-srs";
+import { getMatnPathSettings } from "@/lib/matn-settings.server";
 import {
-  LESSONS_PER_STAGE,
-  STAGE_PASS_THRESHOLD,
-  TROPHY_LESSON_INDEX,
   buildMatnStages,
+  getLessonCounts,
   makeLessonKey,
   pickLessonQuizzes,
   type LessonProgressDTO,
@@ -18,7 +17,7 @@ export const runtime = "nodejs";
 
 const completeSchema = z.object({
   matnId: z.string().trim().min(1, "معرّف المرحلة مطلوب"),
-  lessonIndex: z.number().int().min(0).max(LESSONS_PER_STAGE - 1),
+  lessonIndex: z.number().int().min(0).max(7),
   score: z.number().min(0).max(100),
   passedAllQuestions: z.boolean(),
 });
@@ -38,7 +37,10 @@ export async function POST(request: Request) {
     if (user?.status !== "ACTIVE") {
       return NextResponse.json({ error: "الحساب غير نشط" }, { status: 403 });
     }
+
+    const settings = await getMatnPathSettings();
     const isAdmin = user.role === "ADMIN";
+    const bypassLock = isAdmin && settings.adminBypassLock;
 
     const raw = await request.json().catch(() => null);
     const parsed = completeSchema.safeParse(raw);
@@ -50,10 +52,14 @@ export async function POST(request: Request) {
     }
 
     const { matnId, lessonIndex, score, passedAllQuestions } = parsed.data;
+    if (lessonIndex >= settings.lessonsPerStage) {
+      return NextResponse.json({ error: "رقم الدرس خارج نطاق المرحلة" }, { status: 400 });
+    }
+
     const roundedScore = Math.min(100, Math.max(0, Math.round(score)));
-    if (!passedAllQuestions || roundedScore < STAGE_PASS_THRESHOLD) {
+    if (!passedAllQuestions || roundedScore < settings.passThreshold) {
       return NextResponse.json(
-        { error: "يجب اجتياز جميع أسئلة الدرس بنسبة 85% فأكثر لإتمامه" },
+        { error: `يجب اجتياز جميع أسئلة الدرس بنسبة ${settings.passThreshold}% فأكثر لإتمامه` },
         { status: 400 },
       );
     }
@@ -109,9 +115,9 @@ export async function POST(request: Request) {
       };
     }
 
-    const stages = buildMatnStages(allMutoon, lessonProgressByKey, isAdmin);
+    const stages = buildMatnStages(allMutoon, lessonProgressByKey, bypassLock, settings);
     const currentNode = stages[stageIdx]?.nodes[lessonIndex];
-    if (!currentNode || (currentNode.status === "locked" && !isAdmin)) {
+    if (!currentNode || (currentNode.status === "locked" && !bypassLock)) {
       return NextResponse.json(
         { error: "يجب إتمام الدرس السابق أولًا قبل فتح هذا الدرس" },
         { status: 403 },
@@ -123,17 +129,32 @@ export async function POST(request: Request) {
       bestByQuizId.set(qp.quizId, qp.bestScore);
     }
 
-    const requiredQuizzes = pickLessonQuizzes(currentMatn.quizzes, lessonIndex);
-    const missingPass = requiredQuizzes.some(
-      (q) => (bestByQuizId.get(q.id) ?? 0) < STAGE_PASS_THRESHOLD,
+    const previousPoolCount = allMutoon
+      .slice(0, stageIdx)
+      .reduce((sum, m) => sum + m.quizzes.length, 0);
+    const counts = getLessonCounts(
+      currentMatn.quizzes.length,
+      lessonIndex,
+      previousPoolCount,
+      settings,
     );
-    if (missingPass && !isAdmin) {
+    const requiredQuizzes = pickLessonQuizzes(
+      currentMatn.quizzes,
+      lessonIndex,
+      settings,
+      counts.baseTargetCount,
+    );
+    const missingPass = requiredQuizzes.some(
+      (q) => (bestByQuizId.get(q.id) ?? 0) < settings.passThreshold,
+    );
+    if (missingPass && !bypassLock) {
       return NextResponse.json(
-        { error: "أكمل جميع أسئلة هذا الدرس بنسبة 85% فأكثر أولًا" },
+        { error: `أكمل جميع أسئلة هذا الدرس بنسبة ${settings.passThreshold}% فأكثر أولًا` },
         { status: 400 },
       );
     }
 
+    const trophyIdx = settings.lessonsPerStage - 1;
     const now = new Date();
     const result = await prisma.$transaction(async (tx) => {
       const existing = await tx.matnLessonProgress.findUnique({
@@ -163,9 +184,9 @@ export async function POST(request: Request) {
       });
 
       const bonusXp = isFirstCompletion
-        ? lessonIndex === TROPHY_LESSON_INDEX
-          ? 30
-          : 15
+        ? lessonIndex === trophyIdx
+          ? settings.trophyXp
+          : settings.lessonXp
         : 0;
 
       const existingStreak = await tx.userStudyStreak.findUnique({ where: { userId } });

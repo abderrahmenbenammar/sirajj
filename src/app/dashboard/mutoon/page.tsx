@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { buildStreakDTO } from "@/lib/matn-srs";
+import { getMatnPathSettings } from "@/lib/matn-settings.server";
 import {
   type LessonProgressDTO,
   buildMatnStages,
@@ -19,7 +20,7 @@ export default async function MutoonPage() {
   const isAdmin = session?.user?.role === "ADMIN";
   const now = new Date();
 
-  const [mutoon, lessonRows, streakRow] = await Promise.all([
+  const [mutoon, lessonRows, streakRow, settings] = await Promise.all([
     prisma.matn.findMany({
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
       select: {
@@ -42,6 +43,7 @@ export default async function MutoonPage() {
     }),
     prisma.matnLessonProgress.findMany({ where: { userId } }),
     prisma.userStudyStreak.findUnique({ where: { userId } }),
+    getMatnPathSettings(),
   ]);
 
   const lessonProgressByKey: Record<string, LessonProgressDTO> = {};
@@ -57,7 +59,8 @@ export default async function MutoonPage() {
     };
   }
 
-  const stages = buildMatnStages(mutoon, lessonProgressByKey, isAdmin);
+  const bypassLock = isAdmin && settings.adminBypassLock;
+  const stages = buildMatnStages(mutoon, lessonProgressByKey, bypassLock, settings);
   const initialStreak = buildStreakDTO(streakRow, now);
 
   return (
@@ -65,6 +68,7 @@ export default async function MutoonPage() {
       stages={stages}
       initialStreak={initialStreak}
       isAdmin={isAdmin}
+      settings={settings}
     />
   );
 }

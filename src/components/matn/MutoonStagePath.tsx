@@ -11,6 +11,7 @@ import {
   ListOrdered,
   Lock,
   Mic,
+  Pencil,
   Puzzle,
   Shield,
   Sparkles,
@@ -18,13 +19,21 @@ import {
   Trophy,
   Zap,
 } from "lucide-react";
-import { ALLOWED_DAILY_GOALS, type StreakDTO } from "@/lib/matn-srs";
-import type { LessonKind, MatnStageDTO, StageNodeDTO } from "@/lib/matn-stages";
+import type { StreakDTO } from "@/lib/matn-srs";
+import {
+  DEFAULT_MATN_PATH_SETTINGS,
+  formatLessonsCountAr,
+  formatQuestionsCountAr,
+  type LessonKind,
+  type MatnPathSettingsDTO,
+} from "@/lib/matn-settings";
+import type { MatnStageDTO, StageNodeDTO } from "@/lib/matn-stages";
 
 type MutoonStagePathProps = {
   stages: MatnStageDTO[];
   initialStreak: StreakDTO;
   isAdmin?: boolean;
+  settings?: MatnPathSettingsDTO;
 };
 
 const WINDING_OFFSETS = [
@@ -51,6 +60,8 @@ function renderLessonIcon(kind: LessonKind, size = 28) {
     case "reorder":
       return <ListOrdered size={size} />;
     case "write":
+      return <Pencil size={size} />;
+    case "voice":
       return <Mic size={size} />;
     case "trophy":
       return <Trophy size={size + 3} />;
@@ -61,6 +72,7 @@ export default function MutoonStagePath({
   stages,
   initialStreak,
   isAdmin = false,
+  settings = DEFAULT_MATN_PATH_SETTINGS,
 }: MutoonStagePathProps) {
   const [streak, setStreak] = useState<StreakDTO>(initialStreak);
   const [showGoalPicker, setShowGoalPicker] = useState(false);
@@ -74,6 +86,7 @@ export default function MutoonStagePath({
   );
 
   const completedStages = stages.filter((s) => s.status === "completed").length;
+  const bypassLock = isAdmin && settings.adminBypassLock;
 
   const updateDailyGoal = async (goalXp: number) => {
     if (updatingGoal || goalXp === streak.dailyGoalXp) return;
@@ -166,7 +179,7 @@ export default function MutoonStagePath({
                 <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
                   الهدف اليومي:
                 </span>
-                {ALLOWED_DAILY_GOALS.map((goal) => (
+                {settings.dailyGoalOptions.map((goal) => (
                   <button
                     key={goal}
                     type="button"
@@ -193,12 +206,19 @@ export default function MutoonStagePath({
           مسار المراحل والمتون
         </h1>
         <p className="mt-1.5 text-sm leading-6 text-gray-500 dark:text-gray-400">
-          كل مرحلة تضم 5 دروس متنوعة تختتم بتحدّي الكأس الذهبي · أكمل كل درس لفتح التالي
+          كل مرحلة تضم {formatLessonsCountAr(settings.lessonsPerStage)} متنوعة تختتم بتحدّي الكأس الذهبي ·{" "}
+          {settings.enforceSequence
+            ? `أكمل كل درس بنسبة ${settings.passThreshold}% لفتح التالي`
+            : "الانتقال بين الدروس مفتوح"}
         </p>
         {stages.length > 0 && (
           <p className="mt-2 text-xs font-bold text-emerald-700 dark:text-emerald-400">
             أنجزت {completedStages} من {stages.length} مراحل
-            {isAdmin ? " · (وضع المشرف: جميع الدروس مفتوحة للمعاينة)" : ""}
+            {isAdmin
+              ? bypassLock
+                ? " · (وضع المشرف: جميع الدروس مفتوحة للمعاينة)"
+                : " · (وضع المشرف: القفل التسلسلي مفعّل للتجربة)"
+              : ""}
           </p>
         )}
       </div>
@@ -247,7 +267,7 @@ export default function MutoonStagePath({
                         >
                           المرحلة {stage.stageNumber}
                         </span>
-                        {stage.surprisePoolCount > 0 && (
+                        {settings.surpriseEnabled && stage.surprisePoolCount > 0 && (
                           <span
                             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
                               isCompleted || isActive
@@ -300,7 +320,7 @@ export default function MutoonStagePath({
                       <div className="mb-1 flex items-center justify-between text-[11px] font-bold">
                         <span>
                           {isCompleted
-                            ? "مكتملة ومتقنة (5/5 دروس)"
+                            ? `مكتملة ومتقنة (${stage.totalCount}/${stage.totalCount} دروس)`
                             : isActive
                               ? `التقدّم: ${stage.passedCount}/${stage.totalCount} دروس`
                               : "أكمل المرحلة السابقة لفتحها"}
@@ -325,7 +345,7 @@ export default function MutoonStagePath({
                   )}
                 </div>
 
-                {/* Winding 5-Lesson Nodes */}
+                {/* Winding Lesson Nodes */}
                 {stage.nodes.length === 0 ? (
                   <p className="text-center text-xs font-medium text-gray-400 dark:text-gray-500">
                     لا توجد أسئلة مضافة لهذه المرحلة بعد
@@ -333,8 +353,10 @@ export default function MutoonStagePath({
                 ) : (
                   <div className="flex flex-col items-center gap-7 py-2">
                     {stage.nodes.map((node, localIdx) => {
-                      const offsetClass =
-                        WINDING_OFFSETS[localIdx % WINDING_OFFSETS.length];
+                      const isTrophy = node.isTrophy;
+                      const offsetClass = isTrophy
+                        ? "translate-x-0"
+                        : WINDING_OFFSETS[localIdx % WINDING_OFFSETS.length];
 
                       const nodeKey = `${stage.matnId}:${node.index}`;
                       const isSelected =
@@ -343,7 +365,6 @@ export default function MutoonStagePath({
                       const isLocked = node.status === "locked";
                       const isNodeDone = node.status === "completed";
                       const isNodeActive = node.status === "active";
-                      const isTrophy = node.isTrophy;
 
                       let showStartPill = false;
                       if (
@@ -369,8 +390,13 @@ export default function MutoonStagePath({
 
                       const prevNode = localIdx > 0 ? stage.nodes[localIdx - 1] : null;
                       const lockReason = prevNode
-                        ? `أكمل «${prevNode.label}» أولًا لفتح هذا الدرس`
+                        ? `أكمل «${prevNode.label}» أولًا بنسبة ${settings.passThreshold}% لفتح هذا الدرس`
                         : "أكمل المرحلة السابقة (بما فيها الكأس الذهبي) لفتح هذا الدرس";
+
+                      const bonusXp = isTrophy ? settings.trophyXp : settings.lessonXp;
+                      const totalShown = settings.surpriseIncludeInTotal
+                        ? node.totalCount + node.surpriseCount
+                        : node.totalCount;
 
                       return (
                         <div key={nodeKey} className="relative flex w-full flex-col items-center">
@@ -433,7 +459,6 @@ export default function MutoonStagePath({
                                 renderLessonIcon(node.kind, 29)
                               )}
 
-                              {/* Corner badges */}
                               {isTrophy && isNodeDone && (
                                 <span
                                   title="مكتمل"
@@ -485,14 +510,14 @@ export default function MutoonStagePath({
                                     : "text-gray-700 dark:text-gray-200"
                               }`}
                             >
-                              {isTrophy ? "الكأس الذهبي" : `الدرس ${node.lessonNumber}: ${node.label}`}
+                              {isTrophy ? node.label : `الدرس ${node.lessonNumber}: ${node.label}`}
                             </span>
 
                             {lockedHintKey === nodeKey && isLocked && (
                               <motion.p
                                 initial={{ opacity: 0, y: -4 }}
                                 animate={{ opacity: 1, y: 0 }}
-                                className="mt-1.5 max-w-[230px] rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-center text-[11px] font-semibold text-gray-600 shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
+                                className="mt-1.5 max-w-[240px] rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-center text-[11px] font-semibold text-gray-600 shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
                               >
                                 {lockReason}
                               </motion.p>
@@ -526,19 +551,19 @@ export default function MutoonStagePath({
                                 </p>
                                 <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 text-xs font-semibold">
                                   <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-gray-700 dark:bg-gray-800 dark:text-gray-300">
-                                    {selected.node.totalCount}{" "}
-                                    {selected.node.totalCount === 1
-                                      ? "سؤال"
-                                      : selected.node.totalCount === 2
-                                        ? "سؤالان"
-                                        : selected.node.totalCount <= 10
-                                          ? "أسئلة"
-                                          : "سؤالًا"}
+                                    {formatQuestionsCountAr(totalShown)}
                                   </span>
                                   {selected.node.surpriseCount > 0 && (
                                     <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
                                       <Zap size={11} />
-                                      +{selected.node.surpriseCount} مباغت من السابق
+                                      {settings.surpriseIncludeInTotal
+                                        ? `منها ${selected.node.surpriseCount} مباغت`
+                                        : `+${selected.node.surpriseCount} مباغت من السابق`}
+                                    </span>
+                                  )}
+                                  {selected.node.status !== "completed" && bonusXp > 0 && (
+                                    <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-violet-800 dark:bg-violet-900/60 dark:text-violet-200" dir="ltr">
+                                      +{bonusXp} XP
                                     </span>
                                   )}
                                   {selected.node.status === "completed" && selected.node.bestScore > 0 && (

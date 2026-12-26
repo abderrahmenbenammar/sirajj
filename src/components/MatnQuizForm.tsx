@@ -57,7 +57,7 @@ const QUESTION_TYPES: readonly string[] = ["write", "reorder", "fill_blank", "mc
 const OPTION_LETTERS = ["أ", "ب", "ج", "د", "هـ", "و", "ز", "ح"];
 const MAX_BLANKS = 3;
 const MAX_REQUEUES_PER_ITEM = 2;
-const PASS_THRESHOLD = 85;
+const DEFAULT_PASS_THRESHOLD = 85;
 
 const BLANK_STOPWORDS = new Set([
   "الذي", "التي", "الذين", "غير", "بعد", "عند", "بين", "لها", "له", "فيها",
@@ -135,6 +135,9 @@ interface MatnQuizFormProps {
   lessonIndex?: number;
   strictLessonMode?: boolean;
   isTrophyLesson?: boolean;
+  passThreshold?: number;
+  adaptiveInLessons?: boolean;
+  requireSessionPass?: boolean;
 }
 
 type AnswerRecord = {
@@ -164,6 +167,9 @@ export default function MatnQuizForm({
   lessonIndex,
   strictLessonMode = false,
   isTrophyLesson = false,
+  passThreshold = DEFAULT_PASS_THRESHOLD,
+  adaptiveInLessons = false,
+  requireSessionPass = true,
 }: MatnQuizFormProps) {
   const { t } = useLang();
   const router = useRouter();
@@ -299,7 +305,7 @@ export default function MatnQuizForm({
     if (isReinforcementTurn && normalizedBaseType === "write" && answerWords.length >= 2) {
       return "fill_blank";
     }
-    if (strictLessonMode) {
+    if (strictLessonMode && !adaptiveInLessons) {
       return normalizedBaseType;
     }
     return selectAdaptiveMode(
@@ -316,6 +322,7 @@ export default function MatnQuizForm({
     isReinforcementTurn,
     normalizedBaseType,
     strictLessonMode,
+    adaptiveInLessons,
   ]);
 
   const adaptiveShift =
@@ -544,7 +551,7 @@ export default function MatnQuizForm({
 
   const finalizeGradedResult = (text: string, graded: GradeMatnResult) => {
     const score = Math.min(100, Math.max(0, Math.round(graded.score)));
-    const isPassed = score >= PASS_THRESHOLD;
+    const isPassed = score >= passThreshold;
     const nextCombo = isPassed ? combo + 1 : 0;
     const alreadyFailedCount = retryCounts[currentIndex] ?? 0;
 
@@ -609,7 +616,7 @@ export default function MatnQuizForm({
       if (stuWords.length > 0 && corWords.length > 0) {
         const exactPositions = corWords.filter((w, i) => stuWords[i] === w).length;
         const pct = Math.round((exactPositions / Math.max(stuWords.length, corWords.length)) * 100);
-        const passedOrder = pct >= PASS_THRESHOLD;
+        const passedOrder = pct >= passThreshold;
         finalizeGradedResult(text, {
           isPassed: passedOrder,
           score: pct,
@@ -703,12 +710,12 @@ export default function MatnQuizForm({
   const allStageQuestionsPassed =
     stageQuestionsIndices.length > 0 &&
     stageQuestionsIndices.every((idx) => {
-      if (strictLessonMode) {
+      if (strictLessonMode && requireSessionPass) {
         return Boolean(passedMap[idx]);
       }
       const q = questions[idx];
       const qBest = q?.id ? progressMap[q.id]?.bestScore ?? 0 : 0;
-      return Boolean(passedMap[idx] || qBest >= PASS_THRESHOLD);
+      return Boolean(passedMap[idx] || qBest >= passThreshold);
     });
   const canJumpNext = allStageQuestionsPassed || isAdminPreview;
   const stageLessonScore =
@@ -751,7 +758,7 @@ export default function MatnQuizForm({
           body: JSON.stringify({
             matnId: lessonMatnId,
             lessonIndex,
-            score: Math.max(PASS_THRESHOLD, stageLessonScore),
+            score: Math.max(passThreshold, stageLessonScore),
             passedAllQuestions: true,
           }),
           cache: "no-store",
@@ -793,6 +800,7 @@ export default function MatnQuizForm({
     router,
     stageLessonScore,
     strictLessonMode,
+    passThreshold,
   ]);
   const firstTryCorrectCount = sessionUniqueIndices.filter((idx) => firstTryMap[idx]).length;
   const goalPct = streak
@@ -1411,7 +1419,7 @@ export default function MatnQuizForm({
               {sessionUniqueIndices.map((qIdx, pos) => {
                 const question = questions[qIdx];
                 const answer = userAnswers[qIdx];
-                const passed = (answer?.score ?? 0) >= PASS_THRESHOLD;
+                const passed = (answer?.score ?? 0) >= passThreshold;
                 return (
                   <li
                     key={`${question.id ?? qIdx}-${pos}`}

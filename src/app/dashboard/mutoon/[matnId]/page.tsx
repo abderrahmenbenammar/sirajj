@@ -8,10 +8,9 @@ import {
   buildStreakDTO,
   serializeQuizProgress,
 } from "@/lib/matn-srs";
+import { getMatnPathSettings } from "@/lib/matn-settings.server";
 import {
   type LessonProgressDTO,
-  LESSONS_PER_STAGE,
-  TROPHY_LESSON_INDEX,
   buildLessonSessionItems,
   buildMatnStages,
   makeLessonKey,
@@ -36,7 +35,7 @@ export default async function MatnStageTestPage({
   const isAdmin = session?.user?.role === "ADMIN";
   const now = new Date();
 
-  const [allMutoon, progressRows, lessonRows, streakRow] = await Promise.all([
+  const [allMutoon, progressRows, lessonRows, streakRow, settings] = await Promise.all([
     prisma.matn.findMany({
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
       select: {
@@ -60,6 +59,7 @@ export default async function MatnStageTestPage({
     prisma.matnQuizProgress.findMany({ where: { userId } }),
     prisma.matnLessonProgress.findMany({ where: { userId } }),
     prisma.userStudyStreak.findUnique({ where: { userId } }),
+    getMatnPathSettings(),
   ]);
 
   const stageIdx = allMutoon.findIndex((m) => m.id === matnId);
@@ -83,7 +83,8 @@ export default async function MatnStageTestPage({
     };
   }
 
-  const stages = buildMatnStages(allMutoon, lessonProgressByKey, isAdmin);
+  const bypassLock = isAdmin && settings.adminBypassLock;
+  const stages = buildMatnStages(allMutoon, lessonProgressByKey, bypassLock, settings);
   const currentStage = stages[stageIdx];
   const currentMatn = allMutoon[stageIdx];
 
@@ -113,7 +114,7 @@ export default async function MatnStageTestPage({
   const lessonIndex =
     Number.isInteger(requestedLesson) &&
     requestedLesson >= 0 &&
-    requestedLesson < LESSONS_PER_STAGE
+    requestedLesson < settings.lessonsPerStage
       ? requestedLesson
       : firstActiveIdx >= 0
         ? firstActiveIdx
@@ -121,7 +122,7 @@ export default async function MatnStageTestPage({
 
   const currentNode = currentStage.nodes[lessonIndex];
 
-  if (currentNode.status === "locked" && !isAdmin) {
+  if (currentNode.status === "locked" && !bypassLock) {
     const prevNode = lessonIndex > 0 ? currentStage.nodes[lessonIndex - 1] : null;
     const activeLessonInStage = firstActiveIdx >= 0 ? currentStage.nodes[firstActiveIdx] : null;
     const jumpTarget = activeLessonInStage
@@ -144,7 +145,7 @@ export default async function MatnStageTestPage({
         </h1>
         <p className="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-400">
           {prevNode
-            ? `أكمل «${prevNode.title}» أولًا بنسبة 85% فأكثر لفتح «${currentNode.title}».`
+            ? `أكمل «${prevNode.title}» أولًا بنسبة ${settings.passThreshold}% فأكثر لفتح «${currentNode.title}».`
             : `أكمل المرحلة السابقة (بما فيها درس الكأس الذهبي) لفتح المرحلة ${currentStage.stageNumber}.`}
         </p>
         <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
@@ -173,16 +174,17 @@ export default async function MatnStageTestPage({
     stageIdx,
     lessonIndex,
     progressByQuizId,
+    settings,
     now,
   );
 
   let nextDestination: { href: string; label: string } | null = null;
-  if (lessonIndex + 1 < LESSONS_PER_STAGE) {
+  if (lessonIndex + 1 < settings.lessonsPerStage) {
     const nextNode = currentStage.nodes[lessonIndex + 1];
     nextDestination = {
       href: `/dashboard/mutoon/${currentMatn.id}?lesson=${lessonIndex + 1}`,
       label: nextNode.isTrophy
-        ? "الانتقال إلى الكأس الذهبي 🏆"
+        ? `الانتقال إلى ${nextNode.label} 🏆`
         : `الانتقال إلى ${nextNode.title}`,
     };
   } else {
@@ -196,7 +198,7 @@ export default async function MatnStageTestPage({
   }
 
   const initialStreak = buildStreakDTO(streakRow, now);
-  const isTrophyLesson = lessonIndex === TROPHY_LESSON_INDEX;
+  const isTrophyLesson = lessonIndex === settings.lessonsPerStage - 1;
   const stageLabel = `المرحلة ${currentStage.stageNumber} · ${currentNode.title}`;
 
   return (
@@ -223,11 +225,14 @@ export default async function MatnStageTestPage({
         initialStreak={initialStreak}
         nextDestination={nextDestination}
         backHref="/dashboard/mutoon"
-        isAdminPreview={isAdmin}
+        isAdminPreview={bypassLock}
         lessonMatnId={currentMatn.id}
         lessonIndex={lessonIndex}
         strictLessonMode={true}
         isTrophyLesson={isTrophyLesson}
+        passThreshold={settings.passThreshold}
+        adaptiveInLessons={!settings.strictLessonMode}
+        requireSessionPass={settings.strictLessonMode}
       />
     </div>
   );

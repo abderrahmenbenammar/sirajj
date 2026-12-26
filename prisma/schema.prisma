@@ -742,6 +742,31 @@ model MatnLessonProgress {
   @@map("matn_lesson_progress")
 }
 
+model MatnPathSettings {
+  id                           String   @id @default("default")
+  lessonsPerStage              Int      @default(5) @map("lessons_per_stage")
+  questionsPerLesson           Int      @default(5) @map("questions_per_lesson")
+  trophyQuestionsCount         Int      @default(5) @map("trophy_questions_count")
+  reorderMaxWords              Int      @default(18) @map("reorder_max_words")
+  rotateQuestionsAcrossLessons Boolean  @default(true) @map("rotate_questions_across_lessons")
+  passThreshold                Int      @default(85) @map("pass_threshold")
+  enforceSequence              Boolean  @default(true) @map("enforce_sequence")
+  strictLessonMode             Boolean  @default(true) @map("strict_lesson_mode")
+  adminBypassLock              Boolean  @default(true) @map("admin_bypass_lock")
+  surpriseEnabled              Boolean  @default(true) @map("surprise_enabled")
+  preTrophySurpriseCount       Int      @default(1) @map("pre_trophy_surprise_count")
+  trophySurpriseCount          Int      @default(2) @map("trophy_surprise_count")
+  surpriseIncludeInTotal       Boolean  @default(false) @map("surprise_include_in_total")
+  lessonXp                     Int      @default(15) @map("lesson_xp")
+  trophyXp                     Int      @default(30) @map("trophy_xp")
+  dailyGoalOptions             Json     @default("[30,50,100,150]") @map("daily_goal_options") @db.JsonB
+  lessonBlueprints             Json     @default("[]") @map("lesson_blueprints") @db.JsonB
+  createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("matn_path_settings")
+}
+
 model UserStudyStreak {
   userId            String   @id @map("user_id") @db.Uuid
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)

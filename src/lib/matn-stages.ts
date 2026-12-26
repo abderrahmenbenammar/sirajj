@@ -3,16 +3,22 @@ import {
   type MatnQuestionMode,
   type QuizProgressDTO,
 } from "@/lib/matn-srs";
+import {
+  DEFAULT_MATN_PATH_SETTINGS,
+  type LessonBlueprintConfig,
+  type LessonKind,
+  type MatnPathSettingsDTO,
+} from "@/lib/matn-settings";
 import { normalizeArabicText } from "@/lib/text-normalization";
 
 export const STAGE_PASS_THRESHOLD = MATN_PASS_THRESHOLD;
-export const LESSONS_PER_STAGE = 5;
-export const TROPHY_LESSON_INDEX = 4;
-export const QUESTIONS_PER_LESSON = 5;
-export const MAX_TROPHY_QUESTIONS = QUESTIONS_PER_LESSON;
+export const LESSONS_PER_STAGE = DEFAULT_MATN_PATH_SETTINGS.lessonsPerStage;
+export const TROPHY_LESSON_INDEX = DEFAULT_MATN_PATH_SETTINGS.lessonsPerStage - 1;
+export const QUESTIONS_PER_LESSON = DEFAULT_MATN_PATH_SETTINGS.questionsPerLesson;
+export const MAX_TROPHY_QUESTIONS = DEFAULT_MATN_PATH_SETTINGS.trophyQuestionsCount;
 
 export type StageStatus = "locked" | "active" | "completed";
-export type LessonKind = "mcq" | "fill_blank" | "reorder" | "write" | "trophy";
+export type { LessonKind };
 
 export type StageQuizRow = {
   id: string;
@@ -70,45 +76,9 @@ export type MatnStageDTO = {
   nodes: StageNodeDTO[];
 };
 
-export type LessonBlueprint = {
-  kind: LessonKind;
-  shortLabel: string;
-  title: string;
-  description: string;
-};
-
-export const LESSON_BLUEPRINTS: readonly LessonBlueprint[] = [
-  {
-    kind: "mcq",
-    shortLabel: "فهم وتمييز",
-    title: "الدرس 1: فهم وتمييز",
-    description: "اختيار من متعدد لترسيخ معاني المتن وألفاظه الأساسية",
-  },
-  {
-    kind: "fill_blank",
-    shortLabel: "تثبيت الألفاظ",
-    title: "الدرس 2: تثبيت الألفاظ",
-    description: "إكمال الكلمات المفتاحية داخل سياق النص",
-  },
-  {
-    kind: "reorder",
-    shortLabel: "تركيب وترتيب",
-    title: "الدرس 3: تركيب وترتيب",
-    description: "إعادة بناء العبارات بترتيبها الصحيح لتثبيت التسلسل",
-  },
-  {
-    kind: "write",
-    shortLabel: "استدعاء وتسميع",
-    title: "الدرس 4: استدعاء وتسميع",
-    description: "استذكار حر بالكتابة أو التسميع الصوتي مع مراجعة مباغتة",
-  },
-  {
-    kind: "trophy",
-    shortLabel: "الكأس الذهبي",
-    title: "الدرس 5: الكأس الذهبي",
-    description: "تحدٍّ شامل لجميع محاور المرحلة بأنماط متنوعة لفتح المرحلة التالية",
-  },
-] as const;
+export type LessonBlueprint = LessonBlueprintConfig;
+export const LESSON_BLUEPRINTS: readonly LessonBlueprint[] =
+  DEFAULT_MATN_PATH_SETTINGS.lessonBlueprints;
 
 export function makeLessonKey(matnId: string, lessonIndex: number): string {
   return `${matnId}:${lessonIndex}`;
@@ -143,55 +113,123 @@ function countWords(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
 
+export function getLessonSurpriseCount(
+  lessonIndex: number,
+  previousPoolCount: number,
+  settings: MatnPathSettingsDTO = DEFAULT_MATN_PATH_SETTINGS,
+): number {
+  if (!settings.surpriseEnabled || previousPoolCount <= 0) return 0;
+  const trophyIdx = settings.lessonsPerStage - 1;
+  if (lessonIndex === trophyIdx) {
+    return Math.min(settings.trophySurpriseCount, previousPoolCount);
+  }
+  if (trophyIdx >= 1 && lessonIndex === trophyIdx - 1) {
+    return Math.min(settings.preTrophySurpriseCount, previousPoolCount);
+  }
+  return 0;
+}
+
+export function getLessonCounts(
+  matnQuizCount: number,
+  lessonIndex: number,
+  previousPoolCount: number,
+  settings: MatnPathSettingsDTO = DEFAULT_MATN_PATH_SETTINGS,
+): {
+  baseTargetCount: number;
+  baseCount: number;
+  surpriseCount: number;
+  totalSessionCount: number;
+} {
+  if (matnQuizCount <= 0) {
+    return { baseTargetCount: 0, baseCount: 0, surpriseCount: 0, totalSessionCount: 0 };
+  }
+
+  const trophyIdx = settings.lessonsPerStage - 1;
+  const idx = Math.max(0, Math.min(trophyIdx, lessonIndex));
+  const rawTarget =
+    idx === trophyIdx ? settings.trophyQuestionsCount : settings.questionsPerLesson;
+  const rawSurprise = getLessonSurpriseCount(idx, previousPoolCount, settings);
+
+  let surpriseCount = rawSurprise;
+  let baseTargetCount = rawTarget;
+
+  if (settings.surpriseIncludeInTotal && rawSurprise > 0) {
+    surpriseCount = Math.min(rawSurprise, Math.max(0, rawTarget - 1));
+    baseTargetCount = Math.max(1, rawTarget - surpriseCount);
+  }
+
+  const baseCount = Math.min(matnQuizCount, baseTargetCount);
+  return {
+    baseTargetCount,
+    baseCount,
+    surpriseCount,
+    totalSessionCount: baseCount + surpriseCount,
+  };
+}
+
 /**
- * Picks QUESTIONS_PER_LESSON (5) quizzes for every lessonIndex (0..4).
- * - If the matn has fewer than 5 quizzes, returns all available quizzes without duplicate IDs.
- * - If the matn has exactly 5 quizzes, rotates order across lessons 0..3 for variety.
- * - If the matn has more than 5 quizzes, lessons 0..3 slide progressively across the matn
- *   while lesson 4 (Golden Trophy) samples 5 items evenly across the full stage.
+ * Picks the exact subset of quizzes belonging to lessonIndex for a matn.
+ * Must stay perfectly aligned between UI display, session build, and lesson-complete verification.
  */
-export function pickLessonQuizzes<T>(quizzes: T[], lessonIndex: number): T[] {
+export function pickLessonQuizzes<T>(
+  quizzes: T[],
+  lessonIndex: number,
+  settings: MatnPathSettingsDTO = DEFAULT_MATN_PATH_SETTINGS,
+  overrideCount?: number,
+): T[] {
   const n = quizzes.length;
   if (n === 0) return [];
-  const idx = Math.max(0, Math.min(TROPHY_LESSON_INDEX, lessonIndex));
+  const trophyIdx = settings.lessonsPerStage - 1;
+  const idx = Math.max(0, Math.min(trophyIdx, lessonIndex));
+  const targetCount = Math.max(
+    1,
+    overrideCount ??
+      (idx === trophyIdx ? settings.trophyQuestionsCount : settings.questionsPerLesson),
+  );
 
-  if (n <= QUESTIONS_PER_LESSON) {
-    if (n === QUESTIONS_PER_LESSON && idx < TROPHY_LESSON_INDEX) {
-      return [...quizzes.slice(idx), ...quizzes.slice(0, idx)];
+  if (n <= targetCount) {
+    if (
+      settings.rotateQuestionsAcrossLessons &&
+      n === targetCount &&
+      idx < trophyIdx &&
+      n > 1
+    ) {
+      const shift = idx % n;
+      return [...quizzes.slice(shift), ...quizzes.slice(0, shift)];
     }
     return [...quizzes];
   }
 
-  if (idx === TROPHY_LESSON_INDEX) {
+  if (targetCount === 1) {
+    const pos =
+      idx === trophyIdx
+        ? Math.floor((n - 1) / 2)
+        : Math.round((idx * (n - 1)) / Math.max(1, trophyIdx - 1));
+    return [quizzes[pos]];
+  }
+
+  if (idx === trophyIdx) {
     const picked: T[] = [];
-    for (let k = 0; k < QUESTIONS_PER_LESSON; k += 1) {
-      const pos = Math.round((k * (n - 1)) / (QUESTIONS_PER_LESSON - 1));
+    for (let k = 0; k < targetCount; k += 1) {
+      const pos = Math.round((k * (n - 1)) / (targetCount - 1));
       picked.push(quizzes[pos]);
     }
     return picked;
   }
 
-  const maxStart = n - QUESTIONS_PER_LESSON;
-  const start = Math.round((idx * maxStart) / 3);
-  return quizzes.slice(start, start + QUESTIONS_PER_LESSON);
-}
-
-export function getLessonSurpriseCount(
-  lessonIndex: number,
-  previousPoolCount: number,
-): number {
-  if (previousPoolCount <= 0) return 0;
-  if (lessonIndex === 3) return Math.min(1, previousPoolCount);
-  if (lessonIndex === TROPHY_LESSON_INDEX) return Math.min(2, previousPoolCount);
-  return 0;
+  const maxStart = n - targetCount;
+  const denom = Math.max(1, trophyIdx - 1);
+  const start = Math.round((idx * maxStart) / denom);
+  return quizzes.slice(start, start + targetCount);
 }
 
 export function isQuizPassed(
   quizId: string,
   progressByQuizId: Record<string, QuizProgressDTO | undefined>,
+  passThreshold = STAGE_PASS_THRESHOLD,
 ): boolean {
   const p = progressByQuizId[quizId];
-  return Boolean(p && p.bestScore >= STAGE_PASS_THRESHOLD);
+  return Boolean(p && p.bestScore >= passThreshold);
 }
 
 export function computeSurpriseCount(
@@ -205,15 +243,19 @@ export function computeSurpriseCount(
 export function buildMatnStages(
   mutoon: StageMatnRow[],
   lessonProgressByKey: Record<string, LessonProgressDTO | undefined>,
-  isAdmin = false,
+  bypassLock = false,
+  settings: MatnPathSettingsDTO = DEFAULT_MATN_PATH_SETTINGS,
 ): MatnStageDTO[] {
   let prevStageComplete = true;
   let previousPoolCount = 0;
+  const lessonsPerStage = settings.lessonsPerStage;
+  const trophyIdx = lessonsPerStage - 1;
+  const blueprints = settings.lessonBlueprints;
 
   return mutoon.map((matn, idx) => {
     const stageNumber = idx + 1;
     const quizCount = matn.quizzes.length;
-    const stageUnlocked = prevStageComplete || isAdmin;
+    const stageUnlocked = !settings.enforceSequence || prevStageComplete || bypassLock;
 
     let nodes: StageNodeDTO[] = [];
     let completedLessons = 0;
@@ -221,8 +263,14 @@ export function buildMatnStages(
     if (quizCount > 0) {
       let prevLessonDone = stageUnlocked;
 
-      nodes = LESSON_BLUEPRINTS.map((bp, lessonIdx) => {
-        const lessonQuizzes = pickLessonQuizzes(matn.quizzes, lessonIdx);
+      nodes = blueprints.slice(0, lessonsPerStage).map((bp, lessonIdx) => {
+        const counts = getLessonCounts(quizCount, lessonIdx, previousPoolCount, settings);
+        const lessonQuizzes = pickLessonQuizzes(
+          matn.quizzes,
+          lessonIdx,
+          settings,
+          counts.baseTargetCount,
+        );
         const lp = lessonProgressByKey[makeLessonKey(matn.id, lessonIdx)];
         const isDone = Boolean(lp?.isCompleted);
         if (isDone) completedLessons += 1;
@@ -230,19 +278,19 @@ export function buildMatnStages(
         let status: StageStatus;
         if (isDone) {
           status = "completed";
-        } else if (prevLessonDone || isAdmin) {
+        } else if (!settings.enforceSequence || prevLessonDone || bypassLock) {
           status = "active";
         } else {
           status = "locked";
         }
 
-        prevLessonDone = isDone || isAdmin;
+        prevLessonDone = !settings.enforceSequence || isDone || bypassLock;
 
         return {
           index: lessonIdx,
           lessonNumber: lessonIdx + 1,
-          kind: bp.kind,
-          isTrophy: lessonIdx === TROPHY_LESSON_INDEX,
+          kind: lessonIdx === trophyIdx ? "trophy" : bp.kind,
+          isTrophy: lessonIdx === trophyIdx,
           label: bp.shortLabel,
           title: bp.title,
           description: bp.description,
@@ -251,13 +299,13 @@ export function buildMatnStages(
           passedCount: isDone ? 1 : 0,
           totalCount: lessonQuizzes.length,
           bestScore: lp?.bestScore ?? 0,
-          surpriseCount: getLessonSurpriseCount(lessonIdx, previousPoolCount),
+          surpriseCount: counts.surpriseCount,
         };
       });
     }
 
-    const totalCount = quizCount > 0 ? LESSONS_PER_STAGE : 0;
-    const stageCompleted = quizCount > 0 && completedLessons === LESSONS_PER_STAGE;
+    const totalCount = quizCount > 0 ? lessonsPerStage : 0;
+    const stageCompleted = quizCount > 0 && completedLessons === lessonsPerStage;
 
     let stageStatus: StageStatus;
     if (quizCount === 0) {
@@ -270,7 +318,7 @@ export function buildMatnStages(
       stageStatus = "locked";
     }
 
-    if (quizCount > 0) {
+    if (quizCount > 0 && settings.enforceSequence) {
       prevStageComplete = prevStageComplete && stageCompleted;
     }
 
@@ -342,6 +390,7 @@ function resolveLessonMode(
   desired: MatnQuestionMode,
   quiz: StageQuizRow,
   distractorCount: number,
+  reorderMaxWords: number,
 ): MatnQuestionMode {
   const wc = countWords(quiz.correctAnswer);
 
@@ -358,7 +407,7 @@ function resolveLessonMode(
   }
 
   if (desired === "reorder") {
-    if (wc >= 3 && wc <= 18) return "reorder";
+    if (wc >= 3 && wc <= reorderMaxWords) return "reorder";
     if (wc >= 2) return "fill_blank";
     if (distractorCount >= 1) return "mcq";
     return "write";
@@ -387,17 +436,46 @@ export function buildLessonSessionItems(
   stageIdx: number,
   lessonIndex: number,
   progressByQuizId: Record<string, QuizProgressDTO | undefined>,
-  now = new Date(),
+  settingsOrNow: MatnPathSettingsDTO | Date = DEFAULT_MATN_PATH_SETTINGS,
+  maybeNow?: Date,
 ): BuiltLessonQuestion[] {
+  const settings =
+    settingsOrNow instanceof Date ? DEFAULT_MATN_PATH_SETTINGS : settingsOrNow;
+  const now = settingsOrNow instanceof Date ? settingsOrNow : (maybeNow ?? new Date());
+
   const currentMatn = allMutoon[stageIdx];
   if (!currentMatn || currentMatn.quizzes.length === 0) return [];
+
+  const trophyIdx = settings.lessonsPerStage - 1;
+  const earlierPool: SurpriseCandidate[] = allMutoon
+    .slice(0, stageIdx)
+    .flatMap((prevMatn) =>
+      prevMatn.quizzes.map((q) => ({
+        ...q,
+        matnTitle: prevMatn.title,
+      })),
+    );
+
+  const counts = getLessonCounts(
+    currentMatn.quizzes.length,
+    lessonIndex,
+    earlierPool.length,
+    settings,
+  );
 
   const otherMutoonPool = allMutoon
     .filter((_, idx) => idx !== stageIdx)
     .flatMap((m) => m.quizzes);
 
-  const selected = pickLessonQuizzes(currentMatn.quizzes, lessonIndex);
+  const selected = pickLessonQuizzes(
+    currentMatn.quizzes,
+    lessonIndex,
+    settings,
+    counts.baseTargetCount,
+  );
+
   const trophyCycle: readonly MatnQuestionMode[] = ["mcq", "fill_blank", "reorder", "write"];
+  const blueprintKind = settings.lessonBlueprints[lessonIndex]?.kind ?? "write";
 
   const lessonItems: BuiltLessonQuestion[] = selected.map((quiz, itemIdx) => {
     const distractors = pickMcqDistractors(
@@ -408,13 +486,20 @@ export function buildLessonSessionItems(
     );
 
     let desired: MatnQuestionMode;
-    if (lessonIndex === 0) desired = "mcq";
-    else if (lessonIndex === 1) desired = "fill_blank";
-    else if (lessonIndex === 2) desired = "reorder";
-    else if (lessonIndex === 3) desired = quiz.type === "voice" ? "voice" : "write";
-    else desired = trophyCycle[itemIdx % trophyCycle.length];
+    if (lessonIndex === trophyIdx || blueprintKind === "trophy") {
+      desired = trophyCycle[itemIdx % trophyCycle.length];
+    } else if (blueprintKind === "write") {
+      desired = quiz.type === "voice" ? "voice" : "write";
+    } else {
+      desired = blueprintKind;
+    }
 
-    const resolvedType = resolveLessonMode(desired, quiz, distractors.length);
+    const resolvedType = resolveLessonMode(
+      desired,
+      quiz,
+      distractors.length,
+      settings.reorderMaxWords,
+    );
 
     return {
       id: quiz.id,
@@ -428,21 +513,12 @@ export function buildLessonSessionItems(
     };
   });
 
-  const earlierPool: SurpriseCandidate[] = allMutoon
-    .slice(0, stageIdx)
-    .flatMap((prevMatn) =>
-      prevMatn.quizzes.map((q) => ({
-        ...q,
-        matnTitle: prevMatn.title,
-      })),
-    );
-
-  const surpriseCount = getLessonSurpriseCount(lessonIndex, earlierPool.length);
   const pickedSurprises: BuiltLessonQuestion[] = pickSurpriseQuizzes(
     earlierPool,
     progressByQuizId,
-    surpriseCount,
+    counts.surpriseCount,
     now,
+    settings.passThreshold,
   ).map((quiz, sIdx) => {
     const distractors = pickMcqDistractors(
       quiz,
@@ -453,10 +529,15 @@ export function buildLessonSessionItems(
     const desired: MatnQuestionMode =
       quiz.type === "voice"
         ? "voice"
-        : lessonIndex === TROPHY_LESSON_INDEX && sIdx === 0
+        : lessonIndex === trophyIdx && sIdx === 0
           ? "mcq"
           : "fill_blank";
-    const resolvedType = resolveLessonMode(desired, quiz, distractors.length);
+    const resolvedType = resolveLessonMode(
+      desired,
+      quiz,
+      distractors.length,
+      settings.reorderMaxWords,
+    );
 
     return {
       id: quiz.id,
@@ -482,6 +563,7 @@ export function pickSurpriseQuizzes(
   progressByQuizId: Record<string, QuizProgressDTO | undefined>,
   count: number,
   now = new Date(),
+  passThreshold = STAGE_PASS_THRESHOLD,
 ): SurpriseCandidate[] {
   if (count <= 0 || earlierQuizzes.length === 0) return [];
   const nowMs = now.getTime();
@@ -498,7 +580,7 @@ export function pickSurpriseQuizzes(
         if (dueMs <= nowMs) {
           bucket = 0;
           score = dueMs;
-        } else if (p.lapses > 0 || p.bestScore < STAGE_PASS_THRESHOLD) {
+        } else if (p.lapses > 0 || p.bestScore < passThreshold) {
           bucket = 1;
           score = -p.lapses * 1000 + p.bestScore;
         } else {
