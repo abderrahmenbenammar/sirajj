@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
+import { type FocusEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 
 /**
  * SIRAJ unified tooltip.
@@ -85,17 +85,6 @@ export default function SirajTooltip({ label, side = "top", className = "", disa
     setArrow({ x: ax, y: ay });
   }, [side]);
 
-  useEffect(() => {
-    if (!visible) return;
-    const frame = requestAnimationFrame(measure);
-    const onResize = () => measure();
-    window.addEventListener("resize", onResize);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", onResize);
-    };
-  }, [visible, measure]);
-
   const show = () => {
     if (!disabled && label) setVisible(true);
   };
@@ -103,6 +92,51 @@ export default function SirajTooltip({ label, side = "top", className = "", disa
     setVisible(false);
     setPos(null);
   };
+  const handleFocus = (event: FocusEvent<HTMLSpanElement>) => {
+    const target = event.target as HTMLElement | null;
+    try {
+      if (target && !target.matches(":focus-visible")) return;
+    } catch {
+      /* fallback: show on focus */
+    }
+    show();
+  };
+
+  useEffect(() => {
+    if (!visible) return;
+    const frame = requestAnimationFrame(measure);
+    const onResize = () => measure();
+    const onOutside = (event: Event) => {
+      const target = event.target as Node | null;
+      if (wrapRef.current && target && !wrapRef.current.contains(target)) {
+        setVisible(false);
+        setPos(null);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setVisible(false);
+        setPos(null);
+      }
+    };
+    const onScroll = () => {
+      setVisible(false);
+      setPos(null);
+    };
+    window.addEventListener("resize", onResize);
+    document.addEventListener("pointerdown", onOutside);
+    document.addEventListener("touchstart", onOutside, { passive: true });
+    document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", onResize);
+      document.removeEventListener("pointerdown", onOutside);
+      document.removeEventListener("touchstart", onOutside);
+      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("scroll", onScroll, { capture: true });
+    };
+  }, [visible, measure]);
 
   // Arrow: rotated square whose exposed edges match the bubble border.
   const arrowClasses =
@@ -118,9 +152,11 @@ export default function SirajTooltip({ label, side = "top", className = "", disa
     <span
       ref={wrapRef}
       className={`relative inline-flex ${className}`}
-      onMouseEnter={show}
-      onMouseLeave={hide}
-      onFocus={show}
+      onPointerEnter={(e) => {
+        if (e.pointerType !== "touch") show();
+      }}
+      onPointerLeave={hide}
+      onFocus={handleFocus}
       onBlur={hide}
       onClickCapture={hide}
     >

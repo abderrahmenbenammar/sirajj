@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 type ResultType = "all" | "course" | "lesson" | "library" | "exam" | "matn";
 
@@ -26,6 +26,7 @@ const TYPE_LABELS: Record<ResultType, string> = {
 
 export default function SmartSearchModal() {
   const router = useRouter();
+  const pathname = usePathname();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -50,6 +51,11 @@ export default function SmartSearchModal() {
       window.removeEventListener("siraj:open-search", onOpenEvent);
     };
   }, []);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => setOpen(false), 0);
+    return () => window.clearTimeout(timeoutId);
+  }, [pathname]);
 
   useEffect(() => {
     if (open) {
@@ -98,15 +104,17 @@ export default function SmartSearchModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 pt-20 backdrop-blur-sm"
-      onClick={() => setOpen(false)}
+      className="fixed inset-0 z-[60] flex items-start justify-center bg-black/60 p-4 pt-20 backdrop-blur-sm cursor-pointer"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) setOpen(false);
+      }}
       role="dialog"
       aria-modal="true"
       aria-label="البحث الذكي في سراج"
     >
       <div
         dir="rtl"
-        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-emerald-500/30 bg-[#0b1318] text-slate-100 shadow-2xl"
+        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-emerald-500/30 bg-[#0b1318] text-slate-100 shadow-2xl cursor-default"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 border-b border-slate-800 px-4 py-3">

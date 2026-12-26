@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useLang } from "@/lib/lang-context";
 import { useTheme } from "@/lib/theme-context";
 import { useAuth } from "@/lib/auth-context";
-import { useState, useEffect, useSyncExternalStore } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { Capacitor } from "@capacitor/core";
 import { Menu, X, Search, Sun, Moon, User, LogOut, ShieldCheck, Brain, Download, Compass } from "lucide-react";
 import SirajTooltip from "@/components/ui/SirajTooltip";
@@ -33,7 +33,72 @@ export default function Navbar() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const userMenuRef = useRef<HTMLDivElement>(null);
+  const mobileMenuRef = useRef<HTMLDivElement>(null);
+  const mobileToggleRef = useRef<HTMLButtonElement>(null);
+  const mobileBackdropRef = useRef<HTMLDivElement>(null);
   const showAppLinks = useSyncExternalStore(emptySubscribe, getIsWebSnapshot, getServerSnapshot);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setUserMenuOpen(false);
+      setMobileOpen(false);
+    }, 0);
+    return () => window.clearTimeout(timeoutId);
+  }, [pathname]);
+
+  useEffect(() => {
+    const closeAll = () => {
+      setUserMenuOpen(false);
+      setMobileOpen(false);
+    };
+    window.addEventListener("siraj:open-search", closeAll);
+    return () => window.removeEventListener("siraj:open-search", closeAll);
+  }, []);
+
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const handleOutside = (event: Event) => {
+      const target = event.target as Node | null;
+      if (userMenuRef.current && target && !userMenuRef.current.contains(target)) {
+        setUserMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setUserMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", handleOutside);
+    document.addEventListener("touchstart", handleOutside, { passive: true });
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [userMenuOpen]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const handleOutside = (event: Event) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (mobileBackdropRef.current?.contains(target)) return;
+      if (mobileMenuRef.current?.contains(target)) return;
+      if (mobileToggleRef.current?.contains(target)) return;
+      setMobileOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileOpen(false);
+    };
+    document.addEventListener("pointerdown", handleOutside);
+    document.addEventListener("touchstart", handleOutside, { passive: true });
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [mobileOpen]);
   const [apiCourses, setApiCourses] = useState<{ id: string; title: string; titleEn: string }[]>([]);
   const [apiLibrary, setApiLibrary] = useState<{ id: string; titleAr: string; titleEn: string; type: string }[]>([]);
 
@@ -85,6 +150,14 @@ export default function Navbar() {
 
   return (
     <>
+      {mobileOpen && (
+        <div
+          ref={mobileBackdropRef}
+          aria-hidden="true"
+          onClick={() => setMobileOpen(false)}
+          className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[1px] cursor-pointer xl:hidden"
+        />
+      )}
       <nav className="safe-top fixed top-0 inset-x-0 z-50 bg-white/80 dark:bg-gray-950/80 backdrop-blur-xl border-b border-gray-300/70 dark:border-gray-800/50 overflow-x-clip max-w-full">
         <div className="w-full max-w-[1536px] mx-auto px-[16px] lg:px-[24px]">
           <div className="flex items-center justify-between gap-[12px] h-[64px] lg:h-[72px] min-w-0">
@@ -168,10 +241,13 @@ export default function Navbar() {
 
               {/* Auth */}
               {isAuthenticated ? (
-                <div className="relative">
+                <div className="relative" ref={userMenuRef}>
                   <SirajTooltip label={t("قائمة الحساب", "Account menu")} side="bottom">
                     <button
-                      onClick={() => setUserMenuOpen(!userMenuOpen)}
+                      type="button"
+                      aria-expanded={userMenuOpen}
+                      aria-haspopup="menu"
+                      onClick={() => setUserMenuOpen((prev) => !prev)}
                       className="flex items-center gap-[6px] px-[6px] py-[4px] rounded-[8px] hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                     >
                       <div className="w-[32px] h-[32px] rounded-full bg-emerald-100 dark:bg-emerald-900 flex items-center justify-center shrink-0">
@@ -229,7 +305,10 @@ export default function Navbar() {
               {/* Mobile menu button */}
               <SirajTooltip label={t("فتح/إغلاق القائمة", "Open or close the menu")} side="bottom">
                 <button
-                  onClick={() => setMobileOpen(!mobileOpen)}
+                  ref={mobileToggleRef}
+                  type="button"
+                  aria-expanded={mobileOpen}
+                  onClick={() => setMobileOpen((prev) => !prev)}
                   className="xl:hidden p-[8px] rounded-[8px] text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                   aria-label={t("القائمة", "Menu")}
                 >
@@ -242,7 +321,10 @@ export default function Navbar() {
 
         {/* Mobile Menu */}
         {mobileOpen && (
-          <div className="xl:hidden border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950">
+          <div
+            ref={mobileMenuRef}
+            className="xl:hidden border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 max-h-[calc(100dvh_-_4rem_-_env(safe-area-inset-top))] lg:max-h-[calc(100dvh_-_4.5rem_-_env(safe-area-inset-top))] overflow-y-auto overscroll-contain"
+          >
             <div className="px-[16px] py-[12px] space-y-[4px]">
               {navLinks.map((link) => {
                 const isActive = link.matchPrefix ? pathname.startsWith(link.href) : pathname === link.href;

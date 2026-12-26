@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Capacitor, type PermissionState } from "@capacitor/core";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { Bell, CheckCheck, Smartphone } from "lucide-react";
@@ -22,6 +22,7 @@ interface NotificationItem {
 export default function NotificationBell() {
   const { t, lang } = useLang();
   const router = useRouter();
+  const pathname = usePathname();
   const push = usePushSubscription();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -144,14 +145,33 @@ export default function NotificationBell() {
 
   // إغلاق القائمة عند النقر خارجها
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+    if (!isOpen) return;
+    const handleOutside = (event: Event) => {
+      const target = event.target as Node | null;
+      if (dropdownRef.current && target && !dropdownRef.current.contains(target)) {
         setIsOpen(false);
       }
     };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsOpen(false);
+    };
+    const handleOpenSearch = () => setIsOpen(false);
+    document.addEventListener("pointerdown", handleOutside);
+    document.addEventListener("touchstart", handleOutside, { passive: true });
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("siraj:open-search", handleOpenSearch);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("siraj:open-search", handleOpenSearch);
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => setIsOpen(false), 0);
+    return () => window.clearTimeout(timeoutId);
+  }, [pathname]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -192,6 +212,7 @@ export default function NotificationBell() {
       <button
         type="button"
         onClick={handleToggle}
+        aria-expanded={isOpen}
         aria-label={t("الإشعارات", "Notifications")}
         className="relative rounded-xl p-1.5 text-gray-600 transition-colors hover:bg-gray-100 hover:text-emerald-600 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-emerald-400"
       >
