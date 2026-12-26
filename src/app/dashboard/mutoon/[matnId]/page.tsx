@@ -44,7 +44,7 @@ export default async function MatnStageTestPage({
         title: true,
         description: true,
         quizzes: {
-          orderBy: { createdAt: "asc" },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
           select: {
             id: true,
             matnId: true,

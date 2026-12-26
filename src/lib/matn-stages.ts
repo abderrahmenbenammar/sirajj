@@ -8,7 +8,8 @@ import { normalizeArabicText } from "@/lib/text-normalization";
 export const STAGE_PASS_THRESHOLD = MATN_PASS_THRESHOLD;
 export const LESSONS_PER_STAGE = 5;
 export const TROPHY_LESSON_INDEX = 4;
-export const MAX_TROPHY_QUESTIONS = 12;
+export const QUESTIONS_PER_LESSON = 5;
+export const MAX_TROPHY_QUESTIONS = QUESTIONS_PER_LESSON;
 
 export type StageStatus = "locked" | "active" | "completed";
 export type LessonKind = "mcq" | "fill_blank" | "reorder" | "write" | "trophy";
@@ -143,57 +144,36 @@ function countWords(text: string): number {
 }
 
 /**
- * Picks the exact subset of quizzes belonging to lessonIndex (0..4) for a matn.
- * - Lessons 0..3 form four progressive, fruitful practice lessons (3+ items when n >= 3).
- * - Lesson 4 (Golden Trophy) spans the full stage (all items up to MAX_TROPHY_QUESTIONS).
+ * Picks QUESTIONS_PER_LESSON (5) quizzes for every lessonIndex (0..4).
+ * - If the matn has fewer than 5 quizzes, returns all available quizzes without duplicate IDs.
+ * - If the matn has exactly 5 quizzes, rotates order across lessons 0..3 for variety.
+ * - If the matn has more than 5 quizzes, lessons 0..3 slide progressively across the matn
+ *   while lesson 4 (Golden Trophy) samples 5 items evenly across the full stage.
  */
 export function pickLessonQuizzes<T>(quizzes: T[], lessonIndex: number): T[] {
   const n = quizzes.length;
   if (n === 0) return [];
   const idx = Math.max(0, Math.min(TROPHY_LESSON_INDEX, lessonIndex));
 
+  if (n <= QUESTIONS_PER_LESSON) {
+    if (n === QUESTIONS_PER_LESSON && idx < TROPHY_LESSON_INDEX) {
+      return [...quizzes.slice(idx), ...quizzes.slice(0, idx)];
+    }
+    return [...quizzes];
+  }
+
   if (idx === TROPHY_LESSON_INDEX) {
-    if (n <= MAX_TROPHY_QUESTIONS) return [...quizzes];
     const picked: T[] = [];
-    for (let k = 0; k < MAX_TROPHY_QUESTIONS; k += 1) {
-      const pos = Math.round((k * (n - 1)) / (MAX_TROPHY_QUESTIONS - 1));
+    for (let k = 0; k < QUESTIONS_PER_LESSON; k += 1) {
+      const pos = Math.round((k * (n - 1)) / (QUESTIONS_PER_LESSON - 1));
       picked.push(quizzes[pos]);
     }
     return picked;
   }
 
-  if (n <= 2) return [...quizzes];
-
-  if (n === 3) {
-    return [...quizzes];
-  }
-
-  if (n === 4) {
-    const starts = [0, 1, 2, 3];
-    const start = starts[idx];
-    return [quizzes[start % n], quizzes[(start + 1) % n], quizzes[(start + 2) % n]];
-  }
-
-  if (n === 5) {
-    const patterns = [
-      [0, 1, 2],
-      [1, 2, 3],
-      [2, 3, 4],
-      [0, 2, 4],
-    ];
-    return patterns[idx].map((pos) => quizzes[pos]);
-  }
-
-  if (n >= 12) {
-    const start = Math.floor((idx * n) / 4);
-    const end = Math.floor(((idx + 1) * n) / 4);
-    return quizzes.slice(start, end);
-  }
-
-  const size = 3;
-  const maxStart = n - size;
+  const maxStart = n - QUESTIONS_PER_LESSON;
   const start = Math.round((idx * maxStart) / 3);
-  return quizzes.slice(start, start + size);
+  return quizzes.slice(start, start + QUESTIONS_PER_LESSON);
 }
 
 export function getLessonSurpriseCount(
