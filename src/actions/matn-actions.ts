@@ -14,9 +14,24 @@ export type MatnActionResult = { ok: true; id: string } | { ok: false; error: st
 const QUESTION_QUALITY_ERROR =
   "السؤال يكشف إجابةَه: لا تُكرَّر مفردات الإجابة داخل السؤال، ولا يبدأ السؤال بـ«هل» الإيحائي. أعِد صياغته كسؤال استذكاري أو تحليلي.";
 
+const stageOrderSchema = z.preprocess(
+  (val) => {
+    if (val === "" || val === null || val === undefined) return undefined;
+    const num = typeof val === "number" ? val : Number(val);
+    return Number.isFinite(num) ? num : val;
+  },
+  z
+    .number()
+    .int("رقم المرحلة يجب أن يكون عددًا صحيحًا")
+    .min(1, "رقم المرحلة يجب أن يكون 1 على الأقل")
+    .max(999, "رقم المرحلة لا يمكن أن يتجاوز 999")
+    .optional(),
+);
+
 const matnSchema = z.object({
   title: z.string().trim().min(3, "عنوان المتن قصير جدًا").max(200, "عنوان المتن طويل جدًا"),
   description: z.string().trim().max(20000, "نص المتن طويل جدًا").optional(),
+  sortOrder: stageOrderSchema,
 });
 
 const questionTypes = ["write", "reorder", "fill_blank", "mcq", "voice"] as const;
@@ -40,6 +55,8 @@ const matnQuizSchema = z.object({
 // Updates reuse the same field rules, minus the parent id (it comes as an argument).
 const matnQuizUpdateSchema = matnQuizSchema.omit({ matnId: true });
 const idSchema = z.string().trim().min(1, "المعرّف مطلوب");
+
+const TX_OPTIONS = { maxWait: 10000, timeout: 15000 };
 
 /** Prisma P2025: update/delete targeted a record that no longer exists. */
 function isPrismaNotFound(error: unknown): boolean {
@@ -73,9 +90,27 @@ function validationError(error: z.ZodError): string {
   return error.issues[0]?.message ?? "بيانات غير صالحة";
 }
 
+/** Keep stage numbers contiguous (1..N) inside a transaction. */
+async function normalizeStageOrderTx(
+  tx: Prisma.TransactionClient,
+  ordered: Array<{ id: string; sortOrder: number }>,
+): Promise<void> {
+  for (let i = 0; i < ordered.length; i += 1) {
+    const expected = i + 1;
+    if (ordered[i].sortOrder !== expected) {
+      await tx.matn.update({
+        where: { id: ordered[i].id },
+        data: { sortOrder: expected },
+        select: { id: true },
+      });
+    }
+  }
+}
+
 export async function createMatn(input: {
   title: string;
   description?: string;
+  sortOrder?: number;
 }): Promise<MatnActionResult> {
   const forbidden = await adminOrError();
   if (forbidden) return { ok: false, error: forbidden };
@@ -84,17 +119,37 @@ export async function createMatn(input: {
   if (!parsed.success) return { ok: false, error: validationError(parsed.error) };
 
   try {
-    const matn = await prisma.matn.create({
-      data: {
-        title: parsed.data.title,
-        description: parsed.data.description?.length ? parsed.data.description : null,
-      },
-      select: { id: true },
-    });
+    const createdId = await prisma.$transaction(async (tx) => {
+      const existing = await tx.matn.findMany({
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: { id: true, sortOrder: true },
+      });
+
+      const targetPos =
+        parsed.data.sortOrder !== undefined
+          ? Math.min(Math.max(parsed.data.sortOrder, 1), existing.length + 1)
+          : existing.length + 1;
+
+      const matn = await tx.matn.create({
+        data: {
+          title: parsed.data.title,
+          description: parsed.data.description?.length ? parsed.data.description : null,
+          sortOrder: targetPos,
+        },
+        select: { id: true },
+      });
+
+      const nextOrder = [...existing];
+      nextOrder.splice(targetPos - 1, 0, { id: matn.id, sortOrder: targetPos });
+      await normalizeStageOrderTx(tx, nextOrder);
+      return matn.id;
+    }, TX_OPTIONS);
+
     revalidatePath("/admin/mutoon");
+    revalidatePath("/admin/mutoon/new");
     revalidatePath("/admin/matn");
     revalidatePath("/dashboard/mutoon");
-    return { ok: true, id: matn.id };
+    return { ok: true, id: createdId };
   } catch (error) {
     console.error("ADMIN_CRUD_ERROR:", error);
     return { ok: false, error: "تعذر إنشاء المتن، حاول مجددًا" };
@@ -147,7 +202,7 @@ export async function createMatnQuiz(input: {
 
 export async function updateMatn(
   id: string,
-  data: { title: string; description?: string },
+  data: { title: string; description?: string; sortOrder?: number },
 ): Promise<MatnActionResult> {
   const forbidden = await adminOrError();
   if (forbidden) return { ok: false, error: forbidden };
@@ -159,29 +214,102 @@ export async function updateMatn(
   if (!parsed.success) return { ok: false, error: validationError(parsed.error) };
 
   try {
-    const existing = await prisma.matn.findUnique({
-      where: { id: parsedId.data },
-      select: { id: true },
-    });
-    if (!existing) return { ok: false, error: "المتن غير موجود" };
+    const result = await prisma.$transaction(async (tx) => {
+      const existing = await tx.matn.findUnique({
+        where: { id: parsedId.data },
+        select: { id: true },
+      });
+      if (!existing) return "NOT_FOUND" as const;
 
-    await prisma.matn.update({
-      where: { id: existing.id },
-      data: {
-        title: parsed.data.title,
-        description: parsed.data.description?.length ? parsed.data.description : null,
-      },
-      select: { id: true },
-    });
+      const description = parsed.data.description?.length ? parsed.data.description : null;
+
+      if (parsed.data.sortOrder === undefined) {
+        await tx.matn.update({
+          where: { id: existing.id },
+          data: { title: parsed.data.title, description },
+          select: { id: true },
+        });
+        return existing.id;
+      }
+
+      const all = await tx.matn.findMany({
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: { id: true, sortOrder: true },
+      });
+      const withoutCurrent = all.filter((item) => item.id !== existing.id);
+      const targetPos = Math.min(Math.max(parsed.data.sortOrder, 1), withoutCurrent.length + 1);
+
+      await tx.matn.update({
+        where: { id: existing.id },
+        data: { title: parsed.data.title, description, sortOrder: targetPos },
+        select: { id: true },
+      });
+
+      const nextOrder = [...withoutCurrent];
+      nextOrder.splice(targetPos - 1, 0, { id: existing.id, sortOrder: targetPos });
+      await normalizeStageOrderTx(tx, nextOrder);
+      return existing.id;
+    }, TX_OPTIONS);
+
+    if (result === "NOT_FOUND") return { ok: false, error: "المتن غير موجود" };
+
     revalidatePath("/admin/mutoon");
+    revalidatePath("/admin/mutoon/new");
     revalidatePath("/admin/matn");
     revalidatePath("/dashboard/mutoon");
-    revalidatePath(`/dashboard/mutoon/${existing.id}`);
-    return { ok: true, id: existing.id };
+    revalidatePath(`/dashboard/mutoon/${result}`);
+    return { ok: true, id: result };
   } catch (error) {
     if (isPrismaNotFound(error)) return { ok: false, error: "المتن غير موجود" };
     console.error("ADMIN_CRUD_ERROR:", error);
     return { ok: false, error: "تعذر تحديث المتن، حاول مجددًا" };
+  }
+}
+
+export async function moveMatnStage(
+  id: string,
+  direction: "up" | "down",
+): Promise<MatnActionResult> {
+  const forbidden = await adminOrError();
+  if (forbidden) return { ok: false, error: forbidden };
+
+  const parsedId = idSchema.safeParse(id);
+  if (!parsedId.success) return { ok: false, error: validationError(parsedId.error) };
+
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const all = await tx.matn.findMany({
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: { id: true, sortOrder: true },
+      });
+      const idx = all.findIndex((item) => item.id === parsedId.data);
+      if (idx === -1) return "NOT_FOUND" as const;
+
+      const targetIdx = direction === "up" ? idx - 1 : idx + 1;
+      if (targetIdx < 0 || targetIdx >= all.length) {
+        return parsedId.data;
+      }
+
+      const nextOrder = [...all];
+      const temp = nextOrder[idx];
+      nextOrder[idx] = nextOrder[targetIdx];
+      nextOrder[targetIdx] = temp;
+
+      await normalizeStageOrderTx(tx, nextOrder);
+      return parsedId.data;
+    }, TX_OPTIONS);
+
+    if (result === "NOT_FOUND") return { ok: false, error: "المتن غير موجود" };
+
+    revalidatePath("/admin/mutoon");
+    revalidatePath("/admin/mutoon/new");
+    revalidatePath("/admin/matn");
+    revalidatePath("/dashboard/mutoon");
+    revalidatePath(`/dashboard/mutoon/${result}`);
+    return { ok: true, id: result };
+  } catch (error) {
+    console.error("ADMIN_CRUD_ERROR:", error);
+    return { ok: false, error: "تعذر تغيير ترتيب المرحلة، حاول مجددًا" };
   }
 }
 
@@ -199,16 +327,19 @@ export async function deleteMatn(id: string): Promise<MatnActionResult> {
     });
     if (!existing) return { ok: false, error: "المتن غير موجود" };
 
-    // Atomic bulk delete: remove dependent quizzes explicitly first, then the
-    // matn itself. This succeeds even in environments where the FK was created
-    // WITHOUT ON DELETE CASCADE, and rolls everything back if anything fails
-    // (e.g. an unexpected referencing table still blocks the delete).
-    await prisma.$transaction([
-      prisma.matnQuiz.deleteMany({ where: { matnId: existing.id } }),
-      prisma.matn.delete({ where: { id: existing.id } }),
-    ]);
+    // Atomic bulk delete + re-number remaining stages sequentially (1..N).
+    await prisma.$transaction(async (tx) => {
+      await tx.matnQuiz.deleteMany({ where: { matnId: existing.id } });
+      await tx.matn.delete({ where: { id: existing.id } });
+      const remaining = await tx.matn.findMany({
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: { id: true, sortOrder: true },
+      });
+      await normalizeStageOrderTx(tx, remaining);
+    }, TX_OPTIONS);
 
     revalidatePath("/admin/mutoon");
+    revalidatePath("/admin/mutoon/new");
     revalidatePath("/admin/matn");
     revalidatePath("/dashboard/mutoon");
     revalidatePath(`/dashboard/mutoon/${existing.id}`);

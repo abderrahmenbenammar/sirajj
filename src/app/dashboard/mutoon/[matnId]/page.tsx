@@ -38,7 +38,7 @@ export default async function MatnStageTestPage({
 
   const [allMutoon, progressRows, streakRow] = await Promise.all([
     prisma.matn.findMany({
-      orderBy: { createdAt: "asc" },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
       select: {
         id: true,
         title: true,

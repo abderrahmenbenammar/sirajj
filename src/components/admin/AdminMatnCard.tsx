@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { HelpCircle, Loader2, Pencil, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, HelpCircle, Loader2, Pencil, Trash2 } from "lucide-react";
 import { useLang } from "@/lib/lang-context";
 import SirajDialog, { useSirajConfirm, useSirajMessage } from "@/components/ui/SirajDialog";
 import SirajTooltip from "@/components/ui/SirajTooltip";
@@ -14,19 +14,41 @@ import QuizTypeFields, {
   optionsToText,
   parseOptionsText,
 } from "@/components/admin/QuizTypeFields";
-import { updateMatn, deleteMatn, updateMatnQuiz, deleteMatnQuiz } from "@/actions/matn-actions";
+import {
+  updateMatn,
+  deleteMatn,
+  moveMatnStage,
+  updateMatnQuiz,
+  deleteMatnQuiz,
+} from "@/actions/matn-actions";
 import type { MatnQuizType } from "@/actions/matn-actions";
 import type { AdminMatn, AdminMatnQuiz } from "@/components/admin/types";
 
-export default function AdminMatnCard({ matn }: { matn: AdminMatn }) {
+export default function AdminMatnCard({
+  matn,
+  stageNumber,
+  totalStages = 1,
+  canMoveUp = true,
+  canMoveDown = true,
+}: {
+  matn: AdminMatn;
+  stageNumber?: number;
+  totalStages?: number;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
+}) {
   const { t } = useLang();
   const router = useRouter();
   const { dialog, notify } = useSirajMessage();
   const { dialog: confirmDialog, confirm } = useSirajConfirm();
 
+  const resolvedStage = stageNumber ?? (matn.sortOrder > 0 ? matn.sortOrder : 1);
+  const maxStage = Math.max(totalStages, resolvedStage);
+
   const [matnEditing, setMatnEditing] = useState(false);
   const [matnTitle, setMatnTitle] = useState(matn.title);
   const [matnDescription, setMatnDescription] = useState(matn.description ?? "");
+  const [matnStageOrder, setMatnStageOrder] = useState<number>(resolvedStage);
   const [matnPending, startMatnTransition] = useTransition();
 
   const [editingQuizId, setEditingQuizId] = useState<string | null>(null);
@@ -40,9 +62,26 @@ export default function AdminMatnCard({ matn }: { matn: AdminMatn }) {
   const [deletingQuizId, setDeletingQuizId] = useState<string | null>(null);
   const deleteBusyRef = useRef(false);
 
+  const handleMove = (direction: "up" | "down") => {
+    startMatnTransition(async () => {
+      try {
+        const result = await moveMatnStage(matn.id, direction);
+        if (result.ok) {
+          router.refresh();
+        } else {
+          notify(result.error, "error");
+        }
+      } catch (err) {
+        console.error("MOVE_MATN_ERROR:", err);
+        notify(t("تعذر تغيير ترتيب المرحلة", "Could not reorder stage"), "error");
+      }
+    });
+  };
+
   const startMatnEdit = () => {
     setMatnTitle(matn.title);
     setMatnDescription(matn.description ?? "");
+    setMatnStageOrder(resolvedStage);
     setMatnEditing(true);
   };
 
@@ -52,7 +91,11 @@ export default function AdminMatnCard({ matn }: { matn: AdminMatn }) {
       // Keep the transition promise from rejecting: React renders the rejected
       // thenable on the next pass and the whole card would crash.
       try {
-        const result = await updateMatn(matn.id, { title: matnTitle, description: matnDescription });
+        const result = await updateMatn(matn.id, {
+          title: matnTitle,
+          description: matnDescription,
+          sortOrder: matnStageOrder,
+        });
         if (result.ok) {
           notify(t("تم تحديث المتن", "Matn updated"), "success");
           setMatnEditing(false);
@@ -74,9 +117,6 @@ export default function AdminMatnCard({ matn }: { matn: AdminMatn }) {
   const handleDelete = async () => {
     if (deleteBusyRef.current) return;
     deleteBusyRef.current = true;
-    // Every step (confirm, action call, notifications) lives inside this
-    // try/finally so the busy flag is always released and the button can
-    // never stay disabled/faded indefinitely.
     try {
       const confirmed = await confirm(
         t(
@@ -94,32 +134,24 @@ export default function AdminMatnCard({ matn }: { matn: AdminMatn }) {
 
       setIsDeleting(true);
 
-      // Server actions can return { ok: true }, { success: true }, a bare
-      // boolean, or nothing at all (e.g. an auth redirect) — normalise the
-      // payload first so a missing/odd shape never throws mid-handler.
       const outcome: boolean | { ok?: boolean; success?: boolean; error?: string } | null | undefined =
         await deleteMatn(matn.id);
       const result: { ok?: boolean; success?: boolean; error?: string } =
         typeof outcome === "object" && outcome !== null ? outcome : { ok: outcome === true };
 
-      // Handle both { ok: true } and { success: true } response schemas.
       if (result?.ok || result?.success) {
         notify(t("تم حذف المتن وأسئلته", "Matn and its questions were deleted"), "success");
-        // Optimistic UI: drop the card right away, then re-fetch the route so
-        // the server-rendered list catches up without a manual reload.
         setMatnDeleted(true);
         router.refresh();
       } else {
         notify(result?.error || t("تعذر حذف المتن", "Could not delete the matn"), "error");
-        setIsDeleting(false); // Instantly reset opacity if server rejected
+        setIsDeleting(false);
       }
     } catch (err) {
       console.error("DELETE_MATN_ERROR:", err);
       notify(t("حدث خطأ أثناء الاتصال بالسيرفر", "An error occurred while connecting to the server"), "error");
-      setIsDeleting(false); // Instantly reset opacity on network/uncaught error
+      setIsDeleting(false);
     } finally {
-      // Guaranteed cleanup on success, failure, or exception — the trash
-      // button can never stay disabled/faded indefinitely.
       setIsDeleting(false);
       deleteBusyRef.current = false;
     }
@@ -136,7 +168,6 @@ export default function AdminMatnCard({ matn }: { matn: AdminMatn }) {
   const submitQuizEdit = (event: FormEvent, quiz: AdminMatnQuiz) => {
     event.preventDefault();
     startQuizTransition(async () => {
-      // Same as submitMatnEdit: never let the transition promise reject.
       try {
         const result = await updateMatnQuiz(quiz.id, {
           question: quizQuestion,
@@ -158,8 +189,6 @@ export default function AdminMatnCard({ matn }: { matn: AdminMatn }) {
     });
   };
 
-  // Same rule as handleDelete: confirm() must resolve before any transition
-  // starts, otherwise the component suspends and the dialog can never render.
   const removeQuiz = async (quiz: AdminMatnQuiz) => {
     if (deleteBusyRef.current) return;
     deleteBusyRef.current = true;
@@ -186,8 +215,6 @@ export default function AdminMatnCard({ matn }: { matn: AdminMatn }) {
           typeof outcome === "object" && outcome !== null ? outcome : { ok: outcome === true };
         if (result?.ok || result?.success) {
           notify(t("تم حذف السؤال", "Question deleted"), "success");
-          // Re-render the server components so the quiz list and its count
-          // update without a manual page reload.
           router.refresh();
         } else {
           notify(result?.error || t("تعذر حذف السؤال", "Could not delete the question"), "error");
@@ -202,17 +229,19 @@ export default function AdminMatnCard({ matn }: { matn: AdminMatn }) {
     }
   };
 
-  // Optimistic removal: once the server confirmed the delete, drop the card
-  // markup immediately and keep only the success dialog mounted while the
-  // router refresh re-renders the list without this matn.
   if (matnDeleted) {
     return <SirajDialog {...dialog} />;
   }
 
   return (
     <section className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900">
-      <div className="flex flex min-w-0-wrap items-start justify-between gap-2">
+      <div className="flex flex-wrap min-w-0 items-start justify-between gap-2">
         <div className="min-w-0">
+          <div className="mb-1.5 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-extrabold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+              {t(`المرحلة ${resolvedStage}`, `Stage ${resolvedStage}`)}
+            </span>
+          </div>
           <h2 className="text-base font-bold text-gray-900 dark:text-white">{matn.title}</h2>
           {matn.description && (
             <p className="mt-1 line-clamp-3 break-words text-sm text-gray-500 dark:text-gray-400">{matn.description}</p>
@@ -223,6 +252,28 @@ export default function AdminMatnCard({ matn }: { matn: AdminMatn }) {
             <HelpCircle size={13} />
             {matn.quizCount} {matn.quizCount === 1 ? "سؤال" : "أسئلة"}
           </span>
+          <SirajTooltip label={t("تقديم مرحلة (لأعلى)", "Move stage up")} side="top">
+            <button
+              type="button"
+              onClick={() => handleMove("up")}
+              disabled={matnPending || !canMoveUp}
+              aria-label={t("تحريك لأعلى", "Move up")}
+              className="p-2 rounded-lg text-gray-500 hover:text-emerald-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-emerald-400 dark:hover:bg-gray-800 disabled:opacity-30"
+            >
+              <ArrowUp size={16} />
+            </button>
+          </SirajTooltip>
+          <SirajTooltip label={t("تأخير مرحلة (لأسفل)", "Move stage down")} side="top">
+            <button
+              type="button"
+              onClick={() => handleMove("down")}
+              disabled={matnPending || !canMoveDown}
+              aria-label={t("تحريك لأسفل", "Move down")}
+              className="p-2 rounded-lg text-gray-500 hover:text-emerald-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-emerald-400 dark:hover:bg-gray-800 disabled:opacity-30"
+            >
+              <ArrowDown size={16} />
+            </button>
+          </SirajTooltip>
           <SirajTooltip label={t("تعديل المتن", "Edit matn")} side="top">
             <button
               type="button"
@@ -258,19 +309,41 @@ export default function AdminMatnCard({ matn }: { matn: AdminMatn }) {
           onSubmit={submitMatnEdit}
           className="mt-3 rounded-xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800/60"
         >
-          <label htmlFor={`matn-edit-title-${matn.id}`} className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-            {t("عنوان المتن", "Matn title")}
-          </label>
-          <input
-            id={`matn-edit-title-${matn.id}`}
-            required
-            minLength={3}
-            maxLength={200}
-            value={matnTitle}
-            disabled={matnPending}
-            onChange={(e) => setMatnTitle(e.target.value)}
-            className="admin-input"
-          />
+          <div className="grid gap-3 sm:grid-cols-[1fr_160px]">
+            <div>
+              <label htmlFor={`matn-edit-title-${matn.id}`} className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                {t("عنوان المتن", "Matn title")}
+              </label>
+              <input
+                id={`matn-edit-title-${matn.id}`}
+                required
+                minLength={3}
+                maxLength={200}
+                value={matnTitle}
+                disabled={matnPending}
+                onChange={(e) => setMatnTitle(e.target.value)}
+                className="admin-input"
+              />
+            </div>
+            <div>
+              <label htmlFor={`matn-edit-stage-${matn.id}`} className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                {t("المرحلة", "Stage")}
+              </label>
+              <select
+                id={`matn-edit-stage-${matn.id}`}
+                value={matnStageOrder}
+                disabled={matnPending}
+                onChange={(e) => setMatnStageOrder(Number(e.target.value))}
+                className="admin-input"
+              >
+                {Array.from({ length: maxStage }, (_, i) => i + 1).map((stage) => (
+                  <option key={stage} value={stage}>
+                    {t(`المرحلة ${stage}`, `Stage ${stage}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
           <label htmlFor={`matn-edit-description-${matn.id}`} className="mb-1 mt-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
             {t("نص المتن", "Matn text")}
           </label>

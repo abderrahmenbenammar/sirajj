@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { requireAdmin } from "@/lib/admin-auth";
+import { prisma } from "@/lib/prisma";
 import PageHeader from "@/components/admin/PageHeader";
 import NewMatnForm from "@/components/admin/NewMatnForm";
 
@@ -11,11 +12,22 @@ export default async function NewMatnPage() {
   const { response } = await requireAdmin();
   if (response) redirect("/");
 
+  const rows = await prisma.matn.findMany({
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    select: { id: true, title: true },
+  });
+
+  const existingStages = rows.map((row, idx) => ({
+    id: row.id,
+    title: row.title,
+    stage: idx + 1,
+  }));
+
   return (
     <div>
       <PageHeader
         title="إضافة متن جديد"
-        subtitle="أنشئ نصًا جديدًا للحفظ ثم أضف أسئلته من صفحة المتون"
+        subtitle="اختر المرحلة المناسبة في المسار وأنشئ نص المتن ثم أضف أسئلته"
         actions={
           <Link
             href="/admin/mutoon"
@@ -26,7 +38,7 @@ export default async function NewMatnPage() {
           </Link>
         }
       />
-      <NewMatnForm />
+      <NewMatnForm existingStages={existingStages} />
     </div>
   );
 }

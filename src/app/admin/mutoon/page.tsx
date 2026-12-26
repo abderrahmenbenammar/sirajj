@@ -15,7 +15,7 @@ export default async function AdminMutoonPage() {
   if (response) redirect("/");
 
   const rows = await prisma.matn.findMany({
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     include: {
       _count: { select: { quizzes: true } },
       quizzes: {
@@ -25,10 +25,11 @@ export default async function AdminMutoonPage() {
     },
   });
 
-  const mutoon: AdminMatn[] = rows.map((row) => ({
+  const mutoon: AdminMatn[] = rows.map((row, idx) => ({
     id: row.id,
     title: row.title,
     description: row.description,
+    sortOrder: idx + 1,
     quizCount: row._count.quizzes,
     quizzes: row.quizzes,
   }));
@@ -37,7 +38,7 @@ export default async function AdminMutoonPage() {
     <div>
       <PageHeader
         title="إدارة المتون"
-        subtitle="إدارة نصوص الحفظ وأسئلة التسميع"
+        subtitle="إدارة نصوص الحفظ وترتيب مراحلها وأسئلة التسميع"
         actions={
           <Link href="/admin/mutoon/new" className="admin-button inline-flex w-auto items-center gap-1.5 px-4">
             <Plus size={16} />
@@ -60,8 +61,15 @@ export default async function AdminMutoonPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          {mutoon.map((matn) => (
-            <AdminMatnCard key={matn.id} matn={matn} />
+          {mutoon.map((matn, idx) => (
+            <AdminMatnCard
+              key={matn.id}
+              matn={matn}
+              stageNumber={idx + 1}
+              totalStages={mutoon.length}
+              canMoveUp={idx > 0}
+              canMoveDown={idx < mutoon.length - 1}
+            />
           ))}
         </div>
       )}

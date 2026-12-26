@@ -201,6 +201,7 @@ export type AdminMatn = {
   id: string;
   title: string;
   description: string | null;
+  sortOrder: number;
   quizCount: number;
   quizzes: AdminMatnQuiz[];
 };

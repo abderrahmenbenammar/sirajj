@@ -597,11 +597,13 @@ model Matn {
   id          String     @id @default(cuid())
   title       String
   description String?
+  sortOrder   Int        @default(0) @map("sort_order")
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
   quizzes     MatnQuiz[]
   progress    MatnQuizProgress[]
 
+  @@index([sortOrder, createdAt], map: "mutoon_sort_order_idx")
   @@map("mutoon")
 }
 
