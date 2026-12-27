@@ -288,7 +288,7 @@ h1, h2, .font-heading {
 html, body { max-width: 100%; overflow-x: clip; }
 
 /* ---------------------------------------------------------------------------
- * SIRAJ Launch Intro Splash (zero-flash cold start + cinematic reveal)
+ * SIRAJ Launch Intro Splash (2s luxury cinematic reveal)
  * --------------------------------------------------------------------------- */
 html.siraj-intro-pending {
   background-color: #022c22;
@@ -300,113 +300,157 @@ html.siraj-intro-pending::before {
   position: fixed;
   inset: 0;
   z-index: 199;
-  background: radial-gradient(ellipse 75% 60% at 50% 44%, #065f46 0%, #033528 38%, #022c22 68%, #011812 100%);
+  background: radial-gradient(ellipse 80% 62% at 50% 43%, #08543e 0%, #032f23 36%, #022119 66%, #01140f 100%);
 }
 
 @keyframes sirajIntroRotate {
-  from { transform: translate(-50%, -50%) rotate(0deg) scale(0.96); }
-  to   { transform: translate(-50%, -50%) rotate(360deg) scale(1.04); }
+  from { transform: translate(-50%, -50%) rotate(0deg) scale(0.97); }
+  to   { transform: translate(-50%, -50%) rotate(360deg) scale(1.03); }
+}
+
+@keyframes sirajIntroOrbitSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
 }
 
 @keyframes sirajIntroHaloPulse {
-  0%   { opacity: 0.25; transform: scale(0.84); }
-  50%  { opacity: 0.85; transform: scale(1.08); }
-  100% { opacity: 0.45; transform: scale(1); }
+  0%   { opacity: 0.35; transform: scale(0.86); }
+  45%  { opacity: 0.95; transform: scale(1.06); }
+  100% { opacity: 0.7;  transform: scale(1); }
+}
+
+@keyframes sirajIntroWarmCore {
+  0%   { opacity: 0.28; transform: scale(0.88); }
+  50%  { opacity: 0.78; transform: scale(1.08); }
+  100% { opacity: 0.45; transform: scale(0.98); }
 }
 
 @keyframes sirajIntroRingDraw {
-  from { stroke-dashoffset: 440; opacity: 0.35; }
-  to   { stroke-dashoffset: 0; opacity: 1; }
+  from { stroke-dashoffset: 503; opacity: 0.25; }
+  to   { stroke-dashoffset: 0;   opacity: 1; }
 }
 
 @keyframes sirajIntroShimmer {
-  0%   { transform: translateX(-140%) rotate(22deg); opacity: 0; }
-  25%  { opacity: 0.9; }
-  100% { transform: translateX(240%) rotate(22deg); opacity: 0; }
+  0%   { transform: translateX(-160%) rotate(24deg); opacity: 0; }
+  22%  { opacity: 0.85; }
+  100% { transform: translateX(270%) rotate(24deg); opacity: 0; }
+}
+
+@keyframes sirajIntroTitleSweep {
+  0%   { background-position: 115% 50%; }
+  100% { background-position: -35% 50%; }
 }
 
 @keyframes sirajIntroEmblemSettle {
-  0%   { transform: scale(0.92); opacity: 0.88; }
-  60%  { transform: scale(1.03); opacity: 1; }
+  0%   { transform: scale(0.93); opacity: 0.9; }
+  58%  { transform: scale(1.025); opacity: 1; }
   100% { transform: scale(1); opacity: 1; }
 }
 
 @keyframes sirajIntroRise {
-  0%   { opacity: 0; transform: translateY(14px); }
+  0%   { opacity: 0; transform: translateY(12px); }
   100% { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes sirajIntroLineExpand {
-  0%   { opacity: 0; transform: scaleX(0); }
+@keyframes sirajIntroDividerReveal {
+  0%   { opacity: 0; transform: scaleX(0.2); }
   100% { opacity: 1; transform: scaleX(1); }
 }
 
-@keyframes sirajIntroProgress {
-  0%   { transform: scaleX(0); }
-  100% { transform: scaleX(1); }
+@keyframes sirajIntroProgressWidth {
+  0%   { width: 0%; }
+  100% { width: 100%; }
 }
 
 @keyframes sirajIntroMoteFloat {
-  0%   { opacity: 0; transform: translateY(18px) scale(0.7); }
-  35%  { opacity: 0.8; }
-  100% { opacity: 0; transform: translateY(-44px) scale(1.1); }
+  0%   { opacity: 0; transform: translateY(16px) scale(0.65); }
+  30%  { opacity: 0.85; }
+  80%  { opacity: 0.45; }
+  100% { opacity: 0; transform: translateY(-48px) scale(1.05); }
+}
+
+@keyframes sirajIntroCornerFade {
+  from { opacity: 0; }
+  to   { opacity: 0.55; }
 }
 
 .siraj-intro-rosette {
-  animation: sirajIntroRotate 32s linear infinite;
+  animation: sirajIntroRotate 40s linear infinite;
+}
+
+.siraj-intro-orbit {
+  animation: sirajIntroOrbitSpin 3.6s linear infinite;
 }
 
 .siraj-intro-halo {
-  animation: sirajIntroHaloPulse 1.8s ease-in-out forwards;
+  animation: sirajIntroHaloPulse 2s ease-in-out forwards;
+}
+
+.siraj-intro-warm-core {
+  animation: sirajIntroWarmCore 2s ease-in-out forwards;
 }
 
 .siraj-intro-ring {
-  stroke-dasharray: 440;
-  stroke-dashoffset: 440;
-  animation: sirajIntroRingDraw 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.08s forwards;
+  stroke-dasharray: 503;
+  stroke-dashoffset: 503;
+  animation: sirajIntroRingDraw 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.04s forwards;
 }
 
 .siraj-intro-shimmer {
-  animation: sirajIntroShimmer 0.95s cubic-bezier(0.4, 0, 0.2, 1) 0.42s forwards;
+  animation: sirajIntroShimmer 0.9s cubic-bezier(0.4, 0, 0.2, 1) 0.48s forwards;
 }
 
 .siraj-intro-emblem {
-  animation: sirajIntroEmblemSettle 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: sirajIntroEmblemSettle 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.siraj-intro-title {
+.siraj-intro-title-wrap {
   opacity: 0;
-  animation: sirajIntroRise 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.24s forwards;
+  animation: sirajIntroRise 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.14s forwards;
+}
+
+.siraj-intro-title-sheen {
+  background-image: linear-gradient(110deg, #f3fcf8 0%, #f3fcf8 36%, #fff6d1 49%, #e6c15a 54%, #f3fcf8 68%, #f3fcf8 100%);
+  background-size: 260% 100%;
+  background-position: 115% 50%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: sirajIntroTitleSweep 1.15s cubic-bezier(0.4, 0, 0.2, 1) 0.58s forwards;
 }
 
 .siraj-intro-divider {
   opacity: 0;
   transform-origin: center;
-  animation: sirajIntroLineExpand 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.42s forwards;
+  animation: sirajIntroDividerReveal 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.28s forwards;
 }
 
 .siraj-intro-subtitle {
   opacity: 0;
-  animation: sirajIntroRise 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.56s forwards;
+  animation: sirajIntroRise 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.38s forwards;
 }
 
-.siraj-intro-progress {
-  transform-origin: left center;
-  animation: sirajIntroProgress 1.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) 0.1s forwards;
-}
-
-[dir="rtl"] .siraj-intro-progress {
-  transform-origin: right center;
+.siraj-intro-progress-bar {
+  width: 0%;
+  animation: sirajIntroProgressWidth 1.88s cubic-bezier(0.22, 0.55, 0.35, 1) 0.06s forwards;
 }
 
 .siraj-intro-mote {
   opacity: 0;
-  animation: sirajIntroMoteFloat 1.9s ease-out forwards;
+  animation: sirajIntroMoteFloat 2s ease-out forwards;
+}
+
+.siraj-intro-corner {
+  opacity: 0;
+  animation: sirajIntroCornerFade 0.65s ease-out 0.12s forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .siraj-intro-rosette,
+  .siraj-intro-orbit,
   .siraj-intro-halo,
+  .siraj-intro-warm-core,
   .siraj-intro-shimmer,
   .siraj-intro-emblem,
   .siraj-intro-mote {
@@ -417,15 +461,20 @@ html.siraj-intro-pending::before {
     stroke-dashoffset: 0;
     opacity: 1;
   }
-  .siraj-intro-title,
+  .siraj-intro-title-wrap,
   .siraj-intro-divider,
-  .siraj-intro-subtitle {
+  .siraj-intro-subtitle,
+  .siraj-intro-corner {
     animation: none !important;
     opacity: 1;
     transform: none;
   }
-  .siraj-intro-progress {
+  .siraj-intro-title-sheen {
     animation: none !important;
-    transform: scaleX(1);
+    background-position: 0% 50%;
+  }
+  .siraj-intro-progress-bar {
+    animation: none !important;
+    width: 100%;
   }
 }
