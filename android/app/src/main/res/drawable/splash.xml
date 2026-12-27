@@ -1,9 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/white" />
+    <item android:drawable="@color/siraj_splash_bg" />
     <item
-        android:width="180dp"
-        android:height="180dp"
+        android:width="280dp"
+        android:height="280dp"
+        android:gravity="center">
+        <shape android:shape="oval">
+            <gradient
+                android:type="radial"
+                android:gradientRadius="140dp"
+                android:startColor="#6610b981"
+                android:centerColor="#26065f46"
+                android:endColor="#00022c22" />
+        </shape>
+    </item>
+    <item
+        android:width="156dp"
+        android:height="156dp"
         android:gravity="center">
         <bitmap
             android:antialias="true"

@@ -22,6 +22,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import PushNativeBootstrap from "@/components/PushNativeBootstrap";
 import "./globals.css";
+import SirajIntroSplash from "@/components/layout/SirajIntroSplash";
 import SmartSearchModal from "@/components/SmartSearchModal";
 
 const notoNaskhArabic = localFont({
@@ -93,7 +94,16 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl" className={`${ibmPlexArabic.variable} ${cairoHeading.variable}`}>
+    <html lang="ar" dir="rtl" suppressHydrationWarning className={`${ibmPlexArabic.variable} ${cairoHeading.variable}`}>
+      <head>
+        <link rel="preload" as="image" href="/siraj-logo.png" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{if(!sessionStorage.getItem('siraj_intro_seen_v1')){var d=document.documentElement;d.classList.add('siraj-intro-pending');setTimeout(function(){d.classList.remove('siraj-intro-pending');},3200);}}catch(e){}",
+          }}
+        />
+      </head>
       <body className="min-h-screen flex flex-col bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 antialiased font-sans font-sans antialiased">
         {/* Digits-only Noto subset (see globals.css @font-face "sirajDigits").
             Preloaded so it always beats the 116 KB Maghribi face to first
@@ -108,6 +118,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
         <ServiceWorkerRegister />
         <Providers>
+          <SirajIntroSplash />
           <PushNativeBootstrap />
           <Navbar />
           <PwaInstallPrompt />
