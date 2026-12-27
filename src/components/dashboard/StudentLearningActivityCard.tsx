@@ -25,9 +25,9 @@ export default function StudentLearningActivityCard({
     .join(lang === "ar" ? "، " : ", ")}`;
 
   return (
-    <section className="overflow-hidden rounded-3xl border border-gray-200/70 bg-white p-5 shadow-sm sm:p-6 dark:border-gray-800/70 dark:bg-gray-900">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
+    <section className="overflow-hidden rounded-3xl border border-gray-200/70 bg-white p-4 shadow-sm sm:p-6 dark:border-gray-800/70 dark:bg-gray-900">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+        <div className="min-w-0">
           <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
             <Sparkles size={16} aria-hidden="true" />
             {t("رحلة التعلم", "Learning journey")}
@@ -38,13 +38,15 @@ export default function StudentLearningActivityCard({
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{chartDescription}</p>
         </div>
 
-        <div className="inline-flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-300">
-          <Flame size={20} className="shrink-0" aria-hidden="true" />
-          <div>
-            <div className="font-bold tabular-nums leading-tight">
+        <div className="inline-flex shrink-0 self-start items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-300 sm:px-3.5 sm:py-2.5">
+          <Flame size={18} className="shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <div className="whitespace-nowrap text-[15px] font-bold tabular-nums leading-tight sm:text-[18px]">
               {numberFormat.format(activity.currentStreak)} {t("أيام", "days")}
             </div>
-            <div className="text-base opacity-80">{t("سلسلة متتالية", "current streak")}</div>
+            <div className="whitespace-nowrap text-[12px] leading-tight opacity-80 sm:text-[13px]">
+              {t("سلسلة متتالية", "current streak")}
+            </div>
           </div>
         </div>
       </div>
@@ -52,10 +54,11 @@ export default function StudentLearningActivityCard({
       <div
         role="img"
         aria-label={chartAccessibleLabel}
-        className="mt-6 grid grid-cols-7 gap-2 sm:gap-3"
+        className="mt-5 grid grid-cols-7 gap-1 sm:mt-6 sm:gap-3"
       >
         {activity.days.map((day) => {
           const weekday = lang === "ar" ? day.weekdayAr : day.weekdayEn;
+          const mobileWeekday = lang === "ar" ? weekday.replace(/^ال/, "") : weekday.slice(0, 3);
           const height = day.count === 0 ? "0%" : `${Math.max(10, (day.count / peak) * 100)}%`;
 
           return (
@@ -63,15 +66,18 @@ export default function StudentLearningActivityCard({
               key={day.dateKey}
               title={`${weekday}: ${numberFormat.format(day.count)}`}
               aria-hidden="true"
-              className="flex min-w-0 flex-col items-center gap-2"
+              className="flex min-w-0 flex-col items-center gap-1.5 sm:gap-2"
             >
-              <div className="flex h-20 w-full items-end justify-center rounded-xl bg-gray-100 p-1.5 dark:bg-gray-800 sm:h-24">
+              <div className="flex h-20 w-full items-end justify-center rounded-xl bg-gray-100 p-1 dark:bg-gray-800 sm:h-24 sm:p-1.5">
                 <div
                   className="w-full rounded-lg bg-gradient-to-t from-emerald-700 to-emerald-400 transition-[height] duration-500"
                   style={{ height }}
                 />
               </div>
-              <span className="truncate text-base text-gray-500 dark:text-gray-400">{weekday}</span>
+              <span className="w-full max-w-full min-w-0 truncate text-center text-[11px] font-medium leading-tight text-gray-500 dark:text-gray-400 sm:text-[13px]">
+                <span className="sm:hidden">{mobileWeekday}</span>
+                <span className="hidden sm:inline">{weekday}</span>
+              </span>
             </div>
           );
         })}
