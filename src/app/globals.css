@@ -300,8 +300,8 @@ html.siraj-intro-pending {
   opacity: 1;
   transform: scale3d(1, 1, 1);
   transition:
-    opacity 500ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 540ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 600ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity, transform;
   contain: layout style paint;
 }
@@ -403,12 +403,12 @@ html.siraj-intro-pending .siraj-intro-root,
 
 .siraj-intro-halo {
   will-change: transform, opacity;
-  animation: sirajIntroHaloPulse 2s ease-in-out forwards;
+  animation: sirajIntroHaloPulse 2.3s ease-in-out forwards;
 }
 
 .siraj-intro-warm-core {
   will-change: transform, opacity;
-  animation: sirajIntroWarmCore 2s ease-in-out forwards;
+  animation: sirajIntroWarmCore 2.3s ease-in-out forwards;
 }
 
 .siraj-intro-emblem {
@@ -445,32 +445,32 @@ html.siraj-intro-pending .siraj-intro-root,
   will-change: transform;
   transform-origin: right center;
   transform: scale3d(0, 1, 1);
-  animation: sirajIntroProgressScale 1.88s cubic-bezier(0.22, 0.55, 0.35, 1) 0.04s forwards;
+  animation: sirajIntroProgressScale 2.2s cubic-bezier(0.22, 0.55, 0.35, 1) 0.04s forwards;
 }
 
 .siraj-intro-progress-fill-ltr {
   will-change: transform;
   transform-origin: left center;
   transform: scale3d(0, 1, 1);
-  animation: sirajIntroProgressScale 1.88s cubic-bezier(0.22, 0.55, 0.35, 1) 0.04s forwards;
+  animation: sirajIntroProgressScale 2.2s cubic-bezier(0.22, 0.55, 0.35, 1) 0.04s forwards;
 }
 
 .siraj-intro-bead-rtl {
   will-change: transform;
   transform: translate3d(0, -50%, 0);
-  animation: sirajIntroBeadRtl 1.88s cubic-bezier(0.22, 0.55, 0.35, 1) 0.04s forwards;
+  animation: sirajIntroBeadRtl 2.2s cubic-bezier(0.22, 0.55, 0.35, 1) 0.04s forwards;
 }
 
 .siraj-intro-bead-ltr {
   will-change: transform;
   transform: translate3d(0, -50%, 0);
-  animation: sirajIntroBeadLtr 1.88s cubic-bezier(0.22, 0.55, 0.35, 1) 0.04s forwards;
+  animation: sirajIntroBeadLtr 2.2s cubic-bezier(0.22, 0.55, 0.35, 1) 0.04s forwards;
 }
 
 .siraj-intro-mote {
   will-change: transform, opacity;
   opacity: 0;
-  animation: sirajIntroMoteFloat 2s ease-out forwards;
+  animation: sirajIntroMoteFloat 2.3s ease-out forwards;
 }
 
 .siraj-intro-corner {
