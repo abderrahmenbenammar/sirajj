@@ -21,6 +21,7 @@ export async function GET(request: Request) {
       authProvider: true,
       role: true,
       status: true,
+      isAttendanceMember: true,
       createdAt: true,
       _count: { select: { courseProgress: true, certificates: true } },
     },

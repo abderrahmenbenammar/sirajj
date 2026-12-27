@@ -29,6 +29,7 @@ model User {
   profileVisibility String   @default("public") @map("profile_visibility")
   notificationSoundEnabled Boolean @default(true) @map("notification_sound_enabled")
   attendanceVerifiedCount  Int     @default(0) @map("attendance_verified_count")
+  isAttendanceMember       Boolean @default(false) @map("is_attendance_member")
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

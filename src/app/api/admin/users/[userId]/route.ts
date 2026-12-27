@@ -17,6 +17,7 @@ export async function GET(_request: Request, { params }: Context) {
       authProvider: true,
       role: true,
       status: true,
+      isAttendanceMember: true,
       createdAt: true,
       courseProgress: {
         select: {
@@ -51,12 +52,15 @@ export async function PATCH(request: Request, { params }: Context) {
 
   // Only explicit valid values are applied; forged or unknown fields are ignored.
   // The actor identity always comes from the server session, never the body.
-  const data: { role?: string; status?: string } = {};
+  const data: { role?: string; status?: string; isAttendanceMember?: boolean } = {};
   if (typeof body.role === "string" && (VALID_ROLES as readonly string[]).includes(body.role)) {
     data.role = body.role;
   }
   if (typeof body.status === "string" && (VALID_STATUSES as readonly string[]).includes(body.status)) {
     data.status = body.status;
+  }
+  if (typeof body.isAttendanceMember === "boolean") {
+    data.isAttendanceMember = body.isAttendanceMember;
   }
   if (Object.keys(data).length === 0) {
     return NextResponse.json({ error: "لا توجد حقول صالحة للتحديث" }, { status: 400 });
@@ -81,7 +85,7 @@ export async function PATCH(request: Request, { params }: Context) {
   const updated = await prisma.user.update({
     where: { id: userId },
     data,
-    select: { id: true, fullName: true, email: true, authProvider: true, role: true, status: true, createdAt: true },
+    select: { id: true, fullName: true, email: true, authProvider: true, role: true, status: true, isAttendanceMember: true, createdAt: true },
   });
   return NextResponse.json(updated);
 }

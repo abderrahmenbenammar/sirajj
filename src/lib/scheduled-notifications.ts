@@ -6,11 +6,17 @@ export const DEFAULT_TZ = "Africa/Algiers";
 
 export async function resolveTargetUserIds(targetAudience: string): Promise<string[]> {
   if (targetAudience === "attendance") {
-    const records = await prisma.attendanceRecord.findMany({
-      select: { studentId: true },
-      distinct: ["studentId"],
-    });
-    return records.map((r) => r.studentId);
+    const [records, markedUsers] = await Promise.all([
+      prisma.attendanceRecord.findMany({
+        select: { studentId: true },
+        distinct: ["studentId"],
+      }),
+      prisma.user.findMany({
+        where: { isAttendanceMember: true },
+        select: { id: true },
+      }),
+    ]);
+    return Array.from(new Set([...records.map((r) => r.studentId), ...markedUsers.map((u) => u.id)]));
   }
 
   const users = await prisma.user.findMany({

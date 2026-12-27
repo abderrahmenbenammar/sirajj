@@ -39,6 +39,7 @@ export type Subscriber = {
   authProvider: string;
   role: string;
   status: string;
+  isAttendanceMember: boolean;
   createdAt: string;
   _count: { courseProgress: number; certificates: number };
 };

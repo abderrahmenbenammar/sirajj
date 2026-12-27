@@ -20,6 +20,7 @@ export default function AdminUsersPage() {
   const [selectedSubscriber, setSelectedSubscriber] = useState<SubscriberDetails | null>(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [userSearch, setUserSearch] = useState("");
+  const [togglingAttendanceIds, setTogglingAttendanceIds] = useState<Record<string, boolean>>({});
 
   const loadSubscribers = useCallback(async (query = "") => {
     setLoading(true);
@@ -59,6 +60,39 @@ export default function AdminUsersPage() {
     if (response.ok) {
       await loadSubscribers(userSearch);
       if (selectedSubscriber?.id === subscriberId) await showSubscriberDetails(subscriberId);
+    }
+  };
+
+  const toggleAttendance = async (subscriber: Subscriber) => {
+    if (togglingAttendanceIds[subscriber.id]) return;
+    const nextValue = !subscriber.isAttendanceMember;
+    setTogglingAttendanceIds((prev) => ({ ...prev, [subscriber.id]: true }));
+    try {
+      const response = await fetch(`/api/admin/users/${subscriber.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isAttendanceMember: nextValue }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        notify(result?.error ?? t("تعذر تحديث حالة الحضور", "Could not update attendance status"), "error");
+        return;
+      }
+      const saved = typeof result?.isAttendanceMember === "boolean" ? result.isAttendanceMember : nextValue;
+      setSubscribers((prev) =>
+        prev.map((item) => (item.id === subscriber.id ? { ...item, isAttendanceMember: saved } : item))
+      );
+      setSelectedSubscriber((prev) =>
+        prev && prev.id === subscriber.id ? { ...prev, isAttendanceMember: saved } : prev
+      );
+    } catch {
+      notify(t("تعذر تحديث حالة الحضور", "Could not update attendance status"), "error");
+    } finally {
+      setTogglingAttendanceIds((prev) => {
+        const next = { ...prev };
+        delete next[subscriber.id];
+        return next;
+      });
     }
   };
 
@@ -149,7 +183,31 @@ export default function AdminUsersPage() {
                           </span>
                         </td>
                         <td className="p-3">
-                          <div className="flex min-w-0 items-center gap-1">
+                          <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
+                            <SirajTooltip
+                              label={
+                                subscriber.isAttendanceMember
+                                  ? t("مشمول بإشعارات الحلقة الحضورية — انقر للإلغاء", "Included in in-person session notifications — click to remove")
+                                  : t("تمييز هذا الطالب كحاضر لإشعارات الحلقة الحضورية", "Mark this student as present for in-person session notifications")
+                              }
+                              side="top"
+                            >
+                              <button
+                                type="button"
+                                disabled={Boolean(togglingAttendanceIds[subscriber.id])}
+                                onClick={() => void toggleAttendance(subscriber)}
+                                aria-pressed={subscriber.isAttendanceMember}
+                                className={`px-2.5 py-1 text-sm font-medium rounded-lg transition-colors whitespace-nowrap disabled:opacity-60 ${
+                                  subscriber.isAttendanceMember
+                                    ? "bg-yellow-400 text-gray-950 hover:bg-yellow-300 dark:bg-yellow-400 dark:text-gray-950 dark:hover:bg-yellow-300"
+                                    : "bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:text-white dark:hover:bg-emerald-500"
+                                }`}
+                              >
+                                {subscriber.isAttendanceMember
+                                  ? t("حاضر", "Present")
+                                  : t("تمييز كحاضر", "Mark as Present")}
+                              </button>
+                            </SirajTooltip>
                             {subscriber.role === "ADMIN" ? (
                               <SirajTooltip label={t("تحويل المشترك إلى دور طالب", "Convert the subscriber to a student role")} side="top">
                                 <button type="button" onClick={() => void updateSubscriber(subscriber.id, { role: "STUDENT" }, t("تحويل لطالب؟", "Convert to Student?"))} className="px-2 py-1 text-sm rounded-lg text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800">
@@ -195,6 +253,7 @@ export default function AdminUsersPage() {
                   <h2 className="font-bold text-lg text-gray-900 dark:text-white">{t("ملف المشترك", "Subscriber profile")}</h2>
                   <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
                     {selectedSubscriber.fullName} · {selectedSubscriber.email} · {selectedSubscriber.role} · {selectedSubscriber.status}
+                    {selectedSubscriber.isAttendanceMember ? ` · ${t("حاضر", "Present")}` : ""}
                   </p>
                 </div>
                 <button type="button" onClick={() => setSelectedSubscriber(null)} className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800" aria-label={t("إغلاق الملف", "Close profile")}>

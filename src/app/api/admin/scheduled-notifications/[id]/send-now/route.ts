@@ -19,7 +19,7 @@ export async function POST(_req: Request, context: { params: Promise<{ id: strin
 
   if (result.recipientCount === 0) {
     return NextResponse.json(
-      { error: "لا يوجد مستخدمون ضمن الفئة المستهدفة حاليًا (0 مستخدم). اختر «جميع طلاب المنصة» أو تأكد من تسجيل حضور الطلاب أولًا.", recipientCount: 0 },
+      { error: "لا يوجد مستخدمون ضمن الفئة المستهدفة حاليًا (0 مستخدم). اختر «جميع طلاب المنصة» أو تأكد من تسجيل حضور الطلاب أو تمييزهم كحاضرين من صفحة المستخدمين أولًا.", recipientCount: 0 },
       { status: 400, ...NO_STORE },
     );
   }
