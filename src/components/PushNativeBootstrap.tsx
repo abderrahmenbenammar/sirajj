@@ -135,23 +135,37 @@ export default function PushNativeBootstrap() {
   const { isAuthenticated, isAuthLoading } = useAuth();
   const router = useRouter();
 
-  // App startup (native only): channel + listeners, then make sure the
-  // permission prompt has been shown at least once (so Android Settings
-  // never stays in the "no permissions requested" state).
+  // App startup (native only): channel + listeners.
+  // First-launch permission dialogs (notifications + microphone) are requested
+  // sequentially by MainActivity.java right after the native splash fades out
+  // so Android never cancels a second overlapping permission prompt.
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     if (!listenersAttached) {
       listenersAttached = true;
       void attachListeners(router);
     }
-    void ensurePushPermission()
-      .then((state) => {
-        if (state !== null && state !== "granted") {
-          console.info("[push-native] startup permission not granted:", state);
-        }
-      })
-      .catch((error) => console.error("[push-native] startup permission check failed", error));
   }, [router]);
+
+  // Register FCM right after native startup permissions finish if a session is
+  // already active (e.g. after an in-place app update).
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    if (isAuthLoading || !isAuthenticated) return;
+
+    const onNativePermsDone = (event: Event) => {
+      const detail = (event as CustomEvent<{ notifications?: boolean }>).detail;
+      if (!detail?.notifications) return;
+      void PushNotifications.register().catch((error) =>
+        console.error("[push-native] post-permission register failed", error),
+      );
+    };
+
+    window.addEventListener("siraj:native-permissions-done", onNativePermsDone);
+    return () => {
+      window.removeEventListener("siraj:native-permissions-done", onNativePermsDone);
+    };
+  }, [isAuthLoading, isAuthenticated]);
 
   // On login (native only): ensure permission, then register with FCM.
   // The resulting `registration` event uploads the token for this user.

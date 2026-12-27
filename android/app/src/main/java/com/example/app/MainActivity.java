@@ -1,6 +1,13 @@
 package com.example.app;
 
+import android.Manifest;
 import android.animation.Animator;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.ContextCompat;
+import androidx.lifecycle.Lifecycle;
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.content.Context;
@@ -49,6 +56,13 @@ public class MainActivity extends BridgeActivity {
     private static final long MAX_SPLASH_MS = 9000L;
     private static final long ERROR_DISMISS_DELAY_MS = 600L;
     private static final long SPLASH_FADE_MS = 420L;
+    private static final long PERMISSIONS_DELAY_MS = 250L;
+    private static final String STARTUP_PREFS_NAME = "siraj_startup_prefs";
+    private static final String KEY_STARTUP_PERMS_REQUESTED = "startup_permissions_requested_v1";
+
+    private ActivityResultLauncher<String[]> startupPermissionLauncher;
+    private boolean pendingStartupPermissions = false;
+    private boolean startupPermissionsAttempted = false;
     private static final int SIRAJ_SPLASH_BG = Color.parseColor("#022c22");
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -73,6 +87,8 @@ public class MainActivity extends BridgeActivity {
         SplashScreen splashScreen = SplashScreen.installSplashScreen(this);
         splashScreen.setOnExitAnimationListener(splashScreenView -> splashScreenView.remove());
         super.onCreate(savedInstanceState);
+
+        initStartupPermissionLauncher();
 
         getWindow().setBackgroundDrawable(new ColorDrawable(SIRAJ_SPLASH_BG));
         WebView initialWebView = getBridge() != null ? getBridge().getWebView() : null;
@@ -526,6 +542,7 @@ public class MainActivity extends BridgeActivity {
                         parent.removeView(overlay);
                     }
                     splashOverlay = null;
+                    scheduleStartupPermissionRequest();
                 })
                 .start();
         });
@@ -764,6 +781,90 @@ public class MainActivity extends BridgeActivity {
         }
         String prevUrl = prevItem.getUrl();
         return prevUrl != null && !prevUrl.isEmpty() && !"about:blank".equals(prevUrl);
+    }
+
+    private void initStartupPermissionLauncher() {
+        startupPermissionLauncher = registerForActivityResult(
+            new ActivityResultContracts.RequestMultiplePermissions(),
+            result -> notifyWebPermissionsDone()
+        );
+    }
+
+    private void scheduleStartupPermissionRequest() {
+        mainHandler.postDelayed(this::tryLaunchStartupPermissions, PERMISSIONS_DELAY_MS);
+    }
+
+    private List<String> buildMissingStartupPermissions() {
+        List<String> missing = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+                missing.add(Manifest.permission.POST_NOTIFICATIONS);
+            }
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED) {
+            missing.add(Manifest.permission.RECORD_AUDIO);
+        }
+        return missing;
+    }
+
+    private void tryLaunchStartupPermissions() {
+        if (startupPermissionsAttempted || isFinishing() || isDestroyed() || splashOverlay != null) {
+            return;
+        }
+        if (!getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED) || !hasWindowFocus()) {
+            pendingStartupPermissions = true;
+            return;
+        }
+
+        SharedPreferences prefs = getSharedPreferences(STARTUP_PREFS_NAME, MODE_PRIVATE);
+        if (prefs.getBoolean(KEY_STARTUP_PERMS_REQUESTED, false)) {
+            pendingStartupPermissions = false;
+            startupPermissionsAttempted = true;
+            return;
+        }
+
+        List<String> missing = buildMissingStartupPermissions();
+        if (missing.isEmpty()) {
+            prefs.edit().putBoolean(KEY_STARTUP_PERMS_REQUESTED, true).apply();
+            pendingStartupPermissions = false;
+            startupPermissionsAttempted = true;
+            notifyWebPermissionsDone();
+            return;
+        }
+
+        pendingStartupPermissions = false;
+        startupPermissionsAttempted = true;
+        prefs.edit().putBoolean(KEY_STARTUP_PERMS_REQUESTED, true).apply();
+        startupPermissionLauncher.launch(missing.toArray(new String[0]));
+    }
+
+    private void notifyWebPermissionsDone() {
+        WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+        if (wv == null) {
+            return;
+        }
+        boolean notifGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+            || ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED;
+        boolean micGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+            == PackageManager.PERMISSION_GRANTED;
+        final String js = "window.dispatchEvent(new CustomEvent('siraj:native-permissions-done',{detail:{notifications:"
+            + notifGranted + ",microphone:" + micGranted + "}}));";
+        mainHandler.post(() -> {
+            if (!isFinishing() && !isDestroyed()) {
+                wv.evaluateJavascript(js, null);
+            }
+        });
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && pendingStartupPermissions && !startupPermissionsAttempted) {
+            mainHandler.postDelayed(this::tryLaunchStartupPermissions, 200L);
+        }
     }
 
     @Override
