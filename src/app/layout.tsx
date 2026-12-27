@@ -100,7 +100,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{if(!sessionStorage.getItem('siraj_intro_seen_v1')){var d=document.documentElement;d.classList.add('siraj-intro-pending');setTimeout(function(){d.classList.remove('siraj-intro-pending');},3200);}}catch(e){}",
+              "try{if(!sessionStorage.getItem('siraj_intro_seen_v1')){var d=document.documentElement;window.__sirajIntroStart=Date.now();d.classList.add('siraj-intro-pending');setTimeout(function(){if(!d.dataset.sirajIntroManaged){d.classList.remove('siraj-intro-pending');}},4500);}}catch(e){}",
           }}
         />
       </head>
