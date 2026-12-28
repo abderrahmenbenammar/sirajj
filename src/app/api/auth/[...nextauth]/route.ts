@@ -151,8 +151,19 @@ async function readRememberMeFromRequest(request: NextRequest): Promise<boolean>
 }
 
 export async function GET(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
   const response = await handlers.GET(request);
-  if (!request.nextUrl.pathname.endsWith("/session")) return response;
+
+  if (pathname.endsWith("/callback/google")) {
+    return rewriteSessionCookies(response, {
+      makeSessionOnly: false,
+      setRememberValue: "1",
+      rememberMaxAge: REMEMBER_ME_MAX_AGE_SECONDS,
+      request,
+    });
+  }
+
+  if (!pathname.endsWith("/session")) return response;
   if (request.cookies.get(REMEMBER_COOKIE_NAME)?.value !== "0") return response;
 
   return rewriteSessionCookies(response, {

@@ -8,6 +8,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Eye, EyeOff, LogIn } from "lucide-react";
 import { RadialBorderInput } from "@/components/ui/input";
+import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
 
 export default function LoginPage() {
   const { t } = useLang();
@@ -19,6 +20,23 @@ export default function LoginPage() {
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [dismissedUrlError, setDismissedUrlError] = useState(false);
+
+  const rawCallback = searchParams.get("callbackUrl") ?? "";
+  const safeCallback =
+    rawCallback.startsWith("/") && !rawCallback.startsWith("//")
+      ? rawCallback
+      : "/dashboard";
+
+  const urlErrorCode = dismissedUrlError ? null : searchParams.get("error");
+  const oauthErrorMessage = urlErrorCode
+    ? urlErrorCode === "AccessDenied"
+      ? t("تعذر تسجيل الدخول بهذا الحساب أو أن الحساب معطّل.", "Access denied or this account is disabled.")
+      : urlErrorCode === "Configuration"
+        ? t("تسجيل الدخول بحساب جوجل غير مفعّل حاليًا.", "Google sign-in is not configured yet.")
+        : t("تعذر إتمام تسجيل الدخول بحساب جوجل، يرجى المحاولة مجددًا.", "Could not complete Google sign-in. Please try again.")
+    : "";
+  const displayError = error || oauthErrorMessage;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,11 +46,7 @@ export default function LoginPage() {
     }
     const success = await login(email, password, rememberMe);
     if (success) {
-      const rawCallback = searchParams.get("callbackUrl") ?? "";
-      const safeCallback =
-        rawCallback.startsWith("/") && !rawCallback.startsWith("//")
-          ? rawCallback
-          : "/dashboard";
+
       router.refresh();
       window.location.assign(safeCallback);
     } else {
@@ -75,9 +89,9 @@ export default function LoginPage() {
 
         <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200/60 dark:border-gray-800/60 p-6 sm:p-8">
           <form onSubmit={handleSubmit} className="space-y-4">
-            {error && (
+            {displayError && (
               <div className="p-3 bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 text-sm rounded-xl border border-red-100 dark:border-red-900/30">
-                {error}
+                {displayError}
               </div>
             )}
             <RadialBorderInput
@@ -86,7 +100,7 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);
-                setError("");
+                setError(""); setDismissedUrlError(true);
               }}
               className="w-full px-4 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white placeholder-gray-400 outline-none focus:border-emerald-500 transition-colors"
               placeholder={t("البريد الإلكتروني", "Email")}
@@ -97,7 +111,7 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
-                setError("");
+                setError(""); setDismissedUrlError(true);
               }}
               className="w-full px-4 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white placeholder-gray-400 outline-none focus:border-emerald-500 transition-colors"
               placeholder="••••••••"
@@ -128,6 +142,7 @@ export default function LoginPage() {
               <LogIn size={16} />{t("تسجيل الدخول", "Sign In")}
             </button>
           </form>
+          <GoogleSignInButton callbackUrl={safeCallback} mode="login" />
         </div>
 
         <p className="text-center text-sm text-gray-500 dark:text-gray-400 mt-6">

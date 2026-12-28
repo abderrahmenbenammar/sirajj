@@ -8,6 +8,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Eye, EyeOff, UserPlus } from "lucide-react";
 import { RadialBorderInput } from "@/components/ui/input";
+import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
 
 export default function RegisterPage() {
   const { t } = useLang();
@@ -131,6 +132,7 @@ export default function RegisterPage() {
               <UserPlus size={16} />{t("إنشاء حساب", "Create Account")}
             </button>
           </form>
+          <GoogleSignInButton callbackUrl="/dashboard" mode="register" />
         </div>
 
         <p className="text-center text-sm text-gray-500 dark:text-gray-400 mt-6">

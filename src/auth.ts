@@ -1,10 +1,14 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
+import Google from "next-auth/providers/google";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 
 export const REMEMBER_ME_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 export const SHORT_SESSION_MAX_AGE_SECONDS = 24 * 60 * 60;
+
+const googleClientId = process.env.AUTH_GOOGLE_ID?.trim();
+const googleClientSecret = process.env.AUTH_GOOGLE_SECRET?.trim();
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   secret: process.env.AUTH_SECRET,
@@ -17,6 +21,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   pages: { signIn: "/auth/login" },
   providers: [
+    ...(googleClientId && googleClientSecret
+      ? [
+          Google({
+            clientId: googleClientId,
+            clientSecret: googleClientSecret,
+            authorization: { params: { prompt: "select_account" } },
+          }),
+        ]
+      : []),
     Credentials({
       credentials: {
         email: { label: "Email", type: "email" },
@@ -51,13 +64,125 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    jwt({ token, user }) {
+    async signIn({ user, account, profile }) {
+      if (account?.provider !== "google") {
+        return true;
+      }
+
+      const googleProfile = profile as
+        | { email?: unknown; email_verified?: unknown; name?: unknown; picture?: unknown }
+        | undefined;
+      const rawEmail =
+        typeof googleProfile?.email === "string"
+          ? googleProfile.email
+          : typeof user.email === "string"
+            ? user.email
+            : "";
+      const email = rawEmail.trim().toLowerCase();
+      const emailVerified = googleProfile?.email_verified === true;
+
+      if (!email || !emailVerified) {
+        return false;
+      }
+
+      const googleAvatar =
+        typeof googleProfile?.picture === "string" && googleProfile.picture.trim()
+          ? googleProfile.picture.trim()
+          : typeof user.image === "string" && user.image.trim()
+            ? user.image.trim()
+            : null;
+
+      const existing = await prisma.user.findUnique({
+        where: { email },
+        select: { id: true, fullName: true, role: true, status: true, avatarUrl: true },
+      });
+
+      if (existing) {
+        if (existing.status !== "ACTIVE") {
+          return false;
+        }
+        if (!existing.avatarUrl && googleAvatar) {
+          await prisma.user
+            .update({
+              where: { id: existing.id },
+              data: { avatarUrl: googleAvatar },
+            })
+            .catch(() => {});
+        }
+        user.id = existing.id;
+        user.name = existing.fullName;
+        user.role = existing.role;
+        user.rememberMe = true;
+        return true;
+      }
+
+      const rawName =
+        typeof googleProfile?.name === "string" && googleProfile.name.trim()
+          ? googleProfile.name.trim()
+          : typeof user.name === "string" && user.name.trim()
+            ? user.name.trim()
+            : email.split("@")[0] || "طالب سراج";
+
+      try {
+        const created = await prisma.user.create({
+          data: {
+            fullName: rawName.slice(0, 100),
+            email,
+            passwordHash: null,
+            authProvider: "google",
+            role: "STUDENT",
+            status: "ACTIVE",
+            avatarUrl: googleAvatar,
+          },
+          select: { id: true, fullName: true, role: true },
+        });
+        user.id = created.id;
+        user.name = created.fullName;
+        user.role = created.role;
+        user.rememberMe = true;
+        return true;
+      } catch {
+        const retry = await prisma.user.findUnique({
+          where: { email },
+          select: { id: true, fullName: true, role: true, status: true },
+        });
+        if (!retry || retry.status !== "ACTIVE") {
+          return false;
+        }
+        user.id = retry.id;
+        user.name = retry.fullName;
+        user.role = retry.role;
+        user.rememberMe = true;
+        return true;
+      }
+    },
+    async jwt({ token, user, account }) {
       const authToken = token as typeof token & {
         userId?: string;
         role?: string;
         rememberMe?: boolean;
         sessionExpiresAt?: number;
       };
+
+      if (account?.provider === "google") {
+        const email = String(user?.email ?? authToken.email ?? "").trim().toLowerCase();
+        if (!email) return null;
+        const dbUser = await prisma.user.findUnique({
+          where: { email },
+          select: { id: true, fullName: true, role: true, status: true },
+        });
+        if (!dbUser || dbUser.status !== "ACTIVE") {
+          return null;
+        }
+        const nowSec = Math.floor(Date.now() / 1000);
+        authToken.userId = dbUser.id;
+        authToken.name = dbUser.fullName;
+        authToken.email = email;
+        authToken.role = dbUser.role;
+        authToken.rememberMe = true;
+        authToken.sessionExpiresAt = nowSec + REMEMBER_ME_MAX_AGE_SECONDS;
+        return authToken;
+      }
 
       if (user) {
         const rememberMe = Boolean(user.rememberMe);
