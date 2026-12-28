@@ -68,11 +68,13 @@ public final class SirajWidgetRenderer {
     private static RemoteViews buildSmallViews(Context ctx, SirajWidgetStore.Snapshot snap) {
         RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_siraj_small);
         views.setInt(R.id.widget_root, "setBackgroundResource", snap.bgRes);
+        views.setTextViewText(R.id.widget_small_badge, snap.smallStatusText);
+        views.setInt(R.id.widget_small_badge, "setBackgroundResource", snap.pillRes);
+        views.setTextColor(R.id.widget_small_badge, snap.pillTextColor);
         views.setImageViewResource(R.id.widget_lantern, snap.lanternRes);
         views.setImageViewResource(R.id.widget_streak_icon, snap.iconRes);
         views.setTextViewText(R.id.widget_streak_count, snap.streakCountText);
-        views.setTextViewText(R.id.widget_small_status, snap.smallStatusText);
-        views.setTextColor(R.id.widget_small_status, snap.accentTextColor);
+        views.setTextViewText(R.id.widget_streak_unit, snap.streakUnitText);
         views.setOnClickPendingIntent(R.id.widget_root, buildLaunchIntent(ctx, 1101));
         return views;
     }
@@ -82,6 +84,8 @@ public final class SirajWidgetRenderer {
         views.setInt(R.id.widget_root, "setBackgroundResource", snap.bgRes);
         views.setImageViewResource(R.id.widget_lantern, snap.lanternRes);
         views.setImageViewResource(R.id.widget_streak_icon, snap.iconRes);
+        views.setTextViewText(R.id.widget_brand, "منصة سراج");
+        views.setTextColor(R.id.widget_brand, snap.brandTextColor);
         views.setTextViewText(R.id.widget_streak_count, snap.streakCountText);
         views.setTextViewText(R.id.widget_streak_unit, snap.streakUnitText);
         views.setTextViewText(R.id.widget_badge, snap.badgeText);
@@ -101,7 +105,7 @@ public final class SirajWidgetRenderer {
             }
             views.setImageViewResource(DAY_DOT_IDS[i], dotRes);
             views.setTextViewText(DAY_LABEL_IDS[i], snap.weeklyLabels[i]);
-            views.setTextColor(DAY_LABEL_IDS[i], i == 6 ? snap.accentTextColor : 0xFF94A3B8);
+            views.setTextColor(DAY_LABEL_IDS[i], i == 6 ? snap.brandTextColor : 0xFFC8D6CF);
         }
 
         views.setOnClickPendingIntent(R.id.widget_root, buildLaunchIntent(ctx, 1102));

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="160dp"
+    android:viewportWidth="160"
+    android:viewportHeight="160">
+    <!-- Subtle top glass sheen -->
+    <path
+        android:fillColor="#10FFFFFF"
+        android:pathData="M0,0 L160,0 L160,48 Q80,74 0,48 Z" />
+    <!-- Centered Islamic 8-point rosette watermark -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#1AEBD08A"
+        android:strokeWidth="1.2"
+        android:pathData="M80,12 A68,68 0 1,0 80,148 A68,68 0 1,0 80,12 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#14EBD08A"
+        android:strokeWidth="1"
+        android:pathData="M36.2,36.2 L123.8,36.2 L123.8,123.8 L36.2,123.8 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#14EBD08A"
+        android:strokeWidth="1"
+        android:pathData="M80,18 L142,80 L80,142 L18,80 Z" />
+</vector>

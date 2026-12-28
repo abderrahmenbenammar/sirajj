@@ -4,17 +4,38 @@
     android:height="96dp"
     android:viewportWidth="96"
     android:viewportHeight="96">
-    <path android:fillColor="#2038bdf8" android:pathData="M48,8 A42,42 0 1,0 48,92 A42,42 0 1,0 48,8 Z" />
-    <path android:fillColor="#330ea5e9" android:pathData="M48,19 A31,31 0 1,0 48,81 A31,31 0 1,0 48,19 Z" />
-    <path android:fillColor="#447dd3fc" android:pathData="M48,29 A21,21 0 1,0 48,71 A21,21 0 1,0 48,29 Z" />
-    <path android:fillColor="#00000000" android:strokeColor="#93c5fd" android:strokeWidth="2.6" android:pathData="M48,12 A4.5,4.5 0 1,0 48,21 A4.5,4.5 0 1,0 48,12 Z" />
-    <path android:fillColor="#93c5fd" android:pathData="M48,19 L43,25 L53,25 Z" />
-    <path android:fillColor="#17354d" android:strokeColor="#93c5fd" android:strokeWidth="1.2" android:pathData="M30,36 C30,27 38,23 48,23 C58,23 66,27 66,36 Z" />
-    <path android:fillColor="#93c5fd" android:pathData="M26,35 H70 C71.5,35 72,36.8 70.5,38 H25.5 C24,36.8 24.5,35 26,35 Z" />
-    <path android:fillColor="#17354d" android:strokeColor="#93c5fd" android:strokeWidth="1.2" android:pathData="M29,38 L67,38 L63,70 L33,70 Z" />
-    <path android:fillColor="#0f2436" android:strokeColor="#93c5fd" android:strokeWidth="1" android:pathData="M36,66 L36,51 Q36,43 48,40 Q60,43 60,51 L60,66 Z" />
-    <path android:fillColor="#38bdf8" android:pathData="M48,44 L55.5,53.5 L48,63 L40.5,53.5 Z" /><path android:fillColor="#e0f2fe" android:pathData="M48,48.5 L52,53.5 L48,58.5 L44,53.5 Z" /><path android:fillColor="#bae6fd" android:pathData="M22,27 L23,29.5 L25.5,30.5 L23,31.5 L22,34 L21,31.5 L18.5,30.5 L21,29.5 Z" /><path android:fillColor="#bae6fd" android:pathData="M74,28 L75,30.2 L77.2,31.2 L75,32.2 L74,34.4 L73,32.2 L70.8,31.2 L73,30.2 Z" />
-    <path android:fillColor="#93c5fd" android:pathData="M27,69 H69 C70.5,69 71,71 69.5,72.5 H26.5 C25,71 25.5,69 27,69 Z" />
-    <path android:fillColor="#17354d" android:strokeColor="#93c5fd" android:strokeWidth="1.1" android:pathData="M37,72.5 L59,72.5 L62,78 L34,78 Z" />
-    <path android:fillColor="#93c5fd" android:pathData="M29,78 H67 C68.5,78 69,80 67.5,82 H28.5 C27,80 27.5,78 29,78 Z" />
+    <!-- Soft 4-layer diffused halo glow -->
+    <path android:fillColor="#1038BDF8" android:pathData="M48,6 A44,44 0 1,0 48,94 A44,44 0 1,0 48,6 Z" />
+    <path android:fillColor="#1C0EA5E9" android:pathData="M48,14 A36,36 0 1,0 48,86 A36,36 0 1,0 48,14 Z" />
+    <path android:fillColor="#287DD3FC" android:pathData="M48,22 A28,28 0 1,0 48,78 A28,28 0 1,0 48,22 Z" />
+    <path android:fillColor="#38E0F2FE" android:pathData="M48,30 A20,20 0 1,0 48,70 A20,20 0 1,0 48,30 Z" />
+
+    <!-- Suspension ring & finial crown -->
+    <path android:fillColor="#00000000" android:strokeColor="#B7DDF9" android:strokeWidth="2.4" android:pathData="M48,8.5 A4.5,4.5 0 1,0 48,17.5 A4.5,4.5 0 1,0 48,8.5 Z" />
+    <path android:fillColor="#B7DDF9" android:pathData="M48,16 L44.5,21.5 L51.5,21.5 Z" />
+
+    <!-- Ornate dome cupola -->
+    <path android:fillColor="#154162" android:strokeColor="#B7DDF9" android:strokeWidth="1.2" android:pathData="M29,34 C29,24 37,20.5 48,20.5 C59,20.5 67,24 67,34 Z" />
+    <path android:fillColor="#0E2D45" android:pathData="M48,20.8 C57,21 65.5,24.5 66.2,33.5 L48,33.5 Z" />
+    <!-- Cupola ridge line -->
+    <path android:fillColor="#00000000" android:strokeColor="#B7DDF9" android:strokeWidth="0.9" android:pathData="M48,21 L48,34" />
+    <!-- Crown cornice -->
+    <path android:fillColor="#B7DDF9" android:pathData="M24,33 H72 C73.6,33 74.2,35.2 72.5,36.8 H23.5 C21.8,35.2 22.4,33 24,33 Z" />
+
+    <!-- Main lantern body -->
+    <path android:fillColor="#154162" android:strokeColor="#B7DDF9" android:strokeWidth="1.2" android:pathData="M28,36.8 L68,36.8 L63.5,71.5 L32.5,71.5 Z" />
+    <path android:fillColor="#0E2D45" android:pathData="M48,37.2 L67.2,37.2 L63,71 L48,71 Z" />
+
+    <!-- Arched glowing glass chamber -->
+    <path android:fillColor="#0C2236" android:strokeColor="#B7DDF9" android:strokeWidth="1.2" android:pathData="M35.5,67.5 L35.5,49.5 Q35.5,40.5 48,38.2 Q60.5,40.5 60.5,49.5 L60.5,67.5 Z" />
+    <!-- Architectural side lattice mullions -->
+    <path android:fillColor="#00000000" android:strokeColor="#B7DDF9" android:strokeWidth="1" android:pathData="M39.5,67 L39.5,47 Q39.5,42.5 48,40.5 Q56.5,42.5 56.5,47 L56.5,67" />
+
+    <!-- Dynamic state flame / crystal / ember -->
+    <path android:fillColor="#38BDF8" android:pathData="M48,43 L56.2,53.5 L48,64 L39.8,53.5 Z" /><path android:fillColor="#E0F2FE" android:pathData="M48,48 L52.4,53.5 L48,59 L43.6,53.5 Z" /><path android:fillColor="#BAE6FD" android:pathData="M20,25 L21.2,28.1 L24.3,29.3 L21.2,30.5 L20,33.6 L18.8,30.5 L15.7,29.3 L18.8,28.1 Z" /><path android:fillColor="#BAE6FD" android:pathData="M76,27 L77,29.6 L79.6,30.6 L77,31.6 L76,34.2 L75,31.6 L72.4,30.6 L75,29.6 Z" />
+
+    <!-- Lower cornice & pedestal base -->
+    <path android:fillColor="#B7DDF9" android:pathData="M26,70.5 H70 C71.6,70.5 72.2,72.8 70.5,74.2 H25.5 C23.8,72.8 24.4,70.5 26,70.5 Z" />
+    <path android:fillColor="#154162" android:strokeColor="#B7DDF9" android:strokeWidth="1.1" android:pathData="M36,74.2 L60,74.2 L63.5,80.5 L32.5,80.5 Z" />
+    <path android:fillColor="#B7DDF9" android:pathData="M27,80.5 H69 C70.5,80.5 71,82.6 69.4,84 H26.6 C25,82.6 25.5,80.5 27,80.5 Z" />
 </vector>

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="160dp"
+    android:viewportWidth="320"
+    android:viewportHeight="160">
+    <!-- Subtle top glass sheen -->
+    <path
+        android:fillColor="#0EFFFFFF"
+        android:pathData="M0,0 L320,0 L320,44 Q160,72 0,44 Z" />
+    <!-- Subtle Islamic 8-point rosette watermark behind lantern -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#18EBD08A"
+        android:strokeWidth="1.2"
+        android:pathData="M258,15 A65,65 0 1,0 258,145 A65,65 0 1,0 258,15 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#16EBD08A"
+        android:strokeWidth="1.1"
+        android:pathData="M218.4,40.4 L297.6,40.4 L297.6,119.6 L218.4,119.6 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#16EBD08A"
+        android:strokeWidth="1.1"
+        android:pathData="M258,24 L314,80 L258,136 L202,80 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#10EBD08A"
+        android:strokeWidth="1"
+        android:pathData="M258,42 A38,38 0 1,0 258,118 A38,38 0 1,0 258,42 Z" />
+    <!-- Delicate corner arch line -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#12EBD08A"
+        android:strokeWidth="1"
+        android:pathData="M0,62 Q58,22 126,0" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#0CEBD08A"
+        android:strokeWidth="0.9"
+        android:pathData="M0,84 Q74,34 156,0" />
+</vector>

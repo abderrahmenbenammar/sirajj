@@ -42,6 +42,7 @@ public final class SirajWidgetStore {
         public final int iconRes;
         public final int pillRes;
         public final int pillTextColor;
+        public final int brandTextColor;
         public final int accentTextColor;
         public final int todayDotRes;
         public final String streakCountText;
@@ -60,6 +61,7 @@ public final class SirajWidgetStore {
             int iconRes,
             int pillRes,
             int pillTextColor,
+            int brandTextColor,
             int accentTextColor,
             int todayDotRes,
             String streakCountText,
@@ -77,6 +79,7 @@ public final class SirajWidgetStore {
             this.iconRes = iconRes;
             this.pillRes = pillRes;
             this.pillTextColor = pillTextColor;
+            this.brandTextColor = brandTextColor;
             this.accentTextColor = accentTextColor;
             this.todayDotRes = todayDotRes;
             this.streakCountText = streakCountText;
@@ -227,10 +230,10 @@ public final class SirajWidgetStore {
                     R.drawable.siraj_lantern_completed,
                     R.drawable.ic_widget_flame,
                     R.drawable.widget_pill_emerald,
-                    0xFF6EE7B7, 0xFFECFDF5,
+                    0xFF6EE7B7, 0xFFF3D58D, 0xFFECFDF5,
                     R.drawable.widget_day_done,
                     countText, unitText,
-                    "مُنجَز اليوم", "مُنجَز", "أحسنت! أُنير سراجك اليوم"
+                    "أُنير اليوم", "مُنجَز", "أحسنت! نُوِّر سراجك اليوم"
                 );
             case FROZEN:
                 return new Snapshot(
@@ -239,10 +242,10 @@ public final class SirajWidgetStore {
                     R.drawable.siraj_lantern_frozen,
                     R.drawable.ic_widget_shield,
                     R.drawable.widget_pill_blue,
-                    0xFF7DD3FC, 0xFFE0F2FE,
+                    0xFFBAE6FD, 0xFFBAE6FD, 0xFFE0F2FE,
                     R.drawable.widget_day_frozen,
                     countText, unitText,
-                    "محمي اليوم", "تجميد", "حُفظت سلسلتك اليوم"
+                    "محمي اليوم", "محمي", "حُفظت سلسلتك اليوم بتجميد"
                 );
             case WARNING:
                 return new Snapshot(
@@ -251,10 +254,10 @@ public final class SirajWidgetStore {
                     R.drawable.siraj_lantern_warning,
                     R.drawable.ic_widget_flame,
                     R.drawable.widget_pill_amber,
-                    0xFFFCD34D, 0xFFFEF3C7,
+                    0xFFFDE68A, 0xFFF3D58D, 0xFFFEF3C7,
                     R.drawable.widget_day_pending,
                     countText, unitText,
-                    "تبقّى القليل", "تنبيه", "لا ينطفئ سراجك اليوم"
+                    "تبقّى القليل", "تذكير", "لا تدع سراجك ينطفئ اليوم"
                 );
             case URGENT:
                 return new Snapshot(
@@ -263,10 +266,10 @@ public final class SirajWidgetStore {
                     R.drawable.siraj_lantern_urgent,
                     R.drawable.ic_widget_flame,
                     R.drawable.widget_pill_red,
-                    0xFFFCA5A5, 0xFFFEE2E2,
+                    0xFFFECDD3, 0xFFFCA5A5, 0xFFFFE4E6,
                     R.drawable.widget_day_urgent,
                     countText, unitText,
-                    "أدرِك يومك", "عاجل", "بقي وقت قصير قبل منتصف الليل!"
+                    "أدرِك يومك", "عاجل", "اقترب منتصف الليل — أدرِك وِردك"
                 );
             case INACTIVE:
                 return new Snapshot(
@@ -274,11 +277,11 @@ public final class SirajWidgetStore {
                     R.drawable.widget_bg_inactive,
                     R.drawable.siraj_lantern_inactive,
                     R.drawable.ic_widget_spark,
-                    R.drawable.widget_pill_slate,
-                    0xFFCBD5E1, 0xFFE2E8F0,
+                    R.drawable.widget_pill_teal,
+                    0xFFF5E1A8, 0xFFEBD08A, 0xFFE6ECE8,
                     R.drawable.widget_day_pending,
                     countText, unitText,
-                    "ابدأ اليوم", "جديد", "أوقد سلسلة جديدة اليوم"
+                    "ابدأ اليوم", "بداية مباركة", "أنِر سراجك بدرس اليوم"
                 );
             case SIGNED_OUT:
                 return new Snapshot(
@@ -287,7 +290,7 @@ public final class SirajWidgetStore {
                     R.drawable.siraj_lantern_inactive,
                     R.drawable.ic_widget_spark,
                     R.drawable.widget_pill_slate,
-                    0xFFCBD5E1, 0xFFE2E8F0,
+                    0xFFEBD08A, 0xFFEBD08A, 0xFFE3EAE6,
                     R.drawable.widget_day_missed,
                     countText, unitText,
                     "افتح سراج", "دخول", "سجّل الدخول لمتابعة وِردك"
@@ -300,10 +303,10 @@ public final class SirajWidgetStore {
                     R.drawable.siraj_lantern_calm,
                     R.drawable.ic_widget_flame,
                     R.drawable.widget_pill_teal,
-                    0xFF99F6E4, 0xFFE2E8F0,
+                    0xFFF5E1A8, 0xFFEBD08A, 0xFFE8F1EC,
                     R.drawable.widget_day_pending,
                     countText, unitText,
-                    "وِرد اليوم", "جاهز", "جاهز لوِرد اليوم؟"
+                    "وِرد اليوم", "جاهز", "جاهز لإتمام وِرد اليوم؟"
                 );
         }
     }
