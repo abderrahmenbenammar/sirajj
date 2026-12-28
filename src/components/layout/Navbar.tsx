@@ -33,6 +33,7 @@ export default function Navbar() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   const mobileToggleRef = useRef<HTMLButtonElement>(null);
@@ -147,6 +148,8 @@ export default function Navbar() {
     .map((item) => ({ type: t("مكتبة", "Library"), title: t(item.titleAr, item.titleEn), href: `/library/${item.id}` })) : [];
 
   const searchResults = [...courseResults, ...libraryResults].filter(r => r.title.toLowerCase().includes(searchQuery.toLowerCase()));
+  const avatarSrc = user?.image?.trim() ?? "";
+  const showAvatar = Boolean(avatarSrc) && failedAvatarUrl !== avatarSrc;
 
   return (
     <>
@@ -250,8 +253,18 @@ export default function Navbar() {
                       onClick={() => setUserMenuOpen((prev) => !prev)}
                       className="flex items-center gap-[6px] px-[6px] py-[4px] rounded-[8px] hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                     >
-                      <div className="w-[32px] h-[32px] rounded-full bg-emerald-100 dark:bg-emerald-900 flex items-center justify-center shrink-0">
-                        <User size={15} className="text-emerald-700 dark:text-emerald-400" />
+                      <div className="w-[32px] h-[32px] rounded-full bg-emerald-100 dark:bg-emerald-900 flex items-center justify-center shrink-0 overflow-hidden ring-1 ring-emerald-500/20">
+                        {showAvatar ? (
+                          <img
+                            src={avatarSrc}
+                            alt={user?.name || t("صورة الحساب", "Account avatar")}
+                            referrerPolicy="no-referrer"
+                            onError={() => setFailedAvatarUrl(avatarSrc)}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <User size={15} className="text-emerald-700 dark:text-emerald-400" />
+                        )}
                       </div>
                       <span className="hidden sm:block xl:hidden 2xl:block max-w-[140px] truncate text-[14px] font-medium leading-normal whitespace-nowrap text-gray-700 dark:text-gray-300">
                         {user?.name?.split(" ").slice(0, 2).join(" ")}

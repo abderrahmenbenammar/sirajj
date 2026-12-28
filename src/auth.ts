@@ -57,6 +57,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           id: user.id,
           name: user.fullName,
           email: user.email,
+          image: user.avatarUrl ?? null,
           role: user.role,
           rememberMe,
         };
@@ -111,6 +112,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         }
         user.id = existing.id;
         user.name = existing.fullName;
+        user.image = existing.avatarUrl ?? googleAvatar;
         user.role = existing.role;
         user.rememberMe = true;
         return true;
@@ -138,19 +140,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         });
         user.id = created.id;
         user.name = created.fullName;
+        user.image = googleAvatar;
         user.role = created.role;
         user.rememberMe = true;
         return true;
       } catch {
         const retry = await prisma.user.findUnique({
           where: { email },
-          select: { id: true, fullName: true, role: true, status: true },
+          select: { id: true, fullName: true, role: true, status: true, avatarUrl: true },
         });
         if (!retry || retry.status !== "ACTIVE") {
           return false;
         }
         user.id = retry.id;
         user.name = retry.fullName;
+        user.image = retry.avatarUrl ?? googleAvatar;
         user.role = retry.role;
         user.rememberMe = true;
         return true;
@@ -162,6 +166,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         role?: string;
         rememberMe?: boolean;
         sessionExpiresAt?: number;
+        picture?: string | null;
       };
 
       if (account?.provider === "google") {
@@ -169,7 +174,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!email) return null;
         const dbUser = await prisma.user.findUnique({
           where: { email },
-          select: { id: true, fullName: true, role: true, status: true },
+          select: { id: true, fullName: true, role: true, status: true, avatarUrl: true },
         });
         if (!dbUser || dbUser.status !== "ACTIVE") {
           return null;
@@ -179,6 +184,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         authToken.name = dbUser.fullName;
         authToken.email = email;
         authToken.role = dbUser.role;
+        authToken.picture =
+          dbUser.avatarUrl ??
+          (typeof user?.image === "string" && user.image.trim() ? user.image.trim() : null);
         authToken.rememberMe = true;
         authToken.sessionExpiresAt = nowSec + REMEMBER_ME_MAX_AGE_SECONDS;
         return authToken;
@@ -189,6 +197,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const nowSec = Math.floor(Date.now() / 1000);
         authToken.userId = user.id;
         authToken.role = user.role;
+        authToken.picture =
+          typeof user.image === "string" && user.image.trim() ? user.image.trim() : null;
         authToken.rememberMe = rememberMe;
         authToken.sessionExpiresAt =
           nowSec + (rememberMe ? REMEMBER_ME_MAX_AGE_SECONDS : SHORT_SESSION_MAX_AGE_SECONDS);
@@ -205,10 +215,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return authToken;
     },
     session({ session, token }) {
-      const userId = (token as typeof token & { userId?: string }).userId;
-      const role = (token as typeof token & { role?: string }).role;
-      if (session.user && userId) session.user.id = userId;
-      if (session.user && role) session.user.role = role;
+      const authToken = token as typeof token & {
+        userId?: string;
+        role?: string;
+        picture?: string | null;
+      };
+      if (session.user && authToken.userId) session.user.id = authToken.userId;
+      if (session.user && authToken.role) session.user.role = authToken.role;
+      if (session.user) {
+        if (typeof authToken.picture === "string" && authToken.picture.trim()) {
+          session.user.image = authToken.picture.trim();
+        } else if (authToken.picture === null) {
+          session.user.image = null;
+        }
+      }
       return session;
     },
   },
