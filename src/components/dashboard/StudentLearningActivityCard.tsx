@@ -4,6 +4,7 @@ import { Flame, Sparkles } from "lucide-react";
 import { useLang } from "@/lib/lang-context";
 import { latinDigitsLocale } from "@/lib/format";
 import type { DashboardLearningActivity } from "./types";
+import SirajWidgetInstallBanner from "@/components/dashboard/SirajWidgetInstallBanner";
 
 export default function StudentLearningActivityCard({
   activity,
@@ -88,6 +89,7 @@ export default function StudentLearningActivityCard({
           {t("أكمل درساً اليوم لتبدأ سجل نشاطك.", "Complete a lesson today to start your activity record.")}
         </p>
       )}
+      <SirajWidgetInstallBanner />
     </section>
   );
 }

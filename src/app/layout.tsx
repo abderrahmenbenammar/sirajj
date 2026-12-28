@@ -21,6 +21,7 @@ import PwaInstallPrompt from "@/components/pwa/PwaInstallPrompt";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import PushNativeBootstrap from "@/components/PushNativeBootstrap";
+import SirajWidgetBridge from "@/components/SirajWidgetBridge";
 import "./globals.css";
 import SirajIntroSplash from "@/components/layout/SirajIntroSplash";
 import SmartSearchModal from "@/components/SmartSearchModal";
@@ -120,6 +121,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Providers>
           <SirajIntroSplash />
           <PushNativeBootstrap />
+          <SirajWidgetBridge />
           <Navbar />
           <PwaInstallPrompt />
           <main className="flex-1 pt-[calc(4rem_+_env(safe-area-inset-top))] lg:pt-[calc(4.5rem_+_env(safe-area-inset-top))]">{children}</main>

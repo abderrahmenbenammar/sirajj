@@ -2,7 +2,11 @@ package com.example.app;
 
 import android.Manifest;
 import android.animation.Animator;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import com.example.app.widget.SirajWidgetPlugin;
+import com.example.app.widget.SirajWidgetRenderer;
+import com.example.app.widget.SirajWidgetStore;
 import android.content.pm.PackageManager;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -86,7 +90,9 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         SplashScreen splashScreen = SplashScreen.installSplashScreen(this);
         splashScreen.setOnExitAnimationListener(splashScreenView -> splashScreenView.remove());
+        registerPlugin(SirajWidgetPlugin.class);
         super.onCreate(savedInstanceState);
+        handleWidgetLaunchIntent(getIntent(), false);
 
         initStartupPermissionLauncher();
 
@@ -864,6 +870,38 @@ public class MainActivity extends BridgeActivity {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus && pendingStartupPermissions && !startupPermissionsAttempted) {
             mainHandler.postDelayed(this::tryLaunchStartupPermissions, 200L);
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleWidgetLaunchIntent(intent, true);
+    }
+
+    private void handleWidgetLaunchIntent(Intent intent, boolean dispatchToWeb) {
+        if (intent == null) {
+            return;
+        }
+        String target = intent.getStringExtra(SirajWidgetRenderer.EXTRA_TARGET_PATH);
+        if (target == null || !target.startsWith("/") || target.startsWith("//")) {
+            return;
+        }
+        intent.removeExtra(SirajWidgetRenderer.EXTRA_TARGET_PATH);
+        SirajWidgetStore.savePendingRoute(this, target);
+        if (dispatchToWeb) {
+            final WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+            if (wv != null) {
+                final String safePath = target.replace("\\", "\\\\").replace("'", "\\'");
+                final String js = "window.dispatchEvent(new CustomEvent('siraj:widget-navigate',{detail:{path:'"
+                    + safePath + "'}}));";
+                mainHandler.post(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        wv.evaluateJavascript(js, null);
+                    }
+                });
+            }
         }
     }
 

@@ -4,4 +4,8 @@
     <string name="title_activity_main">siraj</string>
     <string name="package_name">com.example.app</string>
     <string name="custom_url_scheme">com.example.app</string>
+    <string name="widget_small_label">سراج — مصغّر (2×2)</string>
+    <string name="widget_small_desc">يعرض سراجك المتغيّر وسلسلة أيامك وحالة وِرد اليوم.</string>
+    <string name="widget_medium_label">سراج — متوسط (4×2)</string>
+    <string name="widget_medium_desc">يعرض سراجك وسلسلة الأيام ورسالة اليوم ونشاط الأسبوع.</string>
 </resources>
