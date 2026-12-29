@@ -12,7 +12,7 @@ export const maxDuration = 60;
 
 const MAX_QUESTIONS = 50;
 const MAX_RAW_CHARS = 80_000;
-const DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
+const DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"];
 
 const requestSchema = z.object({
   url: z.string().trim().max(1000).optional(),

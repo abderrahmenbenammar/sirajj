@@ -31,7 +31,7 @@ export interface BatchTranslationResult {
   usedModel: string | null;
 }
 
-const DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
+const DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
 const ATTEMPT_TIMEOUT_MS = 22_000;
 const CHUNK_SIZE = 25;
 

@@ -16,18 +16,18 @@ export const runtime = "nodejs";
 // fit inside 26s of work, leaving margin below the 30s platform cap. Above
 // the cap Vercel kills the invocation with a non-JSON 504 that the frontend
 // can only show as the generic "تعذر الاتصال بخدمة التوليد الذكي".
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 // Overall work budget inside maxDuration (auth/DB/response margin: 4s).
-const DEADLINE_BUDGET_MS = 26_000;
+const DEADLINE_BUDGET_MS = 48_000;
 // Per-attempt safety windows. A model that stalls on Google's side (measured
 // 2026-11-14: gemini-3.8-flash hung 50s for THIS exact generation call) must
 // be cut off so the healthy model still gets its turn before the platform cap.
 // These cancel only a stalled connection — never an SDK retry delay, because
 // maxRetries is 0 (that combination is what caused the old "Delay was
 // aborted" bug: retry delays aborted by a route-level timeout).
-const GEN_ATTEMPT_TIMEOUT_MS = 18_000;
-const FALLBACK_ATTEMPT_TIMEOUT_MS = 8_000;
+const GEN_ATTEMPT_TIMEOUT_MS = 22_000;
+const FALLBACK_ATTEMPT_TIMEOUT_MS = 15_000;
 const REVIEW_TIMEOUT_MS = 8_000;
 
 const MAX_FULL_TEXT = 20_000;
@@ -270,6 +270,9 @@ async function reviewQuestions(
         schema: zodSchema(questionRevisionSchema),
         system: QUESTION_REVIEW_PROMPT,
         prompt: `راجع كل الأسئلة التالية من متن واحد. الأسئلة المعلّمة machineFlagged=true كشفتها بوابة آلية بأنها تنقل مفردات إجابتها أو اقتبسها؛ أعد صياغتها إجباريًا بلغة تلميحية لا تنقل أي مفردة من الإجابة. أما الأسئلة machineFlagged=false فلا تُخرج لها revision إلا إذا رأيت فيها تسريبًا أو سؤال «هل» إيحائيًا. أعِد كتابة السؤال فقط، مع الحفظ على نوعه وصلته بالمتن.\n\nالأسئلة:\n${JSON.stringify(reviewPayload)}`,
+        ...(modelName === "gemini-3.5-flash-lite" || modelName === "gemini-3.1-flash-lite"
+          ? { providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" as const } } } }
+          : {}),
         // Never retry, and never let the abort signal touch a retry delay
         // (maxRetries 0 above) — this window only cuts a stalled review call.
         maxRetries: 0,
@@ -366,7 +369,7 @@ export async function POST(request: Request) {
     // so the old config never reached the healthy model and always returned
     // the 502 below). Restore 3.8 first without a redeploy via
     // GENERATE_MATN_QUIZZES_MODEL_CHAIN=gemini-3.8-flash,gemini-3.5-flash-lite.
-    const DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
+    const DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"];
     const override = (process.env.GENERATE_MATN_QUIZZES_MODEL_CHAIN ?? "")
       .split(",")
       .map((name) => name.trim())
@@ -377,7 +380,7 @@ export async function POST(request: Request) {
     const deadline = Date.now() + DEADLINE_BUDGET_MS;
     let generated: z.infer<typeof generationSchema> | null = null;
     let generatedWithModel = modelChain[0];
-    let lastError: unknown = null;
+    const attemptErrors: string[] = [];
 
     for (const [index, modelName] of modelChain.entries()) {
       const remaining = deadline - Date.now();
@@ -386,12 +389,17 @@ export async function POST(request: Request) {
         remaining,
         index === 0 ? GEN_ATTEMPT_TIMEOUT_MS : FALLBACK_ATTEMPT_TIMEOUT_MS,
       );
+      const useLowThinking =
+        modelName === "gemini-3.5-flash-lite" || modelName === "gemini-3.1-flash-lite";
       try {
         const result = await generateObject({
           model: googleProvider(modelName),
           schema: zodSchema(generationSchema),
           system: SYSTEM_PROMPT,
           prompt: `عنوان المتن: ${matn.title}\nعدد الأسئلة المطلوب: ${questionCount}\nالأنواع المحددة فقط: ${selectedTypes.join(" / ")}\n\nضوابط المسار:\n- ${pathConstraints.join("\n- ")}\n\nنص المتن:\n${fullText}\n\nولّد ${questionCount} سؤالًا من هذا المتن باستخدام الأنواع المحددة فقط، ووزّعها بينها بالتساوي. يجب أن يظهر كل نوع محدد مرة واحدة على الأقل.`,
+          ...(useLowThinking
+            ? { providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" as const } } } }
+            : {}),
           // No SDK retries (same as grade-matn): a retry against a stalled
           // model multiplies its wait and blows past maxDuration, and the
           // abort signal must never be able to cancel a retry delay.
@@ -402,7 +410,7 @@ export async function POST(request: Request) {
         generatedWithModel = modelName;
         break;
       } catch (error) {
-        lastError = error;
+        attemptErrors.push(`${modelName}: ${getErrorMessage(error).slice(0, 140)}`);
         // Model produced text but wrapped/invalid JSON -> strip fences & parse.
         const salvaged = salvageGeneratedQuestions(error);
         if (salvaged) {
@@ -420,7 +428,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error: "تعذر الاتصال بخدمة التوليد الذكي، حاول مجددًا",
-          details: getErrorMessage(lastError),
+          details: (attemptErrors.join(" | ") || "No models attempted").slice(0, 450),
         },
         { status: 502 },
       );

@@ -172,7 +172,7 @@ export async function POST(request: Request) {
     // same grading call in ~1.3s. Once Google recovers 3.8-flash, restore
     // it to first place without a redeploy by setting
     // GRADE_MATN_MODEL_CHAIN=gemini-3.8-flash,gemini-3.5-flash-lite.
-    const DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
+    const DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
     const override = (process.env.GRADE_MATN_MODEL_CHAIN ?? "")
       .split(",")
       .map((name) => name.trim())

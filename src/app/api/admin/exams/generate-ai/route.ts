@@ -27,8 +27,8 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const DEADLINE_BUDGET_MS = 50_000;
-const GEN_ATTEMPT_TIMEOUT_MS = 30_000;
-const FALLBACK_ATTEMPT_TIMEOUT_MS = 15_000;
+const GEN_ATTEMPT_TIMEOUT_MS = 25_000;
+const FALLBACK_ATTEMPT_TIMEOUT_MS = 16_000;
 const REVIEW_TIMEOUT_MS = 8_000;
 
 const geminiRawQuestionSchema = z.object({
@@ -474,7 +474,7 @@ export async function POST(request: Request) {
     }
 
     const googleProvider = createGoogle({ apiKey });
-    const DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
+    const DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"];
     const override = (process.env.GENERATE_LESSON_EXAM_MODEL_CHAIN || process.env.GENERATE_MATN_QUIZZES_MODEL_CHAIN || "")
       .split(",")
       .map((name) => name.trim())
@@ -523,7 +523,7 @@ export async function POST(request: Request) {
 
     let generated: z.infer<typeof aiGenerationOutputSchema> | null = null;
     let modelUsed = modelChain[0];
-    let lastError: unknown = null;
+    const attemptErrors: string[] = [];
 
     for (const [index, modelName] of modelChain.entries()) {
       const remaining = deadline - Date.now();
@@ -532,12 +532,17 @@ export async function POST(request: Request) {
         remaining,
         index === 0 ? GEN_ATTEMPT_TIMEOUT_MS : FALLBACK_ATTEMPT_TIMEOUT_MS
       );
+      const useLowThinking =
+        modelName === "gemini-3.5-flash-lite" || modelName === "gemini-3.1-flash-lite";
       try {
         const result = await generateObject({
           model: googleProvider(modelName),
           schema: zodSchema(geminiGenerationSchema),
           system: systemPrompt,
           prompt: userPrompt,
+          ...(useLowThinking
+            ? { providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" as const } } } }
+            : {}),
           maxRetries: 0,
           abortSignal: AbortSignal.timeout(attemptCap),
         });
@@ -547,7 +552,7 @@ export async function POST(request: Request) {
         modelUsed = modelName;
         break;
       } catch (error) {
-        lastError = error;
+        attemptErrors.push(`${modelName}: ${getErrorMessage(error).slice(0, 140)}`);
         const salvaged = salvageGenerationOutput(error);
         if (salvaged) {
           generated = salvaged;
@@ -562,7 +567,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error: "تعذر الاتصال بخدمة التوليد الذكي، حاول مجددًا.",
-          details: getErrorMessage(lastError).slice(0, 350),
+          details: (attemptErrors.join(" | ") || "No models attempted").slice(0, 450),
         },
         { status: 502 }
       );
@@ -602,12 +607,17 @@ export async function POST(request: Request) {
             questionTextAr: q.questionTextAr,
             correctAnswer: q.options.find((o) => o.isCorrect)?.optionTextAr ?? "",
           }));
+          const revLowThinking =
+            modelUsed === "gemini-3.5-flash-lite" || modelUsed === "gemini-3.1-flash-lite";
           const revResult = await generateObject({
             model: googleProvider(modelUsed),
             schema: zodSchema(aiReviewOutputSchema),
             system:
               "أنت مراجع تربوي للأسئلة. أعد صياغة الأسئلة التالية بحيث تختبر المعلومة دون تسريب الإجابة الصحيحة أو تكرار ألفاظها المميزة، وأعد revision لكل index فقط.",
             prompt: JSON.stringify(payload),
+            ...(revLowThinking
+              ? { providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" as const } } } }
+              : {}),
             maxRetries: 0,
             abortSignal: AbortSignal.timeout(remaining),
           });
