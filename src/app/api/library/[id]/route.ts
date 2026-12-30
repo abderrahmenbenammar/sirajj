@@ -11,6 +11,11 @@ export async function GET(_request: Request, { params }: Context) {
 
   const item = await prisma.libraryItem.findUnique({
     where: { id },
+    include: {
+      volumes: {
+        orderBy: { volumeNumber: "asc" },
+      },
+    },
   });
   if (!item) return NextResponse.json({ error: "العنصر غير موجود" }, { status: 404 });
 
@@ -23,9 +28,19 @@ export async function GET(_request: Request, { params }: Context) {
     descriptionAr: item.descriptionAr,
     descriptionEn: item.descriptionEn,
     contentUrl: item.contentUrl,
-
     coverImageUrl: item.coverImageUrl,
     publishedAt: item.publishedAt,
     createdAt: item.createdAt,
+    volumeCount: item.volumes.length,
+    volumes: item.volumes.map((v) => ({
+      id: v.id,
+      volumeNumber: v.volumeNumber,
+      titleAr: v.titleAr,
+      titleEn: v.titleEn,
+      fileUrl: v.fileUrl,
+      originalFilename: v.originalFilename,
+      sizeBytes: v.sizeBytes,
+      pages: v.pages,
+    })),
   });
 }

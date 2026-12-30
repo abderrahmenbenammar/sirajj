@@ -170,6 +170,7 @@ model LibraryItem {
   updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   courseReferences CourseLibraryReference[]
+  volumes          LibraryVolume[]
 
   @@index([type], map: "idx_library_items_type")
   @@index([publishedAt(sort: Desc)], map: "idx_library_items_published")
@@ -769,4 +770,24 @@ model UserStudyStreak {
   updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("user_study_streaks")
+}
+
+model LibraryVolume {
+  id               String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  libraryItemId    String      @map("library_item_id") @db.Uuid
+  libraryItem      LibraryItem @relation(fields: [libraryItemId], references: [id], onDelete: Cascade)
+  volumeNumber     Int         @map("volume_number")
+  titleAr          String      @map("title_ar")
+  titleEn          String      @map("title_en")
+  fileUrl          String      @map("file_url")
+  storageKey       String?     @map("storage_key")
+  originalFilename String?     @map("original_filename")
+  sizeBytes        Int?        @map("size_bytes")
+  pages            Int?
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([libraryItemId, volumeNumber], map: "library_volumes_item_volume_key")
+  @@index([libraryItemId], map: "idx_library_volumes_item_id")
+  @@map("library_volumes")
 }

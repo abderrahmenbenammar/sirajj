@@ -9,6 +9,8 @@ import SirajLoading from "@/components/ui/SirajLoading";
 
 type Tab = "books" | "articles" | "research" | "lectures";
 
+const PAGE_SIZE = 100;
+
 const TAB_META: { key: Tab; type: string; label: string; labelEn: string; icon: React.ReactNode }[] = [
   { key: "books", type: "book", label: "الكتب", labelEn: "Books", icon: <BookOpen size={16} /> },
   { key: "articles", type: "article", label: "المقالات", labelEn: "Articles", icon: <FileText size={16} /> },
@@ -22,10 +24,11 @@ export default function LibraryPage() {
   const [search, setSearch] = useState("");
 
   const [items, setItems] = useState<ApiLibraryItem[]>([]);
+  const [total, setTotal] = useState(0);
   const [counts, setCounts] = useState<Record<Tab, number>>({ books: 0, articles: 0, research: 0, lectures: 0 });
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
-
 
   useEffect(() => {
     let cancelled = false;
@@ -34,12 +37,13 @@ export default function LibraryPage() {
       setError("");
       const active = TAB_META.find((entry) => entry.key === tab);
       Promise.all([
-        fetchLibrary({ type: active?.type, q: search || undefined, take: 50 }),
+        fetchLibrary({ type: active?.type, q: search || undefined, take: PAGE_SIZE, skip: 0 }),
         ...TAB_META.map((entry) => fetchLibrary({ type: entry.type, take: 1 })),
       ])
         .then(([result, ...totals]) => {
           if (cancelled) return;
           setItems(result.items);
+          setTotal(result.total);
           setCounts({
             books: totals[0]?.total ?? 0,
             articles: totals[1]?.total ?? 0,
@@ -60,6 +64,33 @@ export default function LibraryPage() {
     };
   }, [tab, search, t]);
 
+  async function handleLoadMore() {
+    if (loadingMore || items.length >= total) return;
+    const active = TAB_META.find((entry) => entry.key === tab);
+    setLoadingMore(true);
+    try {
+      const next = await fetchLibrary({
+        type: active?.type,
+        q: search || undefined,
+        take: PAGE_SIZE,
+        skip: items.length,
+      });
+      setTotal(next.total);
+      setItems((prev) => {
+        const seen = new Set(prev.map((x) => x.id));
+        const merged = [...prev];
+        for (const row of next.items) {
+          if (!seen.has(row.id)) merged.push(row);
+        }
+        return merged;
+      });
+    } catch {
+      setError(t("تعذر تحميل المزيد من العناصر", "Could not load more items"));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
   return (
     <div className="py-12 sm:py-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -71,7 +102,7 @@ export default function LibraryPage() {
           <p className="text-gray-600 dark:text-gray-400 text-lg">
             {t(
               "اكتشف كتب العلماء والمقالات والأبحاث والمحاضرات في العلوم الشرعية",
-              "Discover scholars' books, articles, research papers, and lectures in Islamic sciences"
+              "Discover scholars' books, articles, research papers, and lectures in Islamic sciences",
             )}
           </p>
         </div>
@@ -109,7 +140,6 @@ export default function LibraryPage() {
               className="w-full ps-10 pe-4 py-2.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl text-base text-gray-900 dark:text-white placeholder-gray-400 outline-none focus:border-emerald-500 transition-colors"
             />
           </div>
-
         </div>
 
         {/* Grid */}
@@ -118,11 +148,26 @@ export default function LibraryPage() {
         ) : error ? (
           <p className="text-center text-red-600 dark:text-red-400 py-20">{error}</p>
         ) : items.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {items.map((item) => (
-              <LibraryCard key={item.id} item={item} />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {items.map((item) => (
+                <LibraryCard key={item.id} item={item} />
+              ))}
+            </div>
+            {items.length < total && (
+              <div className="mt-10 text-center">
+                <button
+                  onClick={handleLoadMore}
+                  disabled={loadingMore}
+                  className="px-6 py-3 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-gray-900 dark:text-white font-medium hover:border-emerald-500 transition-colors disabled:opacity-60"
+                >
+                  {loadingMore
+                    ? t("جارٍ التحميل...", "Loading...")
+                    : t(`عرض المزيد (${items.length} من ${total})`, `Load more (${items.length} of ${total})`)}
+                </button>
+              </div>
+            )}
+          </>
         ) : (
           <div className="text-center py-20">
             <p className="text-gray-500 dark:text-gray-400 text-lg">
