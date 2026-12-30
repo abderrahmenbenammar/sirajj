@@ -66,14 +66,6 @@ export default function LibraryCard({ item }: { item: ApiLibraryItem }) {
               </span>
             </div>
           )}
-          <div className="absolute top-3 end-3">
-            <span className="text-base font-medium px-2.5 py-1 rounded-lg bg-white/85 dark:bg-gray-900/85 backdrop-blur-sm">
-              {t(
-                type === "book" ? "كتاب" : type === "article" ? "مقال" : type === "research" ? "بحث" : "محاضرة",
-                type === "book" ? "Book" : type === "article" ? "Article" : type === "research" ? "Research" : "Lecture",
-              )}
-            </span>
-          </div>
         </div>
         <div className="p-5 flex-1 flex flex-col">
           <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-1.5 line-clamp-2 group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">

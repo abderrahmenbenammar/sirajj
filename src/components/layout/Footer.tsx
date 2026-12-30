@@ -73,10 +73,7 @@ export default function Footer() {
             <h4 className="text-sm font-semibold text-white mb-4 uppercase tracking-wider">{t("المكتبة", "Library")}</h4>
             <ul className="space-y-2.5">
               {[
-                { href: "/library?type=books", label: t("الكتب", "Books") },
-                { href: "/library?type=articles", label: t("المقالات", "Articles") },
-                { href: "/library?type=research", label: t("الأبحاث", "Research") },
-                { href: "/library?type=lectures", label: t("المحاضرات", "Lectures") },
+                { href: "/library", label: t("الكتب", "Books") },
               ].map((link) => (
                 <li key={link.href}>
                   <Link href={link.href} className="text-sm text-gray-400 hover:text-emerald-400 transition-colors">

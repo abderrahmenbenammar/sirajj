@@ -4,28 +4,17 @@ import { useLang } from "@/lib/lang-context";
 import LibraryCard from "@/components/library/LibraryCard";
 import { fetchLibrary, type ApiLibraryItem } from "@/lib/library-api";
 import { useEffect, useState } from "react";
-import { BookOpen, FileText, Search, Mic } from "lucide-react";
+import { Search } from "lucide-react";
 import SirajLoading from "@/components/ui/SirajLoading";
-
-type Tab = "books" | "articles" | "research" | "lectures";
 
 const PAGE_SIZE = 100;
 
-const TAB_META: { key: Tab; type: string; label: string; labelEn: string; icon: React.ReactNode }[] = [
-  { key: "books", type: "book", label: "الكتب", labelEn: "Books", icon: <BookOpen size={16} /> },
-  { key: "articles", type: "article", label: "المقالات", labelEn: "Articles", icon: <FileText size={16} /> },
-  { key: "research", type: "research", label: "الأبحاث", labelEn: "Research", icon: <Search size={16} /> },
-  { key: "lectures", type: "lecture", label: "المحاضرات", labelEn: "Lectures", icon: <Mic size={16} /> },
-];
-
 export default function LibraryPage() {
   const { t } = useLang();
-  const [tab, setTab] = useState<Tab>("books");
   const [search, setSearch] = useState("");
 
   const [items, setItems] = useState<ApiLibraryItem[]>([]);
   const [total, setTotal] = useState(0);
-  const [counts, setCounts] = useState<Record<Tab, number>>({ books: 0, articles: 0, research: 0, lectures: 0 });
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
@@ -35,21 +24,11 @@ export default function LibraryPage() {
     const timer = setTimeout(() => {
       setLoading(true);
       setError("");
-      const active = TAB_META.find((entry) => entry.key === tab);
-      Promise.all([
-        fetchLibrary({ type: active?.type, q: search || undefined, take: PAGE_SIZE, skip: 0 }),
-        ...TAB_META.map((entry) => fetchLibrary({ type: entry.type, take: 1 })),
-      ])
-        .then(([result, ...totals]) => {
+      fetchLibrary({ type: "book", q: search || undefined, take: PAGE_SIZE, skip: 0 })
+        .then((result) => {
           if (cancelled) return;
           setItems(result.items);
           setTotal(result.total);
-          setCounts({
-            books: totals[0]?.total ?? 0,
-            articles: totals[1]?.total ?? 0,
-            research: totals[2]?.total ?? 0,
-            lectures: totals[3]?.total ?? 0,
-          });
         })
         .catch(() => {
           if (!cancelled) setError(t("تعذر تحميل المكتبة", "Could not load the library"));
@@ -62,15 +41,14 @@ export default function LibraryPage() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [tab, search, t]);
+  }, [search, t]);
 
   async function handleLoadMore() {
     if (loadingMore || items.length >= total) return;
-    const active = TAB_META.find((entry) => entry.key === tab);
     setLoadingMore(true);
     try {
       const next = await fetchLibrary({
-        type: active?.type,
+        type: "book",
         q: search || undefined,
         take: PAGE_SIZE,
         skip: items.length,
@@ -101,31 +79,10 @@ export default function LibraryPage() {
           </h1>
           <p className="text-gray-600 dark:text-gray-400 text-lg">
             {t(
-              "اكتشف كتب العلماء والمقالات والأبحاث والمحاضرات في العلوم الشرعية",
-              "Discover scholars' books, articles, research papers, and lectures in Islamic sciences",
+              "اكتشف كتب العلماء ومؤلفاتهم في العلوم الشرعية",
+              "Discover scholars' books and works in Islamic sciences",
             )}
           </p>
-        </div>
-
-        {/* Tabs */}
-        <div className="flex flex-wrap gap-2 mb-6">
-          {TAB_META.map((t_item) => (
-            <button
-              key={t_item.key}
-              onClick={() => { setTab(t_item.key); setSearch(""); }}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-base font-medium transition-all duration-200 ${
-                tab === t_item.key
-                  ? "bg-emerald-700 text-white shadow-lg shadow-emerald-500/20"
-                  : "bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-800 hover:border-emerald-300 dark:hover:border-emerald-700"
-              }`}
-            >
-              {t_item.icon}
-              {t(t_item.label, t_item.labelEn)}
-              <span className={`text-base px-1.5 py-0.5 rounded ${tab === t_item.key ? "bg-emerald-600" : "bg-gray-100 dark:bg-gray-800"}`}>
-                {counts[t_item.key]}
-              </span>
-            </button>
-          ))}
         </div>
 
         {/* Search */}

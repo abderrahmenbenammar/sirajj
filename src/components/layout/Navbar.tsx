@@ -421,7 +421,7 @@ export default function Navbar() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t("ابحث عن دورات، كتب، مقالات...", "Search courses, books, articles...")}
+                  placeholder={t("ابحث عن دورات، كتب...", "Search courses, books...")}
                   className="flex-1 bg-transparent text-gray-900 dark:text-white placeholder-gray-400 outline-none text-base"
                 />
                 <SirajTooltip label={t("إغلاق البحث", "Close search")} side="bottom">
