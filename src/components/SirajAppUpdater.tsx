@@ -72,6 +72,29 @@ function resolveApkUrl(rawUrl: string): string {
   }
 }
 
+function resolveExternalApkUrl(rawUrl: string): string {
+  const direct = resolveApkUrl(rawUrl);
+  try {
+    const u = new URL(direct);
+    // Legacy v1.7 WebView keeps www.syraj.me inside the WebView (no DownloadListener).
+    // Switching to the bare apex host makes Capacitor's BridgeWebViewClient open Chrome,
+    // which follows the 308 redirect to www.syraj.me and downloads the APK normally.
+    if (u.hostname === window.location.hostname) {
+      if (u.hostname === "www.syraj.me") {
+        u.hostname = "syraj.me";
+      } else if (u.hostname === "syraj.me") {
+        u.hostname = "www.syraj.me";
+      } else if (u.hostname.endsWith(".vercel.app")) {
+        u.protocol = "https:";
+        u.hostname = "syraj.me";
+      }
+    }
+    return u.toString();
+  } catch {
+    return direct;
+  }
+}
+
 function isDismissedRecently(versionCode: number): boolean {
   try {
     const raw = window.localStorage.getItem(`${DISMISS_KEY_PREFIX}${versionCode}`);
@@ -329,7 +352,7 @@ export default function SirajAppUpdater() {
       setCopied(false);
       setPhase("external_handoff");
       try {
-        window.open(apkUrl, "_blank", "noopener,noreferrer");
+        window.open(resolveExternalApkUrl(release.apkUrl), "_blank", "noopener,noreferrer");
       } catch {}
       return;
     }
@@ -432,6 +455,7 @@ export default function SirajAppUpdater() {
         : release.changelogAr ?? [];
 
   const apkUrl = resolveApkUrl(release.apkUrl);
+  const externalApkUrl = resolveExternalApkUrl(release.apkUrl);
   const effectiveTotal = totalBytes || Number(release.sizeBytes || 0);
   const sizeLabel = formatBytes(effectiveTotal);
   const downloadedLabel = formatBytes(downloadedBytes);
@@ -535,18 +559,29 @@ export default function SirajAppUpdater() {
               )}
 
               <div className="flex flex-col gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => void handleStartUpdate()}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-700/25 transition-colors hover:bg-emerald-800 active:scale-[0.99]"
-                >
-                  <Download size={17} />
-                  <span>
-                    {nativeSupported
-                      ? t("تحديث الآن داخل التطبيق", "Update now inside the app")
-                      : t("فتح التحميل في المتصفح", "Open download in browser")}
-                  </span>
-                </button>
+                {nativeSupported ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleStartUpdate()}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-700/25 transition-colors hover:bg-emerald-800 active:scale-[0.99]"
+                  >
+                    <Download size={17} />
+                    <span>{t("تحديث الآن داخل التطبيق", "Update now inside the app")}</span>
+                  </button>
+                ) : (
+                  <a
+                    href={externalApkUrl}
+                    rel="noopener noreferrer"
+                    onClick={() => {
+                      setCopied(false);
+                      window.setTimeout(() => setPhase("external_handoff"), 250);
+                    }}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-700/25 transition-colors hover:bg-emerald-800 active:scale-[0.99]"
+                  >
+                    <ExternalLink size={17} />
+                    <span>{t("فتح التحميل في المتصفح", "Open download in browser")}</span>
+                  </a>
+                )}
                 {!isForced && (
                   <button
                     type="button"
@@ -646,8 +681,7 @@ export default function SirajAppUpdater() {
                 )}
               </div>
               <a
-                href={apkUrl}
-                target="_blank"
+                href={externalApkUrl}
                 rel="noopener noreferrer"
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-emerald-800"
               >
