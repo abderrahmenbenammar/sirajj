@@ -1,18 +1,18 @@
 {
-    "versionCode":  9,
-    "versionName":  "1.8",
-    "apkUrl":  "/downloads/siraj.apk?v=9",
-    "sha256":  "53a075e02e72a0cd6cf24331de7e25e72649d54a7e729076228ef629f62f201d",
+    "versionCode":  10,
+    "versionName":  "1.9",
+    "apkUrl":  "/downloads/siraj.apk?v=10",
+    "sha256":  "7abc318394190ea3a11cf7a964fc6dd42e71b52f2dfe3f245746aa17d5d1bcd4",
     "sizeBytes":  4950440,
     "forceUpdate":  false,
     "minSupportedVersionCode":  1,
     "changelogAr":  [
-                        "إضافة التحديث المباشر داخل التطبيق دون الخروج إلى المتصفح",
-                        "تحسين سرعة واستقرار تحميل التحديثات"
+                        "تحسين شريط التقدم لعرض النسبة والسرعة والوقت المتبقي لحظيًا",
+                        "إضافة مرحلة التحقق من سلامة الملف وإصلاح تحويل النسخ القديمة"
                     ],
     "changelogEn":  [
-                        "Added native in-app updates without leaving to the browser",
-                        "Improved update download reliability and verification"
+                        "Enhanced progress bar with live percentage, speed, and ETA",
+                        "Added package integrity verification stage and legacy handoff fix"
                     ],
-    "publishedAt":  "2026-12-31T21:15:02Z"
+    "publishedAt":  "2026-12-31T21:25:10Z"
 }

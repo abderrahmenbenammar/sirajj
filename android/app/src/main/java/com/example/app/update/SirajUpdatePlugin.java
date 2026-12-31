@@ -236,6 +236,7 @@ public class SirajUpdatePlugin extends Plugin {
         final int expectedVersionCode = call.getInt("versionCode", 0);
         final String expectedVersionName = call.getString("versionName", "");
         final String expectedSha256 = call.getString("sha256", "").trim().toLowerCase(Locale.US);
+        final long expectedSizeBytes = call.getData().optLong("sizeBytes", 0L);
 
         if (rawUrl == null || !rawUrl.startsWith("https://")) {
             call.reject("Update URL must use HTTPS", "INVALID_URL");
@@ -260,7 +261,6 @@ public class SirajUpdatePlugin extends Plugin {
                 long localCode = getLocalVersionCode(ctx);
                 String localName = getLocalVersionName(ctx);
 
-                // Reuse already downloaded & validated APK for this exact version if present
                 if (expectedVersionCode > localCode && apkFile.exists() && apkFile.length() >= MIN_APK_BYTES) {
                     boolean reused = false;
                     try {
@@ -274,12 +274,7 @@ public class SirajUpdatePlugin extends Plugin {
                     } catch (Exception ignored) {
                     }
                     if (reused) {
-                        JSObject doneProgress = new JSObject();
-                        doneProgress.put("percent", 100);
-                        doneProgress.put("downloadedBytes", apkFile.length());
-                        doneProgress.put("totalBytes", apkFile.length());
-                        safeNotify("downloadProgress", doneProgress);
-
+                        emitProgress(100, apkFile.length(), apkFile.length(), "verifying");
                         if (!canInstallPackages(ctx)) {
                             JSObject res = new JSObject();
                             res.put("status", "needs_permission");
@@ -315,6 +310,7 @@ public class SirajUpdatePlugin extends Plugin {
                     conn.setConnectTimeout(15000);
                     conn.setReadTimeout(30000);
                     conn.setUseCaches(false);
+                    conn.setRequestProperty("Accept-Encoding", "identity");
                     conn.setRequestProperty("User-Agent", "SirajAndroidUpdater/" + localName);
                     conn.setRequestProperty("Accept", "application/vnd.android.package-archive,application/octet-stream,*/*");
                     statusCode = conn.getResponseCode();
@@ -340,10 +336,13 @@ public class SirajUpdatePlugin extends Plugin {
                     throw new IllegalStateException("HTTP error " + statusCode);
                 }
 
-                long totalBytes = conn.getContentLengthLong();
+                long headerBytes = conn.getContentLengthLong();
+                long totalBytes = headerBytes > 0 ? headerBytes : (expectedSizeBytes > 0 ? expectedSizeBytes : 0L);
+                emitProgress(0, 0L, totalBytes, "downloading");
+
                 long downloaded = 0L;
-                int lastPercent = -1;
-                long lastEmitMs = 0L;
+                int lastPercent = 0;
+                long lastEmitMs = System.currentTimeMillis();
                 byte[] buffer = new byte[32768];
                 MessageDigest digest = expectedSha256.isEmpty() ? null : MessageDigest.getInstance("SHA-256");
 
@@ -368,18 +367,16 @@ public class SirajUpdatePlugin extends Plugin {
 
                         long now = System.currentTimeMillis();
                         int percent = totalBytes > 0 ? (int) Math.min(99L, (downloaded * 100L) / totalBytes) : -1;
-                        if (percent != lastPercent || (now - lastEmitMs) >= 180L) {
+                        if (percent != lastPercent || (now - lastEmitMs) >= 120L) {
                             lastPercent = percent;
                             lastEmitMs = now;
-                            JSObject prog = new JSObject();
-                            prog.put("percent", percent);
-                            prog.put("downloadedBytes", downloaded);
-                            prog.put("totalBytes", totalBytes > 0 ? totalBytes : 0L);
-                            safeNotify("downloadProgress", prog);
+                            emitProgress(percent, downloaded, totalBytes, "downloading");
                         }
                     }
                     out.flush();
                 }
+
+                emitProgress(100, downloaded, Math.max(totalBytes, downloaded), "verifying");
 
                 if (partFile.length() < MIN_APK_BYTES || !hasZipMagic(partFile)) {
                     //noinspection ResultOfMethodCallIgnored
@@ -426,11 +423,7 @@ public class SirajUpdatePlugin extends Plugin {
                     .putString(KEY_APK_VERSION_NAME, savedName)
                     .apply();
 
-                JSObject doneProg = new JSObject();
-                doneProg.put("percent", 100);
-                doneProg.put("downloadedBytes", apkFile.length());
-                doneProg.put("totalBytes", apkFile.length());
-                safeNotify("downloadProgress", doneProg);
+                emitProgress(100, apkFile.length(), apkFile.length(), "verifying");
 
                 if (!canInstallPackages(ctx)) {
                     JSObject res = new JSObject();
@@ -460,6 +453,15 @@ public class SirajUpdatePlugin extends Plugin {
                 isDownloading.set(false);
             }
         });
+    }
+
+    private void emitProgress(int percent, long downloadedBytes, long totalBytes, String stage) {
+        JSObject prog = new JSObject();
+        prog.put("percent", percent);
+        prog.put("downloadedBytes", downloadedBytes);
+        prog.put("totalBytes", totalBytes);
+        prog.put("stage", stage);
+        safeNotify("downloadProgress", prog);
     }
 
     private void launchInstaller(Context ctx, File apkFile) {

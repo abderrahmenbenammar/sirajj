@@ -28,6 +28,7 @@ export interface DownloadProgressEvent {
   percent: number;
   downloadedBytes: number;
   totalBytes: number;
+  stage?: "downloading" | "verifying";
 }
 
 export interface InstallPermissionResultEvent {
@@ -53,6 +54,7 @@ export interface SirajUpdatePluginContract {
     versionCode: number;
     versionName?: string;
     sha256?: string;
+    sizeBytes?: number;
   }): Promise<DownloadAndInstallResult>;
   addListener(
     eventName: "downloadProgress",
