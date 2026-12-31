@@ -1,0 +1,18 @@
+{
+    "versionCode":  9,
+    "versionName":  "1.8",
+    "apkUrl":  "/downloads/siraj.apk?v=9",
+    "sha256":  "53a075e02e72a0cd6cf24331de7e25e72649d54a7e729076228ef629f62f201d",
+    "sizeBytes":  4950440,
+    "forceUpdate":  false,
+    "minSupportedVersionCode":  1,
+    "changelogAr":  [
+                        "إضافة التحديث المباشر داخل التطبيق دون الخروج إلى المتصفح",
+                        "تحسين سرعة واستقرار تحميل التحديثات"
+                    ],
+    "changelogEn":  [
+                        "Added native in-app updates without leaving to the browser",
+                        "Improved update download reliability and verification"
+                    ],
+    "publishedAt":  "2026-12-31T21:15:02Z"
+}

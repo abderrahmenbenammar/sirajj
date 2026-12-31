@@ -5,6 +5,7 @@ import android.animation.Animator;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import com.example.app.widget.SirajWidgetPlugin;
+import com.example.app.update.SirajUpdatePlugin;
 import com.example.app.widget.SirajWidgetRenderer;
 import com.example.app.widget.SirajWidgetStore;
 import android.content.pm.PackageManager;
@@ -91,6 +92,7 @@ public class MainActivity extends BridgeActivity {
         SplashScreen splashScreen = SplashScreen.installSplashScreen(this);
         splashScreen.setOnExitAnimationListener(splashScreenView -> splashScreenView.remove());
         registerPlugin(SirajWidgetPlugin.class);
+        registerPlugin(SirajUpdatePlugin.class);
         super.onCreate(savedInstanceState);
         handleWidgetLaunchIntent(getIntent(), false);
 
