@@ -23,6 +23,33 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="https" />
+                <data android:host="www.syraj.me" />
+                <data android:host="syraj.me" />
+
+                <data android:path="/" />
+                <data android:pathPrefix="/about" />
+                <data android:pathPrefix="/admin" />
+                <data android:pathPrefix="/attendance" />
+                <data android:pathPrefix="/auth" />
+                <data android:pathPrefix="/certificates" />
+                <data android:pathPrefix="/contact" />
+                <data android:pathPrefix="/courses" />
+                <data android:pathPrefix="/dashboard" />
+                <data android:pathPrefix="/exams" />
+                <data android:pathPrefix="/faq" />
+                <data android:pathPrefix="/library" />
+                <data android:pathPrefix="/paths" />
+                <data android:pathPrefix="/privacy" />
+                <data android:pathPrefix="/terms" />
+                <data android:pathPrefix="/verify" />
+            </intent-filter>
+
         </activity>
 
         <provider

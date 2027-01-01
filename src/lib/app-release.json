@@ -1,18 +1,16 @@
 {
-    "versionCode":  10,
-    "versionName":  "1.9",
-    "apkUrl":  "/downloads/siraj.apk?v=10",
-    "sha256":  "7abc318394190ea3a11cf7a964fc6dd42e71b52f2dfe3f245746aa17d5d1bcd4",
-    "sizeBytes":  4950440,
+    "versionCode":  11,
+    "versionName":  "1.10",
+    "apkUrl":  "/downloads/siraj.apk?v=11",
+    "sha256":  "82d897679fa52d7df0e3ceb0354c7846913c0bd2b7142c4fa2bd2f778f43da6c",
+    "sizeBytes":  4951032,
     "forceUpdate":  false,
     "minSupportedVersionCode":  1,
     "changelogAr":  [
-                        "تحسين شريط التقدم لعرض النسبة والسرعة والوقت المتبقي لحظيًا",
-                        "إضافة مرحلة التحقق من سلامة الملف وإصلاح تحويل النسخ القديمة"
+                        "تفعيل فتح روابط منصة سراج مباشرة داخل التطبيق (بما فيها روابط تسجيل الحضور)"
                     ],
     "changelogEn":  [
-                        "Enhanced progress bar with live percentage, speed, and ETA",
-                        "Added package integrity verification stage and legacy handoff fix"
+                        "Added Android App Links to open syraj.me links directly inside the app"
                     ],
-    "publishedAt":  "2026-12-31T21:25:10Z"
+    "publishedAt":  "2027-01-01T21:06:11Z"
 }

@@ -4,6 +4,8 @@ import android.Manifest;
 import android.animation.Animator;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
+import java.util.Locale;
 import com.example.app.widget.SirajWidgetPlugin;
 import com.example.app.update.SirajUpdatePlugin;
 import com.example.app.widget.SirajWidgetRenderer;
@@ -95,6 +97,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SirajUpdatePlugin.class);
         super.onCreate(savedInstanceState);
         handleWidgetLaunchIntent(getIntent(), false);
+        handleDeepLinkIntent(getIntent(), false);
 
         initStartupPermissionLauncher();
 
@@ -880,6 +883,7 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         handleWidgetLaunchIntent(intent, true);
+        handleDeepLinkIntent(intent, true);
     }
 
     private void handleWidgetLaunchIntent(Intent intent, boolean dispatchToWeb) {
@@ -907,6 +911,74 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private void handleDeepLinkIntent(Intent intent, boolean isWarmStart) {
+        String targetUrl = extractAllowedAppLinkUrl(intent);
+        if (targetUrl == null) {
+            return;
+        }
+        // Prevent replaying the same deep link if the activity is recreated
+        intent.setData(null);
+
+        final WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+        if (wv == null) {
+            return;
+        }
+        mainHandler.post(() -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            if (!isWarmStart) {
+                wv.stopLoading();
+            }
+            wv.loadUrl(targetUrl);
+        });
+    }
+
+    private String extractAllowedAppLinkUrl(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) {
+            return null;
+        }
+        Uri uri = intent.getData();
+        if (uri == null) {
+            return null;
+        }
+        String scheme = uri.getScheme();
+        String host = uri.getHost();
+        if (scheme == null || host == null || !"https".equalsIgnoreCase(scheme)) {
+            return null;
+        }
+        String lowerHost = host.toLowerCase(Locale.ROOT);
+        if (!"www.syraj.me".equals(lowerHost) && !"syraj.me".equals(lowerHost)) {
+            return null;
+        }
+        String encodedPath = uri.getEncodedPath();
+        if (encodedPath == null || encodedPath.isEmpty()) {
+            encodedPath = "/";
+        }
+        if (!encodedPath.startsWith("/") || encodedPath.startsWith("//") || encodedPath.contains("\\")) {
+            return null;
+        }
+        String decodedPath = uri.getPath();
+        String checkPath = (decodedPath == null || decodedPath.isEmpty() ? "/" : decodedPath).toLowerCase(Locale.ROOT);
+        if (checkPath.equals("/downloads") || checkPath.startsWith("/downloads/")
+            || checkPath.equals("/api") || checkPath.startsWith("/api/")
+            || checkPath.equals("/.well-known") || checkPath.startsWith("/.well-known/")
+            || checkPath.equals("/offline") || checkPath.startsWith("/offline/")
+            || checkPath.equals("/install-ios") || checkPath.startsWith("/install-ios/")) {
+            return null;
+        }
+        StringBuilder normalized = new StringBuilder("https://www.syraj.me");
+        normalized.append(encodedPath);
+        String query = uri.getEncodedQuery();
+        if (query != null && !query.isEmpty()) {
+            normalized.append('?').append(query);
+        }
+        String fragment = uri.getEncodedFragment();
+        if (fragment != null && !fragment.isEmpty()) {
+            normalized.append('#').append(fragment);
+        }
+        return normalized.toString();
+    }
     @Override
     public void onDestroy() {
         mainHandler.removeCallbacksAndMessages(null);
