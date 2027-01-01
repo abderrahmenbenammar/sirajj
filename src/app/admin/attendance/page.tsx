@@ -8,7 +8,7 @@ import {
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import AttendanceExamStudio from "@/components/admin/AttendanceExamStudio";
 import Link from "next/link";
-import { ShieldCheck, Sparkles, QrCode, FileText, Save } from "lucide-react";
+import { ShieldCheck, Sparkles, QrCode, FileText, Save, Share2, Copy, Check, X } from "lucide-react";
 import QRCode from "qrcode";
 
 type CourseOption = {
@@ -120,6 +120,13 @@ const [transcriptText, setTranscriptText] = useState("");
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
 
   const [latestCode, setLatestCode] = useState<string | null>(null);
+  const [sessionCodes, setSessionCodes] = useState<Record<string, string>>({});
+  const [shareSessionId, setShareSessionId] = useState<string | null>(null);
+  const [shareSessionFallback, setShareSessionFallback] = useState<SessionItem | null>(null);
+  const [shareIncludeCode, setShareIncludeCode] = useState(true);
+  const [shareQrDataUrl, setShareQrDataUrl] = useState<string>("");
+  const [shareCopied, setShareCopied] = useState<string | null>(null);
+  const [shareRotating, setShareRotating] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
@@ -146,6 +153,37 @@ const [transcriptText, setTranscriptText] = useState("");
     if (typeof window === "undefined") return "https://www.syraj.me/attendance";
     return `${window.location.origin}/attendance`;
   }, []);
+
+  const shareSession = useMemo(() => {
+    if (!shareSessionId) return null;
+    return sessions.find((s) => s.id === shareSessionId) ?? shareSessionFallback;
+  }, [shareSessionId, sessions, shareSessionFallback]);
+
+  const shareSessionCode = shareSession ? (sessionCodes[shareSession.id] ?? null) : null;
+
+  const shareUrl = useMemo(() => {
+    if (!shareSession) return "";
+    const params = new URLSearchParams();
+    params.set("session", shareSession.id);
+    if (shareIncludeCode && shareSessionCode) {
+      params.set("code", shareSessionCode);
+    }
+    return `${portalUrl}?${params.toString()}`;
+  }, [shareSession, shareIncludeCode, shareSessionCode, portalUrl]);
+
+  const shareMessage = useMemo(() => {
+    if (!shareSession || !shareUrl) return "";
+    const lines = [
+      `رابط تسجيل حضور جلسة: *${shareSession.title}*`,
+      `الدورة: ${shareSession.course.titleAr}`,
+      "",
+      shareUrl,
+    ];
+    if (shareSessionCode) {
+      lines.push("", `رمز الحضور: ${shareSessionCode}`);
+    }
+    return lines.join("\n");
+  }, [shareSession, shareUrl, shareSessionCode]);
 
   async function loadOptions() {
     const [coursesRes, examsRes] = await Promise.all([
@@ -214,6 +252,24 @@ const [transcriptText, setTranscriptText] = useState("");
       .then((url) => setQrDataUrl(url))
       .catch(() => setQrDataUrl(""));
   }, [portalUrl]);
+
+  useEffect(() => {
+    if (!shareUrl) {
+      const id = window.setTimeout(() => setShareQrDataUrl(""), 0);
+      return () => window.clearTimeout(id);
+    }
+    let active = true;
+    QRCode.toDataURL(shareUrl, { width: 220, margin: 1 })
+      .then((url) => {
+        if (active) setShareQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setShareQrDataUrl("");
+      });
+    return () => {
+      active = false;
+    };
+  }, [shareUrl]);
 
   useEffect(() => {
     let active = true;
@@ -354,6 +410,11 @@ const [transcriptText, setTranscriptText] = useState("");
         return;
       }
       setLatestCode(data.code ?? null);
+      if (data.session?.id && data.code) {
+        const createdSessionId = data.session.id;
+        const createdCode = data.code;
+        setSessionCodes((prev) => ({ ...prev, [createdSessionId]: createdCode }));
+      }
       setTitle("");
       setMessage("تم إنشاء الجلسة وتوليد الرمز بنجاح.");
       await loadSessions();
@@ -378,8 +439,10 @@ const [transcriptText, setTranscriptText] = useState("");
       return;
     }
     if (action === "rotate" && data.code) {
-      setLatestCode(data.code);
-      setMessage(`تم تدوير الرمز للجلسة. الرمز الجديد: ${data.code}`);
+      const rotatedCode = data.code;
+      setLatestCode(rotatedCode);
+      setSessionCodes((prev) => ({ ...prev, [sessionId]: rotatedCode }));
+      setMessage(`تم تدوير الرمز للجلسة. الرمز الجديد: ${rotatedCode}`);
     } else {
       setMessage("تم تحديث حالة الجلسة بنجاح.");
     }
@@ -388,6 +451,50 @@ const [transcriptText, setTranscriptText] = useState("");
       await loadRoster(sessionId);
     }
   }
+
+  function openShareModal(session: SessionItem) {
+    setShareSessionId(session.id);
+    setShareSessionFallback(session);
+    setShareIncludeCode(Boolean(sessionCodes[session.id]));
+    setShareCopied(null);
+  }
+
+  function closeShareModal() {
+    setShareSessionId(null);
+    setShareSessionFallback(null);
+    setShareCopied(null);
+  }
+
+  async function copyShareValue(key: string, value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = value;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+    }
+    setShareCopied(key);
+    window.setTimeout(() => {
+      setShareCopied((curr) => (curr === key ? null : curr));
+    }, 2000);
+  }
+
+  async function handleRotateInShareModal() {
+    if (!shareSession) return;
+    setShareRotating(true);
+    try {
+      await handleAction(shareSession.id, "rotate");
+      setShareIncludeCode(true);
+    } finally {
+      setShareRotating(false);
+    }
+  }
+
   async function handleDelete(sessionId: string, sessionTitle: string) {
     if (typeof window !== "undefined") {
       const ok = window.confirm(`هل أنت متأكد من حذف الجلسة "${sessionTitle}" وسجلات حضورها؟`);
@@ -406,6 +513,16 @@ const [transcriptText, setTranscriptText] = useState("");
       setSelectedId(null);
       setRecords([]);
     }
+    if (shareSessionId === sessionId) {
+      setShareSessionId(null);
+      setShareSessionFallback(null);
+    }
+    setSessionCodes((prev) => {
+      if (!(sessionId in prev)) return prev;
+      const copy = { ...prev };
+      delete copy[sessionId];
+      return copy;
+    });
     setMessage("تم حذف الجلسة بنجاح.");
     await loadSessions();
   }
@@ -854,6 +971,164 @@ async function handleSaveTranscript() {
           ) : null}
         </section>
 
+        {shareSession ? (
+          <div
+            onClick={closeShareModal}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          >
+            <div
+              dir="rtl"
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg rounded-2xl border border-emerald-500/30 bg-[#111922] p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-emerald-300">مشاركة الجلسة مع الطلاب</div>
+                  <h3 className="mt-1 text-base font-bold text-white break-words">{shareSession.title}</h3>
+                  <div className="mt-0.5 text-xs text-slate-400">الدورة: {shareSession.course.titleAr}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeShareModal}
+                  aria-label="إغلاق نافذة المشاركة"
+                  className="shrink-0 rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:border-slate-500 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {shareSessionCode ? (
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-[11px] text-emerald-200">رمز الجلسة النشط</div>
+                      <div dir="ltr" className="font-mono text-xl font-bold tracking-[0.3em] text-emerald-300">
+                        {shareSessionCode}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void copyShareValue("code", shareSessionCode)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-[#0b1116] px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/20"
+                    >
+                      {shareCopied === "code" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                      {shareCopied === "code" ? "تم النسخ" : "نسخ الرمز"}
+                    </button>
+                  </div>
+                  <label className="flex items-start gap-2 text-xs text-slate-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={shareIncludeCode}
+                      onChange={(e) => setShareIncludeCode(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-500"
+                    />
+                    <span>
+                      تضمين رمز الحضور في الرابط (يُعبّأ تلقائيًا للطلاب).
+                      <span className="block text-[11px] text-amber-200/85">
+                        تنبيه: أي شخص يصله الرابط مع الرمز سيتمكن من توثيق حضوره ما دامت الجلسة مفتوحة.
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs leading-relaxed text-amber-100 space-y-2.5">
+                  <p>
+                    رمز الجلسة محفوظ مشفّرًا ولا يمكن استرجاعه بعد تحديث الصفحة. يمكنك مشاركة رابط
+                    الجلسة الآن وإرسال الرمز للطلاب، أو توليد رمز جديد لتضمينه تلقائيًا داخل الرابط.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={shareRotating}
+                    onClick={() => void handleRotateInShareModal()}
+                    className="rounded-lg border border-amber-400/50 bg-[#0b1116] px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/20 disabled:opacity-60"
+                  >
+                    {shareRotating ? "جاري توليد رمز جديد..." : "تدوير الرمز وتضمينه في الرابط"}
+                  </button>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <div className="text-xs font-semibold text-slate-300">الرابط المباشر للجلسة</div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    readOnly
+                    dir="ltr"
+                    value={shareUrl}
+                    onFocus={(e) => e.currentTarget.select()}
+                    className="flex-1 min-w-0 rounded-xl border border-slate-700 bg-[#0b1116] px-3 py-2 font-mono text-xs text-emerald-300 outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void copyShareValue("url", shareUrl)}
+                    className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-500"
+                  >
+                    {shareCopied === "url" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                    {shareCopied === "url" ? "تم النسخ" : "نسخ الرابط"}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(shareMessage)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  إرسال عبر واتساب
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void copyShareValue("msg", shareMessage)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-[#0b1116] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-emerald-400"
+                >
+                  {shareCopied === "msg" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {shareCopied === "msg" ? "تم نسخ الرسالة" : "نسخ رسالة جاهزة"}
+                </button>
+                {typeof navigator !== "undefined" && typeof navigator.share === "function" ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator
+                        .share({
+                          title: shareSession.title,
+                          text: shareMessage,
+                          url: shareUrl,
+                        })
+                        .catch(() => null);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-[#0b1116] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-emerald-400"
+                  >
+                    مشاركة الجهاز
+                  </button>
+                ) : null}
+              </div>
+
+              {shareQrDataUrl ? (
+                <div className="flex flex-col items-center gap-2 rounded-xl border border-slate-800 bg-[#0b1116] p-4">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+                    <QrCode className="h-3.5 w-3.5 text-emerald-300" />
+                    رمز QR الخاص بهذه الجلسة
+                  </div>
+                  <img
+                    src={shareQrDataUrl}
+                    alt={`QR جلسة ${shareSession.title}`}
+                    className="h-44 w-44 rounded-lg bg-white p-2"
+                  />
+                  <a
+                    href={shareQrDataUrl}
+                    download={`session-${shareSession.id.slice(0, 8)}-qr.png`}
+                    className="text-xs font-semibold text-emerald-300 underline underline-offset-4 hover:text-emerald-200"
+                  >
+                    تحميل صورة QR
+                  </a>
+                </div>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
 
         <section className="grid gap-6 lg:grid-cols-3">
           <div className="lg:col-span-2 rounded-2xl border border-slate-800 bg-[#111922] p-6 space-y-3">
@@ -901,6 +1176,14 @@ async function handleSaveTranscript() {
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => openShareModal(s)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 font-semibold text-emerald-300 hover:bg-emerald-500/20"
+                      >
+                        <Share2 className="h-3.5 w-3.5" />
+                        مشاركة الجلسة
+                      </button>
                       <button
                         type="button"
                         onClick={() => void loadRoster(s.id)}

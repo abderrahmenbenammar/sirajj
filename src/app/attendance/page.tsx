@@ -1,8 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { Suspense, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type VerifyResponse = {
   verified: boolean;
@@ -24,12 +27,27 @@ type VerifyResponse = {
   } | null;
 };
 
-export default function AttendancePage() {
-  const [code, setCode] = useState("");
+function AttendancePortalContent({
+  initialSessionId,
+  initialCode,
+}: {
+  initialSessionId: string;
+  initialCode: string;
+}) {
+  const [code, setCode] = useState(initialCode);
   const [showCode, setShowCode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<VerifyResponse | null>(null);
+
+  const callbackUrl = useMemo(() => {
+    const params = new URLSearchParams();
+    if (initialSessionId) params.set("session", initialSessionId);
+    const trimmed = code.trim().toUpperCase().slice(0, 12);
+    if (trimmed) params.set("code", trimmed);
+    const qs = params.toString();
+    return qs ? `/attendance?${qs}` : "/attendance";
+  }, [initialSessionId, code]);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -47,7 +65,10 @@ export default function AttendancePage() {
       const res = await fetch("/api/attendance/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: normalized }),
+        body: JSON.stringify({
+          ...(initialSessionId ? { sessionId: initialSessionId } : {}),
+          code: normalized,
+        }),
       });
 
       const data = (await res.json()) as VerifyResponse & {
@@ -88,6 +109,14 @@ export default function AttendancePage() {
           </p>
         </div>
 
+        {initialSessionId ? (
+          <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200">
+            {initialCode
+              ? "تم تعبئة رمز الجلسة من الرابط تلقائيًا — اضغط «تأكيد الحضور وفتح الاختبار»."
+              : "تم فتح رابط جلسة محددة — أدخل رمز الحضور لتوثيق حضورك فيها."}
+          </div>
+        ) : null}
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label
@@ -127,6 +156,17 @@ export default function AttendancePage() {
           >
             {loading ? "جاري التحقق من الجلسة..." : "تأكيد الحضور وفتح الاختبار"}
           </button>
+
+          {initialSessionId ? (
+            <div className="text-center">
+              <Link
+                href="/attendance"
+                className="text-xs text-slate-400 underline underline-offset-4 hover:text-emerald-300"
+              >
+                إدخال رمز لجلسة أخرى
+              </Link>
+            </div>
+          ) : null}
         </form>
 
         {error ? (
@@ -134,7 +174,7 @@ export default function AttendancePage() {
             {error}
             <div className="mt-2">
               <Link
-                href="/auth/login?callbackUrl=/attendance"
+                href={`/auth/login?callbackUrl=${encodeURIComponent(callbackUrl)}`}
                 className="text-xs font-medium text-rose-100 underline underline-offset-4"
               >
                 الانتقال إلى تسجيل الدخول
@@ -176,5 +216,37 @@ export default function AttendancePage() {
         ) : null}
       </div>
     </main>
+  );
+}
+
+function AttendancePortalRouter() {
+  const searchParams = useSearchParams();
+  const rawSession = (searchParams.get("session") ?? "").trim();
+  const initialSessionId = UUID_RE.test(rawSession) ? rawSession : "";
+  const initialCode = (searchParams.get("code") ?? "")
+    .trim()
+    .toUpperCase()
+    .slice(0, 12);
+
+  return (
+    <AttendancePortalContent
+      key={`${initialSessionId}|${initialCode}`}
+      initialSessionId={initialSessionId}
+      initialCode={initialCode}
+    />
+  );
+}
+
+export default function AttendancePage() {
+  return (
+    <Suspense
+      fallback={
+        <main dir="rtl" className="min-h-screen bg-[#0b1116] text-slate-300 px-4 py-14 text-center text-sm">
+          جاري تحميل بوابة الحضور...
+        </main>
+      }
+    >
+      <AttendancePortalRouter />
+    </Suspense>
   );
 }
