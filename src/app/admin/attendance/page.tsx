@@ -8,7 +8,7 @@ import {
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import AttendanceExamStudio from "@/components/admin/AttendanceExamStudio";
 import Link from "next/link";
-import { ShieldCheck, Sparkles, QrCode, FileText, Save, Share2, Copy, Check, X } from "lucide-react";
+import { ShieldCheck, Sparkles, QrCode, FileText, Save, Share2, Copy, Check, X, Pencil } from "lucide-react";
 import QRCode from "qrcode";
 
 type CourseOption = {
@@ -127,6 +127,17 @@ const [transcriptText, setTranscriptText] = useState("");
   const [shareQrDataUrl, setShareQrDataUrl] = useState<string>("");
   const [shareCopied, setShareCopied] = useState<string | null>(null);
   const [shareRotating, setShareRotating] = useState(false);
+  const [editSessionId, setEditSessionId] = useState<string | null>(null);
+  const [editSessionFallback, setEditSessionFallback] = useState<SessionItem | null>(null);
+  const [editSessionTitle, setEditSessionTitle] = useState("");
+  const [editSessionCourseId, setEditSessionCourseId] = useState("");
+  const [editSessionExamId, setEditSessionExamId] = useState("");
+  const [editSessionIsOpen, setEditSessionIsOpen] = useState(true);
+  const [editSessionScheduleMode, setEditSessionScheduleMode] = useState<"keep" | "duration" | "datetime" | "never">("keep");
+  const [editSessionDurationMinutes, setEditSessionDurationMinutes] = useState(25);
+  const [editSessionScheduledEndAt, setEditSessionScheduledEndAt] = useState("");
+  const [editSessionSaving, setEditSessionSaving] = useState(false);
+  const [editSessionError, setEditSessionError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
@@ -158,6 +169,21 @@ const [transcriptText, setTranscriptText] = useState("");
     if (!shareSessionId) return null;
     return sessions.find((s) => s.id === shareSessionId) ?? shareSessionFallback;
   }, [shareSessionId, sessions, shareSessionFallback]);
+
+  const editSession = useMemo(() => {
+    if (!editSessionId) return null;
+    return sessions.find((s) => s.id === editSessionId) ?? editSessionFallback;
+  }, [editSessionId, sessions, editSessionFallback]);
+
+  const sortedEditExams = useMemo(() => {
+    if (!editSessionCourseId) return exams;
+    return [...exams].sort((a, b) => {
+      const aMatch = a.courseId === editSessionCourseId ? 0 : 1;
+      const bMatch = b.courseId === editSessionCourseId ? 0 : 1;
+      if (aMatch !== bMatch) return aMatch - bMatch;
+      return a.titleAr.localeCompare(b.titleAr, "ar");
+    });
+  }, [exams, editSessionCourseId]);
 
   const shareSessionCode = shareSession ? (sessionCodes[shareSession.id] ?? null) : null;
 
@@ -495,6 +521,130 @@ const [transcriptText, setTranscriptText] = useState("");
     }
   }
 
+  function formatLocalInput(date: Date): string {
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+
+  function openEditModal(session: SessionItem) {
+    setEditSessionId(session.id);
+    setEditSessionFallback(session);
+    setEditSessionTitle(session.title);
+    setEditSessionCourseId(session.courseId);
+    setEditSessionExamId(session.standaloneExamId ?? "");
+    setEditSessionIsOpen(session.isOpen);
+    setEditSessionScheduleMode("keep");
+    setEditSessionDurationMinutes(25);
+    const exp = new Date(session.expiresAt);
+    const noExpiry = exp.getUTCFullYear() >= 2099;
+    const defaultEnd =
+      !noExpiry && Number.isFinite(exp.getTime()) && exp.getTime() > Date.now() + 60_000
+        ? exp
+        : new Date(Date.now() + 25 * 60_000);
+    setEditSessionScheduledEndAt(formatLocalInput(defaultEnd));
+    setEditSessionError(null);
+  }
+
+  function closeEditModal() {
+    setEditSessionId(null);
+    setEditSessionFallback(null);
+    setEditSessionError(null);
+  }
+
+  async function handleSaveEdit(e: FormEvent) {
+    e.preventDefault();
+    if (!editSession) return;
+    setEditSessionError(null);
+
+    const nextTitle = editSessionTitle.trim();
+    if (!nextTitle) {
+      setEditSessionError("عنوان الجلسة مطلوب.");
+      return;
+    }
+    if (!editSessionCourseId) {
+      setEditSessionError("يرجى اختيار الدورة المرتبطة.");
+      return;
+    }
+
+    if (nextTitle !== editSession.title) {
+      const dup = findDuplicateAttendanceSession(allSessionRefs, nextTitle, editSession.id);
+      if (dup) {
+        setEditSessionError(
+          `يوجد مجلس آخر محفوظ بالفعل بنفس الاسم والرقم («${dup.title}»). غيّر اسم الدورة الحضورية أو رقم المجلس.`
+        );
+        return;
+      }
+    }
+
+    const payload: {
+      action: "update";
+      title: string;
+      courseId: string;
+      standaloneExamId: string | null;
+      isOpen: boolean;
+      scheduleMode: "keep" | "duration" | "datetime" | "never";
+      durationMinutes?: number;
+      expiresAt?: string;
+    } = {
+      action: "update",
+      title: nextTitle,
+      courseId: editSessionCourseId,
+      standaloneExamId: editSessionExamId.trim() || null,
+      isOpen: editSessionIsOpen,
+      scheduleMode: editSessionScheduleMode,
+    };
+
+    if (editSessionScheduleMode === "datetime") {
+      const parsedEnd = parseLocalDateTime(editSessionScheduledEndAt);
+      if (!parsedEnd || parsedEnd.getTime() <= Date.now() + 60_000) {
+        setEditSessionError("اختر تاريخ ووقت انتهاء صالحًا في المستقبل (دقيقة على الأقل).");
+        return;
+      }
+      payload.expiresAt = parsedEnd.toISOString();
+    } else if (editSessionScheduleMode === "duration") {
+      if (
+        !Number.isFinite(editSessionDurationMinutes) ||
+        editSessionDurationMinutes < 2 ||
+        editSessionDurationMinutes > 1440
+      ) {
+        setEditSessionError("المدة بالدقائق يجب أن تكون بين 2 و1440 دقيقة.");
+        return;
+      }
+      payload.durationMinutes = editSessionDurationMinutes;
+    }
+
+    setEditSessionSaving(true);
+    try {
+      const res = await fetch(`/api/admin/attendance/sessions/${editSession.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setEditSessionError(data.error ?? "تعذر حفظ تعديلات الجلسة.");
+        return;
+      }
+
+      const targetId = editSession.id;
+      const nextExam = payload.standaloneExamId ?? "";
+      setSessionIndex((prev) =>
+        prev.map((item) => (item.id === targetId ? { ...item, title: nextTitle } : item))
+      );
+      setMessage("تم تعديل بيانات الجلسة بنجاح.");
+      closeEditModal();
+      await loadSessions();
+      if (selectedId === targetId) {
+        setExamId(nextExam);
+        await loadRoster(targetId);
+      }
+    } catch {
+      setEditSessionError("تعذر الاتصال بالخادم أثناء حفظ التعديلات.");
+    } finally {
+      setEditSessionSaving(false);
+    }
+  }
+
   async function handleDelete(sessionId: string, sessionTitle: string) {
     if (typeof window !== "undefined") {
       const ok = window.confirm(`هل أنت متأكد من حذف الجلسة "${sessionTitle}" وسجلات حضورها؟`);
@@ -516,6 +666,10 @@ const [transcriptText, setTranscriptText] = useState("");
     if (shareSessionId === sessionId) {
       setShareSessionId(null);
       setShareSessionFallback(null);
+    }
+    if (editSessionId === sessionId) {
+      setEditSessionId(null);
+      setEditSessionFallback(null);
     }
     setSessionCodes((prev) => {
       if (!(sessionId in prev)) return prev;
@@ -1130,6 +1284,237 @@ async function handleSaveTranscript() {
           </div>
         ) : null}
 
+        {editSession ? (
+          <div
+            onClick={closeEditModal}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          >
+            <form
+              dir="rtl"
+              onSubmit={(e) => void handleSaveEdit(e)}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg rounded-2xl border border-slate-700 bg-[#111922] p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-emerald-300">تعديل بيانات الجلسة</div>
+                  <h3 className="mt-1 text-base font-bold text-white break-words">{editSession.title}</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeEditModal}
+                  aria-label="إغلاق نافذة التعديل"
+                  className="shrink-0 rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:border-slate-500 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <label className="block space-y-1.5 text-xs text-slate-300">
+                <span>عنوان الجلسة / المجلس</span>
+                <input
+                  type="text"
+                  required
+                  value={editSessionTitle}
+                  onChange={(e) => setEditSessionTitle(e.target.value)}
+                  placeholder="مثال: شرح الأربعين النووية — المجلس 35 — 2027-01-01"
+                  className="w-full rounded-xl border border-slate-700 bg-[#0b1116] px-3.5 py-2.5 text-sm text-white outline-none focus:border-emerald-400"
+                />
+                <span className="block text-[11px] text-slate-400">
+                  يفضّل الإبقاء على الصيغة: اسم الدورة الحضورية — المجلس رقم — التاريخ.
+                </span>
+              </label>
+
+              <label className="block space-y-1.5 text-xs text-slate-300">
+                <span>الدورة المرتبطة</span>
+                <select
+                  required
+                  value={editSessionCourseId}
+                  onChange={(e) => setEditSessionCourseId(e.target.value)}
+                  className="w-full rounded-xl border border-slate-700 bg-[#0b1116] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-400 [color-scheme:dark]"
+                >
+                  {courses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.titleAr}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block space-y-1.5 text-xs text-slate-300">
+                <span>الاختبار المرتبط</span>
+                <select
+                  value={editSessionExamId}
+                  onChange={(e) => setEditSessionExamId(e.target.value)}
+                  className="w-full rounded-xl border border-slate-700 bg-[#0b1116] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-400 [color-scheme:dark]"
+                >
+                  <option value="">بدون اختبار مرتبط</option>
+                  {sortedEditExams.map((ex) => {
+                    const otherCourse =
+                      ex.courseId !== editSessionCourseId
+                        ? ` — (${ex.courseTitleAr || courses.find((c) => c.id === ex.courseId)?.titleAr || "دورة أخرى"})`
+                        : "";
+                    return (
+                      <option key={ex.id} value={ex.id}>
+                        {ex.titleAr}
+                        {otherCourse}
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
+
+              <div className="space-y-1.5 text-xs text-slate-300">
+                <span>حالة الجلسة</span>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditSessionIsOpen(true)}
+                    className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                      editSessionIsOpen
+                        ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-200"
+                        : "border-slate-700 bg-[#0b1116] text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    مفتوحة لاستقبال الحضور
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditSessionIsOpen(false)}
+                    className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                      !editSessionIsOpen
+                        ? "border-rose-500/60 bg-rose-500/15 text-rose-200"
+                        : "border-slate-700 bg-[#0b1116] text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    مغلقة
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2 text-xs text-slate-300">
+                <span>صلاحية رمز الحضور</span>
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                  {(
+                    [
+                      { key: "keep", label: "إبقاء الحالية" },
+                      { key: "duration", label: "مدة (دقائق)" },
+                      { key: "datetime", label: "وقت انتهاء" },
+                      { key: "never", label: "دون انتهاء" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => setEditSessionScheduleMode(opt.key)}
+                      className={`rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                        editSessionScheduleMode === opt.key
+                          ? "border-emerald-500 bg-emerald-600 text-white"
+                          : "border-slate-700 bg-[#0b1116] text-slate-300 hover:border-slate-500"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                {editSessionScheduleMode === "keep" ? (
+                  <p className="text-[11px] text-slate-400">
+                    {new Date(editSession.expiresAt).getUTCFullYear() >= 2099
+                      ? "الصلاحية الحالية: دون انتهاء صلاحية."
+                      : `الصلاحية الحالية حتى: ${new Date(editSession.expiresAt).toLocaleString("en-GB", {
+                          year: "numeric",
+                          month: "2-digit",
+                          day: "2-digit",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          hourCycle: "h23",
+                        })}`}
+                  </p>
+                ) : editSessionScheduleMode === "duration" ? (
+                  <div className="space-y-1.5">
+                    <input
+                      type="number"
+                      min={2}
+                      max={1440}
+                      value={editSessionDurationMinutes === 0 ? "" : editSessionDurationMinutes}
+                      onChange={(e) =>
+                        setEditSessionDurationMinutes(e.target.value === "" ? 0 : Number(e.target.value))
+                      }
+                      className="w-full rounded-xl border border-slate-700 bg-[#0b1116] px-3.5 py-2 text-sm text-white outline-none focus:border-emerald-400 tabular-nums"
+                    />
+                    <div className="flex flex-wrap gap-1.5">
+                      {[15, 25, 45, 60].map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setEditSessionDurationMinutes(m)}
+                          className={`rounded-lg border px-2 py-0.5 text-[11px] transition-colors ${
+                            editSessionDurationMinutes === m
+                              ? "border-emerald-500 bg-emerald-500/20 text-emerald-300"
+                              : "border-slate-700 text-slate-400 hover:border-slate-500"
+                          }`}
+                        >
+                          {m} د
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : editSessionScheduleMode === "datetime" ? (
+                  <input
+                    type="datetime-local"
+                    required
+                    value={editSessionScheduledEndAt}
+                    onChange={(e) => setEditSessionScheduledEndAt(e.target.value)}
+                    className="w-full rounded-xl border border-slate-700 bg-[#0b1116] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400 [color-scheme:dark] tabular-nums"
+                  />
+                ) : (
+                  <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-200">
+                    ستبقى الجلسة دون انتهاء تلقائي حتى تُغلق يدويًا.
+                  </p>
+                )}
+              </div>
+
+              {editSessionError ? (
+                <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200">
+                  {editSessionError}
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetId = editSession.id;
+                    closeEditModal();
+                    void loadRoster(targetId);
+                  }}
+                  className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/20"
+                >
+                  فتح الاختبار والتفريغ في الاستوديو
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={editSessionSaving}
+                    onClick={closeEditModal}
+                    className="rounded-xl border border-slate-700 bg-[#0b1116] px-4 py-2 text-xs font-semibold text-slate-300 hover:border-slate-500"
+                  >
+                    إلغاء
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={editSessionSaving}
+                    className="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-60"
+                  >
+                    {editSessionSaving ? "جاري الحفظ..." : "حفظ التعديلات"}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        ) : null}
+
         <section className="grid gap-6 lg:grid-cols-3">
           <div className="lg:col-span-2 rounded-2xl border border-slate-800 bg-[#111922] p-6 space-y-3">
             <h2 className="text-lg font-semibold text-white">الجلسات الأخيرة</h2>
@@ -1190,6 +1575,14 @@ async function handleSaveTranscript() {
                         className="rounded-lg border border-slate-700 px-3 py-1.5 hover:border-emerald-400"
                       >
                         عرض الكشف والنشاط
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(s)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-800/60 px-3 py-1.5 font-semibold text-slate-100 hover:border-emerald-400 hover:text-emerald-200"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        تعديل
                       </button>
                       <button
                         type="button"
