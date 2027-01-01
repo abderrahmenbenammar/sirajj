@@ -200,6 +200,49 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
   const [error, setError] = useState("");
   const [lockInfo, setLockInfo] = useState<GateLockInfo | null>(null);
   const answerSeqRef = useRef<Record<string, number>>({});
+  const resultTopRef = useRef<HTMLDivElement | null>(null);
+  const prevPhaseRef = useRef<Phase>(phase);
+
+  useEffect(() => {
+    const prev = prevPhaseRef.current;
+    prevPhaseRef.current = phase;
+    if (prev === phase) return;
+
+    const shouldScroll =
+      phase === "result" ||
+      (prev === "taking" && phase === "detail") ||
+      (prev === "result" && phase === "detail") ||
+      (prev === "detail" && phase === "taking");
+
+    if (!shouldScroll) return;
+
+    const scrollToTarget = () => {
+      try {
+        if (embedded) {
+          resultTopRef.current?.scrollIntoView({
+            behavior: "instant" as ScrollBehavior,
+            block: "start",
+          });
+        } else {
+          window.scrollTo({
+            top: 0,
+            left: 0,
+            behavior: "instant" as ScrollBehavior,
+          });
+        }
+      } catch {
+        if (embedded) {
+          resultTopRef.current?.scrollIntoView(true);
+        } else {
+          window.scrollTo(0, 0);
+        }
+      }
+    };
+
+    scrollToTarget();
+    const rafId = window.requestAnimationFrame(scrollToTarget);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [phase, embedded]);
 
   useEffect(() => {
     if (!initialDetail) return;
@@ -345,7 +388,7 @@ export default function ExamRunner({ examId, initialDetail, embedded = false, co
   if (phase === "result" && result) {
     const answered = Object.keys(answers).length;
     return (
-      <div className={pageWrap}>
+      <div ref={resultTopRef} className={`${pageWrap} scroll-mt-24`}>
         <div className={container}>
           <div className={`${card} ${embedded ? "text-center" : "text-center"}`}>
             {result.passed ? (
