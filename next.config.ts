@@ -72,6 +72,19 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        source: "/.well-known/assetlinks.json",
+        headers: [
+          {
+            key: "Content-Type",
+            value: "application/json; charset=utf-8",
+          },
+          {
+            key: "Cache-Control",
+            value: "public, max-age=3600",
+          },
+        ],
+      },
+      {
         source: "/sw.js",
         headers: [
           {
@@ -109,6 +122,22 @@ const nextConfig: NextConfig = {
       {
         source: "/(.*)",
         headers: securityHeaders,
+      },
+    ];
+  },
+  async redirects() {
+    return [
+      {
+        source: "/",
+        has: [{ type: "host", value: "syraj.me" }],
+        destination: "https://www.syraj.me/",
+        permanent: true,
+      },
+      {
+        source: "/:path((?!\\.well-known(?:/|$)).+)",
+        has: [{ type: "host", value: "syraj.me" }],
+        destination: "https://www.syraj.me/:path",
+        permanent: true,
       },
     ];
   },
