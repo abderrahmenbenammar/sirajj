@@ -67,7 +67,7 @@ export async function PATCH(request: Request, { params }: Context) {
   }
 
   let body: {
-    action?: "close" | "open" | "rotate" | "extend" | "save_transcript";
+    action?: "close" | "open" | "rotate" | "extend" | "save_transcript" | "link_exam";
     extraMinutes?: number;
     extendMinutes?: number;
     transcriptText?: string | null;
@@ -114,6 +114,19 @@ export async function PATCH(request: Request, { params }: Context) {
     if (body.standaloneExamId && UUID_RE.test(body.standaloneExamId.trim())) {
       data.standaloneExamId = body.standaloneExamId.trim();
     }
+  } else if (body.action === "link_exam") {
+    const candidate = (body.standaloneExamId ?? "").trim();
+    if (!UUID_RE.test(candidate)) {
+      return NextResponse.json({ error: "INVALID_EXAM_ID" }, { status: 400 });
+    }
+    const targetExam = await prisma.exam.findUnique({
+      where: { id: candidate },
+      select: { id: true },
+    });
+    if (!targetExam) {
+      return NextResponse.json({ error: "EXAM_NOT_FOUND" }, { status: 404 });
+    }
+    data.standaloneExamId = candidate;
   } else {
     return NextResponse.json({ error: "INVALID_ACTION" }, { status: 400 });
   }
@@ -136,6 +149,7 @@ export async function PATCH(request: Request, { params }: Context) {
 
   return NextResponse.json({ session: updated, code: rawCode });
 }
+
 export async function DELETE(_request: Request, { params }: Context) {
   const { response } = await requireAdmin();
   if (response) return response;

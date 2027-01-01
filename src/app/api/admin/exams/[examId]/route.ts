@@ -20,18 +20,37 @@ export async function GET(_request: Request, { params }: Context) {
   if (guard.response) return guard.response;
   const { examId } = await params;
   if (!UUID_RE.test(examId)) return NextResponse.json({ error: "الاختبار غير موجود" }, { status: 404 });
-  const exam = await prisma.exam.findUnique({
-    where: { id: examId },
-    include: {
-      course: { select: { id: true, titleAr: true } },
-      lesson: { select: { id: true, titleAr: true, titleEn: true } },
-      questions: { include: { options: { orderBy: { createdAt: "asc" } } }, orderBy: { orderIndex: "asc" } },
-      aiSource: { select: { sourceMode: true, transcriptText: true, focusInstructions: true, updatedAt: true } },
-      sourceFiles: { orderBy: { createdAt: "desc" } },
-    },
-  });
+
+  const [exam, attemptsCount, completedAttemptsCount] = await Promise.all([
+    prisma.exam.findUnique({
+      where: { id: examId },
+      include: {
+        course: { select: { id: true, titleAr: true } },
+        lesson: { select: { id: true, titleAr: true, titleEn: true } },
+        questions: {
+          include: {
+            options: {
+              orderBy: { createdAt: "asc" },
+              include: { _count: { select: { selectedInAnswers: true } } },
+            },
+            _count: { select: { answers: true } },
+          },
+          orderBy: { orderIndex: "asc" },
+        },
+        aiSource: { select: { sourceMode: true, transcriptText: true, focusInstructions: true, updatedAt: true } },
+        sourceFiles: { orderBy: { createdAt: "desc" } },
+      },
+    }),
+    prisma.examAttempt.count({ where: { examId } }),
+    prisma.examAttempt.count({ where: { examId, status: "completed" } }),
+  ]);
+
   if (!exam) return NextResponse.json({ error: "الاختبار غير موجود" }, { status: 404 });
-  return NextResponse.json(exam);
+  return NextResponse.json({
+    ...exam,
+    attemptsCount,
+    completedAttemptsCount,
+  });
 }
 
 export async function PATCH(request: Request, { params }: Context) {
