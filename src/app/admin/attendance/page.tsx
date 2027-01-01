@@ -1641,7 +1641,7 @@ async function handleSaveTranscript() {
                       </span>
                     </div>
                     <div className="text-xs text-slate-400">
-                      {new Date(r.verifiedAt).toLocaleString("ar-DZ")} • طريقة التحقق: {r.method}
+                      <bdi dir="ltr">{new Date(r.verifiedAt).toLocaleString("en-GB", { timeZone: "Africa/Algiers", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}</bdi> • طريقة التحقق: {r.method}
                     </div>
                   </li>
                 ))}

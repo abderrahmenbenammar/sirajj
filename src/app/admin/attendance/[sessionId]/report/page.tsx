@@ -504,7 +504,7 @@ export default function AttendanceSessionReportPage() {
                             {r.fullName ?? r.email ?? r.studentId}
                           </div>
                           <div className="text-xs text-slate-400">
-                            {r.email ?? ""} • <bdi dir="ltr">{new Date(r.verifiedAt).toLocaleString("ar-DZ")}</bdi> • طريقة التحقق: {r.method}
+                            {r.email ?? ""} • <bdi dir="ltr">{new Date(r.verifiedAt).toLocaleString("en-GB", { timeZone: "Africa/Algiers", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}</bdi> • طريقة التحقق: {r.method}
                           </div>
                         </div>
                         <div className="flex flex min-w-0-wrap items-center gap-2">

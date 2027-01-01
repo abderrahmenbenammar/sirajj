@@ -192,7 +192,7 @@ function AttendancePortalContent({
               الجلسة: <span className="font-semibold">{result.session.title}</span>
             </div>
             <div className="text-xs text-slate-400">
-              وقت التوثيق: {new Date(result.record.verifiedAt).toLocaleString("ar-DZ")}
+              وقت التوثيق: <bdi dir="ltr">{new Date(result.record.verifiedAt).toLocaleString("en-GB", { timeZone: "Africa/Algiers", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}</bdi>
             </div>
 
             <div className="pt-2 flex flex-wrap gap-3">
